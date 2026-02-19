@@ -25,11 +25,17 @@
             border-radius: 50%;
         }
         html, body { overflow-x: hidden; scroll-behavior: smooth; }
-        
-        /* Modal Style */
         .modal-overlay {
             background-color: rgba(0,0,0,0.5);
             backdrop-filter: blur(4px);
+        }
+        .athlete-photo {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 2px solid #e5e7eb;
+            background-color: #fff;
         }
     </style>
 </head>
@@ -78,12 +84,12 @@
         </div>
     </div>
 
-    <!-- Modal de Confirmação de Nota Zero -->
+    <!-- Modal de Confirmação -->
     <div id="zeroWarningModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
             <div class="text-orange-500 text-5xl mb-4">⚠️</div>
             <h3 class="text-xl font-bold text-gray-800 mb-2">Notas zeradas detectadas</h3>
-            <p class="text-gray-600 mb-6">Existem atletas com nota **0.0**. Você tem certeza que deseja enviar as avaliações assim mesmo?</p>
+            <p class="text-gray-600 mb-6">Existem atletas com nota 0.0. Você tem certeza que deseja enviar as avaliações assim mesmo?</p>
             <div class="flex flex-col gap-3">
                 <button onclick="executeSubmit()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition">Sim, Enviar Agora</button>
                 <button onclick="closeModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Não, Voltar e Revisar</button>
@@ -92,8 +98,9 @@
     </div>
 
     <script>
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwBULHx4r7eRa8ufQvNz2RCsoPb4T-2yJnAyQgWKaFkbrexd79TPdoYoMRGzNNO4EqzZg/exec';
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
 
+        // Lista de atletas
         const atletas = [
             "Tampinha", "Matheus Ribeiro", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", 
             "Heitor", "Weverton", "Tulio", "Nico", "Línier", "Bruno", "Moacyr", "Douglas", 
@@ -102,8 +109,17 @@
             "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "🐀"
         ];
 
+        // Mapeamento automático para a pasta fotos/ do GitHub
+        // Assume que os arquivos têm o nome idêntico ao da lista (ex: fotos/Junim Rocha.jpeg)
+        const FOTOS_ATLETAS = {};
+        atletas.forEach(nome => {
+            FOTOS_ATLETAS[nome] = `fotos/${nome}.jpeg`;
+        });
+
+        const DEFAULT_FOTO = "https://api.dicebear.com/7.x/initials/svg?seed=";
+
         const select = document.getElementById('evaluatorName');
-        atletas.sort().forEach(nome => {
+        [...atletas].sort().forEach(nome => {
             const opt = document.createElement('option');
             opt.value = nome;
             opt.textContent = nome;
@@ -113,11 +129,9 @@
         window.startEvaluation = () => {
             const name = select.value;
             if (!name) return alert("Por favor, selecione seu nome.");
-            
             document.getElementById('displayEvaluator').textContent = name;
             document.getElementById('step1').classList.add('hidden');
             document.getElementById('step2').classList.remove('hidden');
-            
             renderAthletesList(name);
             window.scrollTo(0, 0);
         };
@@ -126,57 +140,57 @@
             const container = document.getElementById('athletesList');
             container.innerHTML = atletas
                 .filter(nome => nome !== evaluator)
-                .map(nome => `
-                <div class="p-5 border border-gray-100 rounded-2xl bg-gray-50/50 athlete-card" data-name="${nome}">
-                    <div class="flex justify-between items-center mb-4">
-                        <span class="font-bold text-gray-700 text-lg">${nome}</span>
-                        <select class="posicao text-xs border border-gray-300 rounded-lg p-2 bg-white font-bold text-blue-600">
-                            <option value="D">DEFENSOR</option>
-                            <option value="M">MEIA</option>
-                            <option value="A">ATACANTE</option>
-                        </select>
-                    </div>
-                    
-                    <div class="space-y-5">
-                        <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
-                            <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
-                                <span>Nota Geral</span><span class="val-nota text-blue-600 text-sm">0.0</span>
-                            </div>
-                            <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
-                                oninput="this.parentElement.querySelector('.val-nota').innerText = parseFloat(this.value).toFixed(1)">
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
-                                <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
-                                    <span>Veloc.</span><span class="val-vel text-green-600 text-sm">0.0</span>
-                                </div>
-                                <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
-                                    oninput="this.parentElement.querySelector('.val-vel').innerText = parseFloat(this.value).toFixed(1)">
-                            </div>
-                            <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
-                                <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
-                                    <span>Movim.</span><span class="val-mov text-purple-600 text-sm">0.0</span>
-                                </div>
-                                <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
-                                    oninput="this.parentElement.querySelector('.val-mov').innerText = parseFloat(this.value).toFixed(1)">
+                .map(nome => {
+                    const fotoUrl = FOTOS_ATLETAS[nome];
+                    return `
+                    <div class="p-5 border border-gray-100 rounded-2xl bg-gray-50/50 athlete-card" data-name="${nome}">
+                        <div class="flex items-center gap-4 mb-4">
+                            <img src="${fotoUrl}" alt="[Foto de ${nome}]" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
+                            <div class="flex-1">
+                                <h3 class="font-bold text-gray-700 text-lg leading-tight">${nome}</h3>
+                                <select class="posicao text-xs border border-gray-300 rounded-lg p-1 bg-white font-bold text-blue-600 mt-1">
+                                    <option value="D">DEFENSOR</option>
+                                    <option value="M">MEIA</option>
+                                    <option value="A">ATACANTE</option>
+                                </select>
                             </div>
                         </div>
+                        
+                        <div class="space-y-4">
+                            <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
+                                <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
+                                    <span>Nota Geral</span><span class="val-nota text-blue-600 text-sm">0.0</span>
+                                </div>
+                                <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
+                                    oninput="this.parentElement.querySelector('.val-nota').innerText = parseFloat(this.value).toFixed(1)">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
+                                    <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
+                                        <span>Veloc.</span><span class="val-vel text-green-600 text-sm">0.0</span>
+                                    </div>
+                                    <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
+                                        oninput="this.parentElement.querySelector('.val-vel').innerText = parseFloat(this.value).toFixed(1)">
+                                </div>
+                                <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-50">
+                                    <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
+                                        <span>Movim.</span><span class="val-mov text-purple-600 text-sm">0.0</span>
+                                    </div>
+                                    <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
+                                        oninput="this.parentElement.querySelector('.val-mov').innerText = parseFloat(this.value).toFixed(1)">
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            `).join('');
+                `}).join('');
         }
 
-        // Função de pré-checagem
         window.preSubmitCheck = () => {
             const cards = document.querySelectorAll('.athlete-card');
             let hasZero = false;
-
             cards.forEach(card => {
-                const nota = parseFloat(card.querySelector('.nota').value);
-                if (nota === 0) hasZero = true;
+                if (parseFloat(card.querySelector('.nota').value) === 0) hasZero = true;
             });
-
             if (hasZero) {
                 document.getElementById('zeroWarningModal').classList.remove('hidden');
             } else {
@@ -184,18 +198,14 @@
             }
         };
 
-        window.closeModal = () => {
-            document.getElementById('zeroWarningModal').classList.add('hidden');
-        };
+        window.closeModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
 
-        // Função que realmente executa o envio
         window.executeSubmit = async () => {
             closeModal();
             const btn = document.getElementById('submitBtn');
             const evaluator = document.getElementById('displayEvaluator').textContent;
-            
             btn.disabled = true;
-            btn.innerHTML = `<span class="animate-pulse">Sincronizando...</span>`;
+            btn.innerHTML = `<span class="animate-pulse text-xs">Enviando...</span>`;
 
             const cards = document.querySelectorAll('.athlete-card');
             const votos = Array.from(cards).map(card => ({
@@ -214,14 +224,12 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ avaliador: evaluator, votos: votos })
                 });
-
                 document.getElementById('step2').classList.add('hidden');
                 document.getElementById('step3').classList.remove('hidden');
                 window.scrollTo(0, 0);
-
             } catch (error) {
                 console.error(error);
-                alert('Erro crítico de rede. Tente novamente.');
+                alert('Erro de conexão. Tente novamente.');
                 btn.disabled = false;
                 btn.innerText = "Enviar Tudo";
             }
