@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avaliação Coletiva de Atletas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #f3f4f6; font-family: 'Inter', sans-serif; }
+        .slider-custom {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #d1d5db;
+            border-radius: 5px;
+            outline: none;
+        }
+        .slider-custom::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #2563eb;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto">
+        <!-- Passo 1: Identificação do Avaliador -->
+        <div id="step1" class="bg-white rounded-2xl shadow-xl p-8 text-center">
+            <h1 class="text-2xl font-bold text-blue-600 mb-4">Sistema de Avaliação</h1>
+            <p class="text-gray-600 mb-6">Quem é você? Identifique-se para começar a avaliar os seus colegas.</p>
+            
+            <select id="evaluatorName" class="w-full max-w-sm p-4 border border-gray-300 rounded-xl mb-6 outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Selecione seu nome...</option>
+                <!-- Nomes serão inseridos via JS -->
+            </select>
+            
+            <button onclick="startEvaluation()" class="block mx-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-10 rounded-xl transition duration-200 shadow-lg">
+                Começar Avaliação
+            </button>
+        </div>
+
+        <!-- Passo 2: Lista de Avaliação -->
+        <div id="step2" class="hidden">
+            <div class="bg-blue-600 p-6 rounded-t-2xl text-white sticky top-0 z-10 shadow-md">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h1 class="text-xl font-bold">Avaliação de Atletas</h1>
+                        <p class="text-xs opacity-80">Avaliador: <span id="displayEvaluator" class="font-bold underline"></span></p>
+                    </div>
+                    <button onclick="submitAll()" id="submitBtn" class="bg-white text-blue-600 px-6 py-2 rounded-lg font-bold hover:bg-gray-100 transition">
+                        Finalizar e Enviar
+                    </button>
+                </div>
+            </div>
+
+            <div id="athletesList" class="bg-white p-4 space-y-6 rounded-b-2xl shadow-xl">
+                <!-- Cards dos atletas serão gerados aqui -->
+            </div>
+        </div>
+
+        <!-- Passo 3: Sucesso / Erro -->
+        <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-12 text-center">
+            <div id="resultIcon" class="text-6xl mb-4">✅</div>
+            <h1 id="resultTitle" class="text-3xl font-bold text-gray-800 mb-2">Avaliação Enviada!</h1>
+            <p id="resultMessage" class="text-gray-600">Obrigado por colaborar. Seus votos foram registrados com sucesso.</p>
+            <button onclick="location.reload()" class="mt-8 text-blue-600 underline">Voltar ao início</button>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================
+        // CONFIGURAÇÃO – SUBSTITUA PELA SUA URL DO APPS SCRIPT
+        // =====================================================
+        const APPS_SCRIPT_URL = 'AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ';
+
+        // Lista completa de atletas
+        const atletas = [
+            "Tampinha", "Matheus Ribeiro", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", 
+            "Heitor", "Weverton", "Tulio", "Nico", "🐀", "Línier", "Bruno", "Moacyr", "Douglas", 
+            "Hugo", "Garrafa", "Hiury", "Clauzio", "Werikson", "Mateus Pizuim", "Victão", "Juciel", 
+            "Cleiton", "Gustavo", "Rafascaeta", "Felipe Tura", "Junim Capivara", "Junim Rocha", 
+            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique"
+        ];
+
+        // Popular select de avaliadores
+        const select = document.getElementById('evaluatorName');
+        atletas.forEach(nome => {
+            const opt = document.createElement('option');
+            opt.value = nome;
+            opt.textContent = nome;
+            select.appendChild(opt);
+        });
+
+        // Iniciar formulário
+        window.startEvaluation = () => {
+            const name = select.value;
+            if (!name) {
+                alert("Por favor, selecione seu nome.");
+                return;
+            }
+            
+            document.getElementById('displayEvaluator').textContent = name;
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
+            
+            renderAthletesList(name);
+        };
+
+        function renderAthletesList(evaluator) {
+            const container = document.getElementById('athletesList');
+            container.innerHTML = atletas
+                .filter(nome => nome !== evaluator) // Não avalia a si mesmo
+                .map(nome => `
+                <div class="p-6 border border-gray-100 rounded-xl bg-gray-50 athlete-card" data-name="${nome}">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-lg text-gray-800">${nome}</h3>
+                        <select class="posicao text-sm border rounded p-1 bg-white">
+                            <option value="D">D - Defensor</option>
+                            <option value="M">M - Meia</option>
+                            <option value="A">A - Atacante</option>
+                        </select>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1"><span>Nota Geral</span><b class="val-nota">5.0</b></div>
+                            <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="5" 
+                                oninput="this.parentElement.querySelector('.val-nota').innerText = parseFloat(this.value).toFixed(1)">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1"><span>Velocidade</span><b class="val-vel">2.5</b></div>
+                            <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="2.5" 
+                                oninput="this.parentElement.querySelector('.val-vel').innerText = parseFloat(this.value).toFixed(1)">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1"><span>Movimentação</span><b class="val-mov">2.5</b></div>
+                            <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="2.5" 
+                                oninput="this.parentElement.querySelector('.val-mov').innerText = parseFloat(this.value).toFixed(1)">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Enviar tudo para o Google Apps Script
+        window.submitAll = async () => {
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerText = "Enviando...";
+
+            const evaluator = document.getElementById('displayEvaluator').textContent;
+            const cards = document.querySelectorAll('.athlete-card');
+            
+            const votos = [];
+            cards.forEach(card => {
+                votos.push({
+                    atleta: card.dataset.name,
+                    posicao: card.querySelector('.posicao').value,
+                    nota: card.querySelector('.nota').value,
+                    velocidade: card.querySelector('.velocidade').value,
+                    movimentacao: card.querySelector('.movimentacao').value
+                });
+            });
+
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ avaliador: evaluator, votos })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    document.getElementById('step2').classList.add('hidden');
+                    document.getElementById('step3').classList.remove('hidden');
+                    document.getElementById('resultIcon').innerText = '✅';
+                    document.getElementById('resultTitle').innerText = 'Avaliação Enviada!';
+                    document.getElementById('resultMessage').innerText = result.message || 'Obrigado por colaborar.';
+                } else {
+                    alert('Erro: ' + (result.error || 'Falha ao enviar.'));
+                    btn.disabled = false;
+                    btn.innerText = "Finalizar e Enviar";
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Erro de conexão. Verifique sua internet e tente novamente.');
+                btn.disabled = false;
+                btn.innerText = "Finalizar e Enviar";
+            }
+        };
+    </script>
+</body>
+</html>
