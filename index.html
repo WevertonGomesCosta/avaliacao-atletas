@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Avaliação Coletiva de Atletas</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         body { 
             background-color: #f3f4f6; 
             font-family: 'Inter', sans-serif; 
             -webkit-tap-highlight-color: transparent;
         }
-        /* Sliders mais altos e fáceis de tocar no celular */
         .slider-custom {
             -webkit-appearance: none;
             width: 100%;
@@ -65,6 +65,7 @@
         .card-evaluated {
             border: 2px solid #10b981 !important;
             background-color: #f0fdf4 !important;
+            transform: scale(1.02);
         }
         .loader {
             border: 3px solid #f3f3f3;
@@ -77,10 +78,18 @@
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         
-        /* Ajuste para inputs no mobile */
-        select, input { font-size: 16px !important; } /* Evita zoom no iOS */
+        select, input { font-size: 16px !important; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .pulse-success {
+            animation: pulse-green 2s infinite;
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-28">
@@ -89,7 +98,7 @@
         <!-- Passo 1: Identificação -->
         <div id="step1" class="bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
             <h1 class="text-2xl font-bold text-blue-600 mb-4">Painel de Avaliação</h1>
-            <p class="text-gray-600 mb-6 text-sm">Selecione o seu nome para iniciar a votação.</p>
+            <p class="text-gray-600 mb-6 text-sm">Selecione o seu nome para iniciar a votação oficial.</p>
             
             <div class="relative max-w-sm mx-auto mb-6">
                 <select id="evaluatorName" class="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium shadow-sm">
@@ -98,33 +107,33 @@
             </div>
             
             <button id="btnStart" onclick="confirmIdentity()" class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
-                INICIAR VOTAÇÃO
+                ACESSAR SISTEMA
             </button>
         </div>
 
         <!-- Passo 2: Lista de Avaliação -->
         <div id="step2" class="hidden">
-            <!-- Header Fixo Mobile-Optimized com Foto do Avaliador -->
+            <!-- Header Fixo Mobile-Optimized -->
             <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
                 <div class="max-w-4xl mx-auto p-3 md:p-4">
                     <div class="flex justify-between items-center text-white mb-3">
                         <div class="flex items-center gap-3 overflow-hidden">
                             <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'">
                             <div class="overflow-hidden">
-                                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-1">Avaliador Oficial</h2>
+                                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-1">Avaliador Ativo</h2>
                                 <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
                             </div>
                         </div>
                         <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-4 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0">
-                            Enviar Tudo
+                            Enviar Notas
                         </button>
                     </div>
-                    <!-- Barra de Progresso -->
-                    <div class="w-full bg-blue-800 rounded-full h-2.5 overflow-hidden">
+                    <!-- Barra de Progresso Gamificada -->
+                    <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
                         <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
                     <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold">
-                        <span>PROGRESSO DA LISTA</span>
+                        <span id="motivationalMessage">VAMOS COMEÇAR! 🚀</span>
                         <span id="progressText">0 / 0 COMPLETOS</span>
                     </div>
                 </div>
@@ -133,7 +142,7 @@
             <!-- Filtros e Pesquisa -->
             <div class="mt-36 mb-6 space-y-4">
                 <div class="relative">
-                    <input type="text" id="searchAthlete" placeholder="🔍 Pesquisar colega pelo nome..." 
+                    <input type="text" id="searchAthlete" placeholder="🔍 Buscar colega de time..." 
                         class="w-full p-4 rounded-2xl border border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none pr-10"
                         oninput="filterAthletes()">
                 </div>
@@ -147,17 +156,17 @@
             </div>
 
             <div id="athletesList" class="space-y-6">
-                <!-- Cards -->
+                <!-- Cards Gerados por JS -->
             </div>
         </div>
 
         <!-- Passo 3: Sucesso -->
         <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-10 text-center border border-gray-100 mt-10">
-            <div class="text-7xl mb-4">🏆</div>
-            <h1 class="text-3xl font-bold text-gray-800 mb-2">Enviado!</h1>
-            <p class="text-gray-600 text-lg">Suas notas foram registradas com sucesso.</p>
+            <div class="text-7xl mb-4">⭐</div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Missão Cumprida!</h1>
+            <p class="text-gray-600 text-lg">Sua contribuição ajuda o time a crescer.</p>
             <button onclick="location.reload()" class="mt-8 bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold hover:bg-blue-700 transition">
-                NOVA AVALIAÇÃO
+                VOLTAR AO INÍCIO
             </button>
         </div>
     </div>
@@ -176,7 +185,7 @@
             <h3 class="text-2xl font-bold text-gray-800 mb-2">Confirmação</h3>
             <p class="text-gray-500 mb-8">É você mesmo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
             <div class="flex flex-col gap-4">
-                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2"><span id="btnText">Sim, sou eu</span></button>
+                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2"><span id="btnText">Sim, confirmar</span></button>
                 <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Não, trocar</button>
             </div>
         </div>
@@ -186,11 +195,11 @@
     <div id="zeroWarningModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center">
             <div class="text-amber-500 text-6xl mb-4">⚠️</div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Faltam Dados</h3>
-            <p class="text-gray-500 mb-8 text-sm leading-relaxed">Alguns atletas não foram totalmente avaliados. Para um resultado preciso, certifique-se de definir a **Posição** e as **3 Notas** de cada um.</p>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Faltam Notas</h3>
+            <p class="text-gray-500 mb-8 text-sm leading-relaxed">Você esqueceu de avaliar alguns atletas. Sua opinião completa é fundamental para a média do time!</p>
             <div class="flex flex-col gap-3">
-                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar mesmo assim</button>
-                <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou revisar</button>
+                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar incompleto</button>
+                <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou terminar</button>
             </div>
         </div>
     </div>
@@ -211,7 +220,6 @@
         atletas.forEach(nome => { FOTOS_ATLETAS[nome] = `fotos/${nome}.jpeg`; });
         const DEFAULT_FOTO = "https://api.dicebear.com/7.x/initials/svg?seed=";
 
-        // Inicia lista de nomes
         const select = document.getElementById('evaluatorName');
         [...atletas].sort().forEach(nome => {
             const opt = document.createElement('option');
@@ -242,7 +250,7 @@
                 const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
                 const result = await response.json();
                 if (result.exists) {
-                    btn.disabled = false; btnText.innerText = "Sim, sou eu";
+                    btn.disabled = false; btnText.innerText = "Sim, confirmar";
                     alert("Você já enviou suas avaliações!");
                     closeIdentityModal();
                 } else { startEvaluation(name); }
@@ -251,7 +259,6 @@
 
         function startEvaluation(name) {
             closeIdentityModal();
-            // Atualiza Foto e Nome no Header
             const headerPhoto = document.getElementById('headerEvaluatorPhoto');
             headerPhoto.src = FOTOS_ATLETAS[name];
             headerPhoto.onerror = () => { headerPhoto.src = DEFAULT_FOTO + name; };
@@ -341,7 +348,18 @@
             const vel = parseFloat(card.querySelector('.velocidade').value);
             const mov = parseFloat(card.querySelector('.movimentacao').value);
 
-            if (pos !== "" && nota > 0 && vel > 0 && mov > 0) {
+            const wasEvaluated = card.classList.contains('card-evaluated');
+            const isNowEvaluated = (pos !== "" && nota > 0 && vel > 0 && mov > 0);
+
+            if (isNowEvaluated) {
+                if (!wasEvaluated) {
+                    confetti({
+                        particleCount: 40,
+                        spread: 70,
+                        origin: { y: 0.6 },
+                        colors: ['#2563eb', '#10b981']
+                    });
+                }
                 card.classList.add('card-evaluated');
                 card.querySelector('.status-icon').classList.remove('hidden');
             } else {
@@ -360,13 +378,25 @@
             document.getElementById('progressBar').style.width = percent + '%';
             document.getElementById('progressText').innerText = `${evaluated} / ${total} COMPLETOS`;
             
+            const msgEl = document.getElementById('motivationalMessage');
+            if (percent === 0) msgEl.innerText = "ESCOLHA O PRIMEIRO! ⚽";
+            else if (percent < 30) msgEl.innerText = "BOM COMEÇO! CONTINUE... 👍";
+            else if (percent < 60) msgEl.innerText = "MAIS DA METADE! VOCÊ É FERA! 🔥";
+            else if (percent < 90) msgEl.innerText = "QUASE LÁ! SÓ MAIS ALGUNS! ⚡";
+            else if (percent < 100) msgEl.innerText = "FINALIZA A JOGADA! 🥅";
+            else msgEl.innerText = "LISTA COMPLETA! CRAQUE! 🏆";
+
             const btn = document.getElementById('submitBtn');
             if (evaluated === total && total > 0) {
-                btn.classList.replace('bg-white', 'bg-green-400');
+                btn.classList.add('pulse-success');
+                btn.classList.replace('bg-white', 'bg-green-500');
                 btn.classList.replace('text-blue-600', 'text-white');
+                btn.innerText = "FINALIZAR!";
             } else {
-                btn.classList.replace('bg-green-400', 'bg-white');
+                btn.classList.remove('pulse-success');
+                btn.classList.replace('bg-green-500', 'bg-white');
                 btn.classList.replace('text-white', 'text-blue-600');
+                btn.innerText = "Enviar Notas";
             }
         }
 
@@ -412,7 +442,7 @@
             const btn = document.getElementById('submitBtn');
             const evaluator = document.getElementById('displayEvaluator').textContent;
             btn.disabled = true;
-            btn.innerHTML = `<span class="animate-pulse">🚀 Enviando...</span>`;
+            btn.innerHTML = `<span class="animate-pulse">🚀 Gravando...</span>`;
             
             const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
                 atleta: card.dataset.name, 
@@ -427,12 +457,19 @@
                     method: 'POST', mode: 'no-cors',
                     body: JSON.stringify({ avaliador: evaluator, votos: votos })
                 });
+                
+                confetti({
+                    particleCount: 150,
+                    spread: 100,
+                    origin: { y: 0.5 }
+                });
+
                 document.getElementById('step2').classList.add('hidden');
                 document.getElementById('step3').classList.remove('hidden');
                 window.scrollTo(0, 0);
             } catch (e) {
-                alert('Erro ao enviar. Tente novamente.');
-                btn.disabled = false; btn.innerText = "Enviar Tudo";
+                alert('Erro na conexão. Verifique seu sinal e tente de novo.');
+                btn.disabled = false; btn.innerText = "Enviar Notas";
             }
         };
     </script>
