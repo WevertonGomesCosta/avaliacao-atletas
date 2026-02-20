@@ -1,41 +1,57 @@
 # ⚽ Avaliação Coletiva de Atletas
 
-Sistema simples e funcional para que atletas de um time avaliem uns aos outros em três critérios: **nota geral (0–10)**, **velocidade (0–5)** e **movimentação (0–5)**, além da **posição (D/M/A)**.  
+Sistema interativo e responsivo para que atletas de um time realizem avaliações técnicas mútuas. O foco é coletar dados sobre nota geral (0–10), velocidade (0–5) e movimentação (0–5), além de categorizar os jogadores por posição (Defesa, Meio ou Ataque).
 
-Cada jogador se identifica, avalia todos os colegas (exceto a si mesmo) e envia as respostas para uma **planilha Google** centralizada, acessível apenas pelo organizador.
+Os dados são enviados em tempo real para uma Google Planilha através de uma integração com Apps Script, garantindo que o organizador tenha um banco de dados centralizado e organizado.
 
-## 🚀 Funcionalidades
+## 🚀 Funcionalidades Principais
 
-- ✅ Seleção do avaliador em uma lista pré-definida
-- ✅ Avaliação individual de cada atleta com sliders intuitivos
-- ✅ Impedimento de autoavaliação
-- ✅ Prevenção de votos duplicados por avaliador
-- ✅ Integração com Google Apps Script para envio dos dados
-- ✅ Armazenamento seguro em planilha privada
+- Identificação com Foto: Seleção de avaliador com feedback visual (foto do atleta ou iniciais dinâmicas no modal de confirmação).
 
-## 🛠️ Tecnologias utilizadas
+- Gamificação e Progresso: Barra de progresso fixa no topo que indica quantos atletas faltam avaliar, incentivando a conclusão da lista.
 
-- HTML5 + CSS3 (com Tailwind CSS)
-- JavaScript (vanilla)
-- Google Apps Script (backend)
-- Google Planilhas (banco de dados)
+- Filtros e Busca: Sistema de busca por nome e filtros rápidos por posição (D/M/A) para facilitar a navegação em listas grandes.
 
-## 📁 Estrutura
+- Feedback Visual: Cards mudam de cor e exibem um ícone de "check" assim que uma nota é atribuída, facilitando a identificação visual de quem falta avaliar.
 
-- `index.html` — interface completa do formulário
-- `README.md` — documentação do projeto
+- Prevenção de Erros:
 
-## 🔐 Privacidade
+  - Bloqueio de autoavaliação (o avaliador não aparece na sua própria lista).
 
-Apenas o proprietário da planilha tem acesso aos dados finais. O script impede múltiplos envios do mesmo avaliador.
+  - Validação de duplicidade (impede que o mesmo atleta vote mais de uma vez).
 
-## 📦 Como usar
+  - Alerta de "Notas Zeradas" antes do envio final para evitar envios acidentais.
 
-1. Faça uma cópia da planilha modelo (instruções no código)
-2. Implante o Google Apps Script como web app
-3. Atualize a URL no arquivo `index.html`
-4. Publique no GitHub Pages e compartilhe o link com os atletas
+- Design Mobile-First: Interface otimizada para smartphones com sliders táteis, layout fluido e botão "Voltar ao Topo".
 
----
+## 🛠️ Tecnologias Utilizadas
 
-Desenvolvido para facilitar a coleta de feedback técnico em times amadores e escolinhas de futebol.
+- Frontend: HTML5, CSS3 (Tailwind CSS para estilização moderna e responsiva).
+
+- Backend: Google Apps Script (processamento de requisições POST e verificações GET).
+
+- Banco de Dados: Google Sheets (Google Planilhas).
+
+- Assets: Fotos locais e API DiceBear para placeholders de iniciais.
+
+## 📁 Estrutura do Projeto
+
+- index.html: Arquivo único contendo toda a lógica de interface (UI), estados de navegação e chamadas de API.
+
+- README.md: Documentação e guia de uso.
+
+## ⚙️ Configuração e Instalação
+
+1. Google Sheets: Crie uma planilha com as colunas: timestamp, avaliador, atleta_avaliado, posicao, nota, velocidade, movimentacao.
+
+2. Apps Script: Cole o código de backend no editor de scripts da planilha e publique como "Web App" com acesso para "Qualquer pessoa".
+
+3. Link de Integração: Substitua a constante APPS_SCRIPT_URL no index.html pela URL gerada na publicação do script.
+
+4. Hospedagem: O arquivo index.html pode ser aberto localmente ou hospedado gratuitamente via GitHub Pages, Vercel ou Netlify.
+
+## 🔐 Segurança e Privacidade
+
+O sistema utiliza uma verificação via script para validar se o nome do atleta já consta na lista de envios, prevenindo votos repetidos. Apenas o administrador da planilha tem visibilidade sobre os dados individuais, protegendo a privacidade das opiniões dos atletas.
+
+Desenvolvido para transformar a coleta de estatísticas em um processo ágil e visual para times amadores e escolinhas de futebol.
