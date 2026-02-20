@@ -793,6 +793,8 @@
             const result = await res.json();
             if (result.status === 'erro') throw new Error(result.message);
             hasUnsavedChanges = false;
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
             document.getElementById('step2').classList.add('hidden');
             document.getElementById('step3').classList.remove('hidden');
             window.scrollTo(0, 0);
