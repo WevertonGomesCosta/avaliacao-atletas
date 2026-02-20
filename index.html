@@ -282,12 +282,6 @@
         </div>
     </div>
 
-    <!-- Formulário Oculto para submissão sem erro de CORS -->
-    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;" onload="if(window.formSubmitted){ window.showSuccessStep(); }"></iframe>
-    <form id="hiddenForm" action="https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec" method="POST" target="hidden_iframe" style="display:none;">
-        <input type="hidden" name="payload" id="hiddenPayload">
-    </form>
-
     <script>
         // Use o URL da Implantação do Google Apps Script
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
@@ -334,8 +328,6 @@
             btn.disabled = true;
             btnText.innerHTML = `<span class="loader"></span> Consultando VAR...`;
             
-            // Usamos mode: no-cors para a checagem se houver erro persistente,
-            // mas tentaremos o padrão primeiro para receber o JSON
             try {
                 const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
                 const result = await response.json();
@@ -345,7 +337,7 @@
                     closeIdentityModal();
                 } else { startEvaluation(name); }
             } catch (e) { 
-                console.warn("Erro na checagem inicial, permitindo entrada...");
+                console.warn("Aviso na checagem inicial, a prosseguir...");
                 startEvaluation(name); 
             }
         };
@@ -557,13 +549,6 @@
             else executeSubmit();
         };
 
-        window.showSuccessStep = () => {
-            document.getElementById('step2').classList.add('hidden');
-            document.getElementById('step3').classList.remove('hidden');
-            window.scrollTo(0, 0);
-            window.formSubmitted = false; // reseta o estado
-        };
-
         window.executeSubmit = async () => {
             closeZeroModal();
             const btnHeader = document.getElementById('submitBtnHeader');
@@ -575,7 +560,7 @@
             btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
             
             const votos = Array.from(document.querySelectorAll('.athlete-card'))
-                .filter(card => card.classList.contains('card-evaluated')) // Enviar apenas os avaliados
+                .filter(card => card.classList.contains('card-evaluated'))
                 .map(card => ({
                     atleta: card.dataset.name, 
                     posicao: card.querySelector('.posicao').value,
@@ -585,24 +570,27 @@
                 }));
 
             try {
-                // Usando o método de formulário oculto (100% imune a bloqueios de CORS do Google Apps Script)
-                const payloadStr = JSON.stringify({ avaliador: evaluator, votos: votos });
-                document.getElementById('hiddenPayload').value = payloadStr;
-                
-                window.formSubmitted = true;
-                document.getElementById('hiddenForm').submit();
+                // Utilização do FormData é a forma nativa mais segura de evitar problemas de CORS em envios POST
+                const formData = new FormData();
+                formData.append('payload', JSON.stringify({ avaliador: evaluator, votos: votos }));
 
-                // Fallback de segurança: caso o iframe não dispare o evento onload por alguma restrição visual,
-                // forçamos a tela de sucesso após 3 segundos (tempo mais que suficiente para o envio iniciar)
+                await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Fundamental: Diz ao browser para ignorar a política de CORS
+                    body: formData
+                });
+
+                // Com no-cors o browser não permite ler a resposta do servidor por segurança.
+                // Assumimos que foi entregue e avançamos.
                 setTimeout(() => {
-                    if (window.formSubmitted) {
-                        window.showSuccessStep();
-                    }
-                }, 3000);
+                    document.getElementById('step2').classList.add('hidden');
+                    document.getElementById('step3').classList.remove('hidden');
+                    window.scrollTo(0, 0);
+                }, 1000);
 
             } catch (e) {
-                console.error("Erro ao preparar o envio:", e);
-                alert('Erro interno. Tente novamente.');
+                console.error("Erro no envio:", e);
+                alert('Ocorreu um erro de ligação. Verifique a sua internet e tente novamente.');
                 btnHeader.disabled = false;
                 btnFooter.disabled = false;
                 btnFooter.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
