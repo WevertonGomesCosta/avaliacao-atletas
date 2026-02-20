@@ -282,6 +282,12 @@
         </div>
     </div>
 
+    <!-- Formulário Oculto para submissão sem erro de CORS -->
+    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;" onload="if(window.formSubmitted){ window.showSuccessStep(); }"></iframe>
+    <form id="hiddenForm" action="https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec" method="POST" target="hidden_iframe" style="display:none;">
+        <input type="hidden" name="payload" id="hiddenPayload">
+    </form>
+
     <script>
         // Use o URL da Implantação do Google Apps Script
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
@@ -551,6 +557,13 @@
             else executeSubmit();
         };
 
+        window.showSuccessStep = () => {
+            document.getElementById('step2').classList.add('hidden');
+            document.getElementById('step3').classList.remove('hidden');
+            window.scrollTo(0, 0);
+            window.formSubmitted = false; // reseta o estado
+        };
+
         window.executeSubmit = async () => {
             closeZeroModal();
             const btnHeader = document.getElementById('submitBtnHeader');
@@ -571,35 +584,28 @@
                     movimentacao: card.querySelector('.movimentacao').value
                 }));
 
-            // IMPORTANTE: Para evitar o erro de CORS 'Failed to fetch' com Apps Script,
-            // usaremos uma técnica de formulário se o fetch falhar, ou garantiremos que o script lida com redirecionamentos.
             try {
-                // Tenta enviar via POST usando formulário oculto ou fetch com redirecionamento tratado
-                const formData = new URLSearchParams();
-                formData.append('payload', JSON.stringify({ avaliador: evaluator, votos: votos }));
+                // Usando o método de formulário oculto (100% imune a bloqueios de CORS do Google Apps Script)
+                const payloadStr = JSON.stringify({ avaliador: evaluator, votos: votos });
+                document.getElementById('hiddenPayload').value = payloadStr;
+                
+                window.formSubmitted = true;
+                document.getElementById('hiddenForm').submit();
 
-                // O Google Apps Script exige que enviemos os dados de uma forma que ele aceite sem pre-flight se o CORS falhar
-                const response = await fetch(APPS_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors', // Voltamos ao no-cors para garantir o envio, mas perdemos a resposta
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: formData
-                });
-
-                // Como usamos no-cors, não podemos ler a resposta, então assumimos sucesso após um pequeno delay
-                // se não houver erro de rede imediato.
+                // Fallback de segurança: caso o iframe não dispare o evento onload por alguma restrição visual,
+                // forçamos a tela de sucesso após 3 segundos (tempo mais que suficiente para o envio iniciar)
                 setTimeout(() => {
-                    document.getElementById('step2').classList.add('hidden');
-                    document.getElementById('step3').classList.remove('hidden');
-                    window.scrollTo(0, 0);
-                }, 1000);
+                    if (window.formSubmitted) {
+                        window.showSuccessStep();
+                    }
+                }, 3000);
 
             } catch (e) {
-                console.error("Erro no envio:", e);
-                alert('Erro de rede. Tente novamente em instantes.');
+                console.error("Erro ao preparar o envio:", e);
+                alert('Erro interno. Tente novamente.');
                 btnHeader.disabled = false;
                 btnFooter.disabled = false;
-                btnFooter.innerHTML = `Finalizar Avaliação`;
+                btnFooter.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
             }
         };
     </script>
