@@ -90,7 +90,6 @@
             100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
 
-        /* Animação de Futebol Customizada */
         .football-float {
             position: absolute;
             pointer-events: none;
@@ -102,9 +101,62 @@
             0% { transform: translateY(0) scale(0.5); opacity: 1; }
             100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
         }
+
+        /* Tooltip Styles */
+        .tooltip-container {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .tooltip-trigger {
+            cursor: pointer;
+            color: #9ca3af;
+            margin-left: 4px;
+            transition: color 0.2s;
+        }
+        .tooltip-trigger:hover {
+            color: #2563eb;
+        }
+        .tooltip-box {
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1f2937;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            white-space: normal;
+            width: 180px;
+            z-index: 100;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, transform 0.2s;
+            pointer-events: none;
+            text-align: center;
+            line-height: 1.4;
+        }
+        .tooltip-box::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #1f2937 transparent transparent transparent;
+        }
+        .tooltip-trigger:hover + .tooltip-box, 
+        .tooltip-trigger:active + .tooltip-box {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(-5px);
+        }
     </style>
 </head>
-<body class="p-4 md:p-8 pb-28">
+<body class="p-4 md:p-8 pb-10">
 
     <div id="app" class="max-w-4xl mx-auto">
         <!-- Passo 1: Identificação -->
@@ -137,8 +189,8 @@
                                 <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
                             </div>
                         </div>
-                        <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-4 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0">
-                            Finalizar Rodada
+                        <button onclick="preSubmitCheck()" id="submitBtnHeader" class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0 pulse-success">
+                            ENVIAR AGORA! 🚀
                         </button>
                     </div>
                     <!-- Barra de Progresso -->
@@ -170,6 +222,14 @@
 
             <div id="athletesList" class="space-y-6">
                 <!-- Cards Gerados por JS -->
+            </div>
+
+            <!-- Botão de Envio ao Final da Página -->
+            <div class="mt-12 mb-20 text-center">
+                <button onclick="preSubmitCheck()" id="submitBtnFooter" class="w-full bg-blue-600 text-white font-black py-6 rounded-3xl shadow-xl hover:bg-blue-700 transition active:scale-95 text-lg uppercase flex items-center justify-center gap-3">
+                    <span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>
+                </button>
+                <p class="text-gray-400 text-xs mt-4 uppercase font-bold tracking-widest">Verifique se avaliou todos antes de enviar</p>
             </div>
         </div>
 
@@ -211,7 +271,7 @@
             <h3 class="text-xl font-bold text-gray-800 mb-2">Impedimento!</h3>
             <p class="text-gray-500 mb-8 text-sm leading-relaxed">Você não avaliou todos os atletas. Um bom time avalia todo mundo para ter os melhores dados!</p>
             <div class="flex flex-col gap-3">
-                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar assim mesmo</button>
+                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar incompleto</button>
                 <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou completar!</button>
             </div>
         </div>
@@ -221,11 +281,13 @@
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
 
         const atletas = [
-            "Tampinha", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", 
+            "Tampinha", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", "Juciel", 
             "Heitor", "Weverton", "Tulio", "Nico", "Línier", "Bruno", "Ratão", "Douglas", 
-            "Hugo", "Garrafa", "Hiury", "Clauzio", "Werikson", "Mateus Pizuim", "Victão", "Juciel", 
-            "Cleiton", "Gustavo", "Rafascaeta", "Felipe Tura", "Junim Rocha", 
-            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "Babinha", "JM"
+            "Hugo", "Garrafa", "Hiury", "Clauzio", "Werikson", "Mateus Pizuim", "Victão", 
+            "Cleiton", "Gustavo", "Rafascaeta", "Felipe Tura", "Junim Rocha", "Otávio", 
+            "Ziel", "Xororó", "Bernardo", "Henrique", "Babinha", "JM", "Diego (Goleiro)", 
+            "Baju (Goleiro)", "JP (Goleiro)", "Mateus Souza (Goleiro)", "Matheus Batalha (Goleiro)",
+            "Willian (Goleiro)"
         ];
 
         let currentFilter = 'TODOS';
@@ -286,60 +348,72 @@
 
         function renderAthletesList(evaluator) {
             const container = document.getElementById('athletesList');
-            container.innerHTML = atletas
-                .filter(nome => nome !== evaluator)
-                .map(nome => {
-                    const fotoUrl = FOTOS_ATLETAS[nome];
-                    return `
-                    <div class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300 relative overflow-hidden" data-name="${nome}" data-pos="">
-                        <div class="flex items-center gap-4 mb-5">
-                            <img src="${fotoUrl}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
-                            <div class="flex-1">
-                                <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1">${nome}</h3>
-                                <select class="posicao w-full border border-gray-300 rounded-lg px-2 py-2 bg-gray-50 font-bold text-gray-600 text-xs uppercase focus:ring-2 focus:ring-blue-500 outline-none" 
-                                    onchange="updatePos(this)">
-                                    <option value="">⚙️ Definir Posição</option>
-                                    <option value="D">🛡️ DEFENSOR</option>
-                                    <option value="M">🧠 MEIA</option>
-                                    <option value="A">⚡ ATACANTE</option>
-                                </select>
+            const atletasParaAvaliar = atletas.filter(nome => nome !== evaluator && !nome.includes("(Goleiro)"));
+            
+            container.innerHTML = atletasParaAvaliar.map(nome => {
+                const fotoUrl = FOTOS_ATLETAS[nome];
+                return `
+                <div class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300 relative overflow-hidden" data-name="${nome}" data-pos="">
+                    <div class="flex items-center gap-4 mb-5">
+                        <img src="${fotoUrl}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
+                        <div class="flex-1">
+                            <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1">${nome}</h3>
+                            <select class="posicao w-full border border-gray-300 rounded-lg px-2 py-2 bg-gray-50 font-bold text-gray-600 text-xs uppercase focus:ring-2 focus:ring-blue-500 outline-none" 
+                                onchange="updatePos(this)">
+                                <option value="">⚙️ Definir Posição</option>
+                                <option value="D">🛡️ DEFENSOR</option>
+                                <option value="M">🧠 MEIA</option>
+                                <option value="A">⚡ ATACANTE</option>
+                            </select>
+                        </div>
+                        <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">
+                            🏆
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider tooltip-container">
+                                    ⚽ Nota Técnica
+                                    <span class="tooltip-trigger">ⓘ</span>
+                                    <span class="tooltip-box">Reflete a qualidade do passe, domínio de bola, drible e finalização.</span>
+                                </span>
+                                <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0.0</span>
                             </div>
-                            <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">
-                                🏆
-                            </div>
+                            <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
+                                oninput="syncValues(this, '.val-nota')">
                         </div>
                         
-                        <div class="space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
                             <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                                <div class="flex justify-between items-center mb-2">
-                                    <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider">⚽ Nota Técnica</span>
-                                    <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0.0</span>
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-[9px] uppercase font-bold text-gray-400 tooltip-container">
+                                        🏃 Velocidade
+                                        <span class="tooltip-trigger">ⓘ</span>
+                                        <span class="tooltip-box">Agilidade, arranque inicial e velocidade em tiros curtos.</span>
+                                    </span>
+                                    <span class="val-vel text-green-600 font-black text-xs">0.0</span>
                                 </div>
-                                <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
-                                    oninput="syncValues(this, '.val-nota')">
+                                <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
+                                    oninput="syncValues(this, '.val-vel')">
                             </div>
-                            
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                                    <div class="flex justify-between items-center mb-1">
-                                        <span class="text-[9px] uppercase font-bold text-gray-400">🏃 Velocidade</span>
-                                        <span class="val-vel text-green-600 font-black text-xs">0.0</span>
-                                    </div>
-                                    <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
-                                        oninput="syncValues(this, '.val-vel')">
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-[9px] uppercase font-bold text-gray-400 tooltip-container">
+                                        🔄 Movim.
+                                        <span class="tooltip-trigger">ⓘ</span>
+                                        <span class="tooltip-box">Leitura de jogo, ocupação de espaços e ajuda tática constante.</span>
+                                    </span>
+                                    <span class="val-mov text-purple-600 font-black text-xs">0.0</span>
                                 </div>
-                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                                    <div class="flex justify-between items-center mb-1">
-                                        <span class="text-[9px] uppercase font-bold text-gray-400">🔄 Movim.</span>
-                                        <span class="val-mov text-purple-600 font-black text-xs">0.0</span>
-                                    </div>
-                                    <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
-                                        oninput="syncValues(this, '.val-mov')">
-                                </div>
+                                <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
+                                    oninput="syncValues(this, '.val-mov')">
                             </div>
                         </div>
                     </div>
-                `}).join('');
+                </div>
+            `}).join('');
         }
 
         function createFootballEffect(element) {
@@ -395,7 +469,7 @@
             const cards = document.querySelectorAll('.athlete-card');
             const total = cards.length;
             const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
-            const percent = (evaluated / total) * 100;
+            const percent = (total > 0) ? (evaluated / total) * 100 : 0;
             
             document.getElementById('progressBar').style.width = percent + '%';
             document.getElementById('progressText').innerText = `${evaluated} / ${total} CONCLUÍDOS`;
@@ -408,17 +482,23 @@
             else if (percent < 100) msgEl.innerText = "NOS ACRÉSCIMOS! FINALIZA! 🥅";
             else msgEl.innerText = "APITO FINAL! LISTA COMPLETA! 🏆";
 
-            const btn = document.getElementById('submitBtn');
-            if (evaluated === total && total > 0) {
-                btn.classList.add('pulse-success');
-                btn.classList.replace('bg-white', 'bg-green-500');
-                btn.classList.replace('text-blue-600', 'text-white');
-                btn.innerText = "ENVIAR PLACAR!";
+            const headerBtn = document.getElementById('submitBtnHeader');
+            const footerBtn = document.getElementById('submitBtnFooter');
+            const footerIcon = document.getElementById('footerBtnIcon');
+            const footerText = document.getElementById('footerBtnText');
+
+            if (percent === 100 && total > 0) {
+                headerBtn.classList.remove('hidden');
+                footerBtn.classList.replace('bg-blue-600', 'bg-green-500');
+                footerBtn.classList.add('pulse-success');
+                footerIcon.innerText = "🏆";
+                footerText.innerText = "ENVIAR PLACAR AGORA!";
             } else {
-                btn.classList.remove('pulse-success');
-                btn.classList.replace('bg-green-500', 'bg-white');
-                btn.classList.replace('text-white', 'text-blue-600');
-                btn.innerText = "Enviar Notas";
+                headerBtn.classList.add('hidden');
+                footerBtn.classList.replace('bg-green-500', 'bg-blue-600');
+                footerBtn.classList.remove('pulse-success');
+                footerIcon.innerText = "📋";
+                footerText.innerText = "Finalizar Avaliação";
             }
         }
 
@@ -461,10 +541,13 @@
 
         window.executeSubmit = async () => {
             closeZeroModal();
-            const btn = document.getElementById('submitBtn');
+            const btnHeader = document.getElementById('submitBtnHeader');
+            const btnFooter = document.getElementById('submitBtnFooter');
             const evaluator = document.getElementById('displayEvaluator').textContent;
-            btn.disabled = true;
-            btn.innerHTML = `<span class="animate-pulse">⚽ Processando...</span>`;
+            
+            btnHeader.disabled = true;
+            btnFooter.disabled = true;
+            btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
             
             const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
                 atleta: card.dataset.name, 
@@ -485,7 +568,9 @@
                 window.scrollTo(0, 0);
             } catch (e) {
                 alert('Erro na conexão. Verifique sua internet e tente novamente.');
-                btn.disabled = false; btn.innerText = "Enviar Notas";
+                btnHeader.disabled = false;
+                btnFooter.disabled = false;
+                btnFooter.innerHTML = `ENVIAR PLACAR AGORA!`;
             }
         };
     </script>
