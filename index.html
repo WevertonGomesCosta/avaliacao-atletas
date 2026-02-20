@@ -285,6 +285,9 @@
     // ── Verificação de duplicata → inicia sessão ──────────────────────────────
     window.checkDuplicateAndStart = async (restore = false) => {
         const name = sel.value;
+        // Captura o rascunho ANTES de qualquer closeIdentityModal (que zera pendingDraft)
+        const draftToRestore = restore ? pendingDraft : null;
+
         const btn  = document.getElementById('btnCheckName');
         const txt  = document.getElementById('btnText');
         btn.disabled = true;
@@ -305,7 +308,7 @@
         }
 
         closeIdentityModal();
-        _beginSession(name, restore ? pendingDraft : null);
+        _beginSession(name, draftToRestore);
     };
 
     function _beginSession(name, draft) {
