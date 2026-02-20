@@ -237,7 +237,7 @@
         <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-10 text-center border border-gray-100 mt-10">
             <div class="text-7xl mb-4">🏆</div>
             <h1 class="text-3xl font-bold text-gray-800 mb-2">Golaço!</h1>
-            <p class="text-gray-600 text-lg">Suas notas foram registradas no placar oficial.</p>
+            <p id="successMessage" class="text-gray-600 text-lg">Suas notas foram registradas no placar oficial.</p>
             <button onclick="location.reload()" class="mt-8 bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold hover:bg-blue-700 transition">
                 NOVA AVALIAÇÃO
             </button>
@@ -278,7 +278,7 @@
     </div>
 
     <script>
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzd3ztALARgjfTMTUd-iuEbZVkxJAreNDr8HopcyYmbcgtpVtFT1DPIzdJzaFf25rViXA/exec';
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
 
         const atletas = [
             "Tampinha", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", "Juciel", 
@@ -401,7 +401,7 @@
                             <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                                 <div class="flex justify-between items-center mb-1">
                                     <span class="text-[9px] uppercase font-bold text-gray-400 tooltip-container">
-                                        🔄 Movim.
+                                        🔄 Movimentação
                                         <span class="tooltip-trigger">ⓘ</span>
                                         <span class="tooltip-box">Leitura de jogo, ocupação de espaços e ajuda tática constante.</span>
                                     </span>
@@ -558,19 +558,30 @@
             }));
 
             try {
-                await fetch(APPS_SCRIPT_URL, {
-                    method: 'POST', mode: 'no-cors',
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
                     body: JSON.stringify({ avaliador: evaluator, votos: votos })
                 });
 
-                document.getElementById('step2').classList.add('hidden');
-                document.getElementById('step3').classList.remove('hidden');
-                window.scrollTo(0, 0);
+                const result = await response.json();
+
+                if (result.status === "sucesso") {
+                    document.getElementById('successMessage').innerText = result.message;
+                    document.getElementById('step2').classList.add('hidden');
+                    document.getElementById('step3').classList.remove('hidden');
+                    window.scrollTo(0, 0);
+                } else {
+                    alert(result.message || 'Erro ao salvar. Tente novamente.');
+                    btnHeader.disabled = false;
+                    btnFooter.disabled = false;
+                    btnFooter.innerHTML = `Finalizar Avaliação`;
+                }
             } catch (e) {
-                alert('Erro na conexão. Verifique sua internet e tente novamente.');
+                console.error("Erro no envio:", e);
+                alert('Erro de conexão. Verifique se o script foi implantado corretamente com acesso a "Qualquer Pessoa".');
                 btnHeader.disabled = false;
                 btnFooter.disabled = false;
-                btnFooter.innerHTML = `ENVIAR PLACAR AGORA!`;
+                btnFooter.innerHTML = `Finalizar Avaliação`;
             }
         };
     </script>
