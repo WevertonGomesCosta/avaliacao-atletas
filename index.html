@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Avaliação Coletiva de Atletas</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         body { 
             background-color: #f3f4f6; 
@@ -65,7 +64,7 @@
         .card-evaluated {
             border: 2px solid #10b981 !important;
             background-color: #f0fdf4 !important;
-            transform: scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.1);
         }
         .loader {
             border: 3px solid #f3f3f3;
@@ -90,6 +89,19 @@
             70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
             100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
+
+        /* Animação de Futebol Customizada */
+        .football-float {
+            position: absolute;
+            pointer-events: none;
+            z-index: 50;
+            animation: floatUp 1.2s ease-out forwards;
+            font-size: 24px;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.5); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-28">
@@ -97,8 +109,9 @@
     <div id="app" class="max-w-4xl mx-auto">
         <!-- Passo 1: Identificação -->
         <div id="step1" class="bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
-            <h1 class="text-2xl font-bold text-blue-600 mb-4">Painel de Avaliação</h1>
-            <p class="text-gray-600 mb-6 text-sm">Selecione o seu nome para iniciar a votação oficial.</p>
+            <div class="mb-4 text-5xl">🏟️</div>
+            <h1 class="text-2xl font-bold text-blue-600 mb-2">Painel de Avaliação</h1>
+            <p class="text-gray-600 mb-6 text-sm italic">"O segredo do sucesso é o trabalho em equipe"</p>
             
             <div class="relative max-w-sm mx-auto mb-6">
                 <select id="evaluatorName" class="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium shadow-sm">
@@ -107,34 +120,34 @@
             </div>
             
             <button id="btnStart" onclick="confirmIdentity()" class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
-                ACESSAR SISTEMA
+                ENTRAR EM CAMPO ⚽
             </button>
         </div>
 
         <!-- Passo 2: Lista de Avaliação -->
         <div id="step2" class="hidden">
-            <!-- Header Fixo Mobile-Optimized -->
+            <!-- Header Fixo -->
             <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
                 <div class="max-w-4xl mx-auto p-3 md:p-4">
                     <div class="flex justify-between items-center text-white mb-3">
                         <div class="flex items-center gap-3 overflow-hidden">
                             <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'">
                             <div class="overflow-hidden">
-                                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-1">Avaliador Ativo</h2>
+                                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-1">Capitão Avaliador</h2>
                                 <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
                             </div>
                         </div>
                         <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-4 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0">
-                            Enviar Notas
+                            Finalizar Rodada
                         </button>
                     </div>
-                    <!-- Barra de Progresso Gamificada -->
+                    <!-- Barra de Progresso -->
                     <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
                         <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold">
-                        <span id="motivationalMessage">VAMOS COMEÇAR! 🚀</span>
-                        <span id="progressText">0 / 0 COMPLETOS</span>
+                    <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold uppercase">
+                        <span id="motivationalMessage">Aquecendo para votar...</span>
+                        <span id="progressText">0 / 0 CONCLUÍDOS</span>
                     </div>
                 </div>
             </div>
@@ -142,16 +155,16 @@
             <!-- Filtros e Pesquisa -->
             <div class="mt-36 mb-6 space-y-4">
                 <div class="relative">
-                    <input type="text" id="searchAthlete" placeholder="🔍 Buscar colega de time..." 
+                    <input type="text" id="searchAthlete" placeholder="🔍 Buscar jogador pelo nome..." 
                         class="w-full p-4 rounded-2xl border border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none pr-10"
                         oninput="filterAthletes()">
                 </div>
                 
                 <div class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
-                    <button onclick="setFilter('TODOS')" class="filter-btn bg-blue-600 text-white px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm active" data-filter="TODOS">Todos</button>
-                    <button onclick="setFilter('D')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="D">Defensores</button>
-                    <button onclick="setFilter('M')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="M">Meias</button>
-                    <button onclick="setFilter('A')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="A">Atacantes</button>
+                    <button onclick="setFilter('TODOS')" class="filter-btn bg-blue-600 text-white px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm active" data-filter="TODOS">📋 Todos</button>
+                    <button onclick="setFilter('D')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="D">🛡️ Defesa</button>
+                    <button onclick="setFilter('M')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="M">🧠 Meio</button>
+                    <button onclick="setFilter('A')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="A">⚡ Ataque</button>
                 </div>
             </div>
 
@@ -162,11 +175,11 @@
 
         <!-- Passo 3: Sucesso -->
         <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-10 text-center border border-gray-100 mt-10">
-            <div class="text-7xl mb-4">⭐</div>
-            <h1 class="text-3xl font-bold text-gray-800 mb-2">Missão Cumprida!</h1>
-            <p class="text-gray-600 text-lg">Sua contribuição ajuda o time a crescer.</p>
+            <div class="text-7xl mb-4">🏆</div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Golaço!</h1>
+            <p class="text-gray-600 text-lg">Suas notas foram registradas no placar oficial.</p>
             <button onclick="location.reload()" class="mt-8 bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold hover:bg-blue-700 transition">
-                VOLTAR AO INÍCIO
+                NOVA AVALIAÇÃO
             </button>
         </div>
     </div>
@@ -182,11 +195,11 @@
     <div id="identityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
             <div class="mb-5"><img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'"></div>
-            <h3 class="text-2xl font-bold text-gray-800 mb-2">Confirmação</h3>
-            <p class="text-gray-500 mb-8">É você mesmo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">Escalação</h3>
+            <p class="text-gray-500 mb-8">Confirmamos sua entrada em campo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
             <div class="flex flex-col gap-4">
-                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2"><span id="btnText">Sim, confirmar</span></button>
-                <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Não, trocar</button>
+                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2"><span id="btnText">Sim, bora pro jogo!</span></button>
+                <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Não sou eu</button>
             </div>
         </div>
     </div>
@@ -194,12 +207,12 @@
     <!-- Modal Incompleto -->
     <div id="zeroWarningModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center">
-            <div class="text-amber-500 text-6xl mb-4">⚠️</div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Faltam Notas</h3>
-            <p class="text-gray-500 mb-8 text-sm leading-relaxed">Você esqueceu de avaliar alguns atletas. Sua opinião completa é fundamental para a média do time!</p>
+            <div class="text-amber-500 text-6xl mb-4">🚩</div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Impedimento!</h3>
+            <p class="text-gray-500 mb-8 text-sm leading-relaxed">Você não avaliou todos os atletas. Um bom time avalia todo mundo para ter os melhores dados!</p>
             <div class="flex flex-col gap-3">
-                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar incompleto</button>
-                <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou terminar</button>
+                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar assim mesmo</button>
+                <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou completar!</button>
             </div>
         </div>
     </div>
@@ -245,13 +258,13 @@
             const btn = document.getElementById('btnCheckName');
             const btnText = document.getElementById('btnText');
             btn.disabled = true;
-            btnText.innerHTML = `<span class="loader"></span> Verificando...`;
+            btnText.innerHTML = `<span class="loader"></span> Consultando VAR...`;
             try {
                 const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
                 const result = await response.json();
                 if (result.exists) {
-                    btn.disabled = false; btnText.innerText = "Sim, confirmar";
-                    alert("Você já enviou suas avaliações!");
+                    btn.disabled = false; btnText.innerText = "Sim, bora pro jogo!";
+                    alert("Você já enviou suas avaliações nesta rodada!");
                     closeIdentityModal();
                 } else { startEvaluation(name); }
             } catch (e) { startEvaluation(name); }
@@ -278,28 +291,28 @@
                 .map(nome => {
                     const fotoUrl = FOTOS_ATLETAS[nome];
                     return `
-                    <div class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${nome}" data-pos="">
+                    <div class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300 relative overflow-hidden" data-name="${nome}" data-pos="">
                         <div class="flex items-center gap-4 mb-5">
                             <img src="${fotoUrl}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
                             <div class="flex-1">
                                 <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1">${nome}</h3>
                                 <select class="posicao w-full border border-gray-300 rounded-lg px-2 py-2 bg-gray-50 font-bold text-gray-600 text-xs uppercase focus:ring-2 focus:ring-blue-500 outline-none" 
                                     onchange="updatePos(this)">
-                                    <option value="">❓ Definir Posição</option>
+                                    <option value="">⚙️ Definir Posição</option>
                                     <option value="D">🛡️ DEFENSOR</option>
                                     <option value="M">🧠 MEIA</option>
                                     <option value="A">⚡ ATACANTE</option>
                                 </select>
                             </div>
-                            <div class="status-icon hidden text-green-500 bg-green-100 p-2 rounded-full">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+                            <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">
+                                🏆
                             </div>
                         </div>
                         
                         <div class="space-y-6">
                             <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                                 <div class="flex justify-between items-center mb-2">
-                                    <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider">Nota Geral</span>
+                                    <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider">⚽ Nota Técnica</span>
                                     <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0.0</span>
                                 </div>
                                 <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
@@ -309,7 +322,7 @@
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                                     <div class="flex justify-between items-center mb-1">
-                                        <span class="text-[9px] uppercase font-bold text-gray-400">Veloc.</span>
+                                        <span class="text-[9px] uppercase font-bold text-gray-400">🏃 Velocidade</span>
                                         <span class="val-vel text-green-600 font-black text-xs">0.0</span>
                                     </div>
                                     <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
@@ -317,7 +330,7 @@
                                 </div>
                                 <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                                     <div class="flex justify-between items-center mb-1">
-                                        <span class="text-[9px] uppercase font-bold text-gray-400">Movim.</span>
+                                        <span class="text-[9px] uppercase font-bold text-gray-400">🔄 Movim.</span>
                                         <span class="val-mov text-purple-600 font-black text-xs">0.0</span>
                                     </div>
                                     <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
@@ -327,6 +340,20 @@
                         </div>
                     </div>
                 `}).join('');
+        }
+
+        function createFootballEffect(element) {
+            const icons = ['⚽', '🏆', '🔥'];
+            for (let i = 0; i < 4; i++) {
+                const span = document.createElement('span');
+                span.className = 'football-float';
+                span.innerText = icons[Math.floor(Math.random() * icons.length)];
+                span.style.left = Math.random() * 80 + 10 + '%';
+                span.style.bottom = '20px';
+                span.style.animationDelay = (i * 0.1) + 's';
+                element.appendChild(span);
+                setTimeout(() => span.remove(), 1200);
+            }
         }
 
         function updatePos(select) {
@@ -353,12 +380,7 @@
 
             if (isNowEvaluated) {
                 if (!wasEvaluated) {
-                    confetti({
-                        particleCount: 40,
-                        spread: 70,
-                        origin: { y: 0.6 },
-                        colors: ['#2563eb', '#10b981']
-                    });
+                    createFootballEffect(card);
                 }
                 card.classList.add('card-evaluated');
                 card.querySelector('.status-icon').classList.remove('hidden');
@@ -376,22 +398,22 @@
             const percent = (evaluated / total) * 100;
             
             document.getElementById('progressBar').style.width = percent + '%';
-            document.getElementById('progressText').innerText = `${evaluated} / ${total} COMPLETOS`;
+            document.getElementById('progressText').innerText = `${evaluated} / ${total} CONCLUÍDOS`;
             
             const msgEl = document.getElementById('motivationalMessage');
-            if (percent === 0) msgEl.innerText = "ESCOLHA O PRIMEIRO! ⚽";
-            else if (percent < 30) msgEl.innerText = "BOM COMEÇO! CONTINUE... 👍";
-            else if (percent < 60) msgEl.innerText = "MAIS DA METADE! VOCÊ É FERA! 🔥";
-            else if (percent < 90) msgEl.innerText = "QUASE LÁ! SÓ MAIS ALGUNS! ⚡";
-            else if (percent < 100) msgEl.innerText = "FINALIZA A JOGADA! 🥅";
-            else msgEl.innerText = "LISTA COMPLETA! CRAQUE! 🏆";
+            if (percent === 0) msgEl.innerText = "ESCOLHA O PRIMEIRO JOGADOR! ⚽";
+            else if (percent < 30) msgEl.innerText = "BOM INÍCIO DE PARTIDA! 👍";
+            else if (percent < 60) msgEl.innerText = "ESTAMOS NO INTERVALO! SEGUE O JOGO! 🔥";
+            else if (percent < 90) msgEl.innerText = "RETA FINAL! SÓ O QUEBRANTO! ⚡";
+            else if (percent < 100) msgEl.innerText = "NOS ACRÉSCIMOS! FINALIZA! 🥅";
+            else msgEl.innerText = "APITO FINAL! LISTA COMPLETA! 🏆";
 
             const btn = document.getElementById('submitBtn');
             if (evaluated === total && total > 0) {
                 btn.classList.add('pulse-success');
                 btn.classList.replace('bg-white', 'bg-green-500');
                 btn.classList.replace('text-blue-600', 'text-white');
-                btn.innerText = "FINALIZAR!";
+                btn.innerText = "ENVIAR PLACAR!";
             } else {
                 btn.classList.remove('pulse-success');
                 btn.classList.replace('bg-green-500', 'bg-white');
@@ -442,7 +464,7 @@
             const btn = document.getElementById('submitBtn');
             const evaluator = document.getElementById('displayEvaluator').textContent;
             btn.disabled = true;
-            btn.innerHTML = `<span class="animate-pulse">🚀 Gravando...</span>`;
+            btn.innerHTML = `<span class="animate-pulse">⚽ Processando...</span>`;
             
             const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
                 atleta: card.dataset.name, 
@@ -457,18 +479,12 @@
                     method: 'POST', mode: 'no-cors',
                     body: JSON.stringify({ avaliador: evaluator, votos: votos })
                 });
-                
-                confetti({
-                    particleCount: 150,
-                    spread: 100,
-                    origin: { y: 0.5 }
-                });
 
                 document.getElementById('step2').classList.add('hidden');
                 document.getElementById('step3').classList.remove('hidden');
                 window.scrollTo(0, 0);
             } catch (e) {
-                alert('Erro na conexão. Verifique seu sinal e tente de novo.');
+                alert('Erro na conexão. Verifique sua internet e tente novamente.');
                 btn.disabled = false; btn.innerText = "Enviar Notas";
             }
         };
