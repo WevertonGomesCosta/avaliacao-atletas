@@ -519,9 +519,9 @@
             nEl.value = d.nota; nEl.dataset.touched = d.notaTouched;
             vEl.value = d.vel;  vEl.dataset.touched = d.velTouched;
             mEl.value = d.mov;  mEl.dataset.touched = d.movTouched;
-            card.querySelector('.val-nota').innerText = parseFloat(d.nota).toFixed(1);
-            card.querySelector('.val-vel').innerText  = parseFloat(d.vel).toFixed(1);
-            card.querySelector('.val-mov').innerText  = parseFloat(d.mov).toFixed(1);
+            card.querySelector('.val-nota').innerText = parseInt(d.nota);
+            card.querySelector('.val-vel').innerText  = parseInt(d.vel);
+            card.querySelector('.val-mov').innerText  = parseInt(d.mov);
             checkCompletude(card);
         });
         showDraftBar(new Date().toISOString());
@@ -594,7 +594,7 @@
     }
 
     function syncValues(input, labelClass) {
-        input.parentElement.querySelector(labelClass).innerText = parseFloat(input.value).toFixed(1);
+        input.parentElement.querySelector(labelClass).innerText = parseInt(input.value);
         input.dataset.touched = "true";
         checkCompletude(input.closest('.athlete-card'));
         scheduleDraftSave();
