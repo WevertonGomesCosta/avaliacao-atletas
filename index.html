@@ -564,33 +564,43 @@
                 .map(card => ({
                     atleta: card.dataset.name, 
                     posicao: card.querySelector('.posicao').value,
-                    nota: card.querySelector('.nota').value, 
-                    velocidade: card.querySelector('.velocidade').value,
-                    movimentacao: card.querySelector('.movimentacao').value
+                    nota: parseFloat(card.querySelector('.nota').value), 
+                    velocidade: parseFloat(card.querySelector('.velocidade').value),
+                    movimentacao: parseFloat(card.querySelector('.movimentacao').value)
                 }));
 
-            try {
-                // Utilização do FormData é a forma nativa mais segura de evitar problemas de CORS em envios POST
-                const formData = new FormData();
-                formData.append('payload', JSON.stringify({ avaliador: evaluator, votos: votos }));
+            const payload = {
+                avaliador: evaluator,
+                votos: votos
+            };
 
-                await fetch(APPS_SCRIPT_URL, {
+            try {
+                // A SOLUÇÃO: Enviar exatamente a string JSON pura, declarada como "text/plain".
+                // Isso combina com o `JSON.parse(e.postData.contents)` do Google Apps Script
+                // e não é bloqueado por pre-flight CORS nos navegadores.
+                const response = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
-                    mode: 'no-cors', // Fundamental: Diz ao browser para ignorar a política de CORS
-                    body: formData
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
                 });
 
-                // Com no-cors o browser não permite ler a resposta do servidor por segurança.
-                // Assumimos que foi entregue e avançamos.
-                setTimeout(() => {
-                    document.getElementById('step2').classList.add('hidden');
-                    document.getElementById('step3').classList.remove('hidden');
-                    window.scrollTo(0, 0);
-                }, 1000);
+                // Tenta processar a resposta do Apps Script
+                const result = await response.json();
+                
+                if (result.status === 'erro') {
+                    throw new Error(result.message);
+                }
+
+                // Exibe sucesso
+                document.getElementById('step2').classList.add('hidden');
+                document.getElementById('step3').classList.remove('hidden');
+                window.scrollTo(0, 0);
 
             } catch (e) {
                 console.error("Erro no envio:", e);
-                alert('Ocorreu um erro de ligação. Verifique a sua internet e tente novamente.');
+                alert('Aviso: ' + (e.message || 'Ocorreu um erro ao gravar. Verifique a sua ligação.'));
                 btnHeader.disabled = false;
                 btnFooter.disabled = false;
                 btnFooter.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
