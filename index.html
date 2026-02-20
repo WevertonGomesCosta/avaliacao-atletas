@@ -540,38 +540,50 @@
         };
 
         window.executeSubmit = async () => {
-            closeZeroModal();
-            const btnHeader = document.getElementById('submitBtnHeader');
-            const btnFooter = document.getElementById('submitBtnFooter');
-            const evaluator = document.getElementById('displayEvaluator').textContent;
+          closeZeroModal();
+          const btnHeader = document.getElementById('submitBtnHeader');
+          const btnFooter = document.getElementById('submitBtnFooter');
+          const evaluator = document.getElementById('displayEvaluator').textContent;
+          
+          btnHeader.disabled = true;
+          btnFooter.disabled = true;
+          btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
+          
+          const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
+            atleta: card.dataset.name, 
+            posicao: card.querySelector('.posicao').value,
+            nota: card.querySelector('.nota').value, 
+            velocidade: card.querySelector('.velocidade').value,
+            movimentacao: card.querySelector('.movimentacao').value
+          }));
+        
+          try {
+            const response = await fetch(APPS_SCRIPT_URL, {
+              method: 'POST',
+              mode: 'cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ avaliador: evaluator, votos: votos })
+            });
             
-            btnHeader.disabled = true;
-            btnFooter.disabled = true;
-            btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
+            const result = await response.json();
             
-            const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
-                atleta: card.dataset.name, 
-                posicao: card.querySelector('.posicao').value,
-                nota: card.querySelector('.nota').value, 
-                velocidade: card.querySelector('.velocidade').value,
-                movimentacao: card.querySelector('.movimentacao').value
-            }));
-
-            try {
-                await fetch(APPS_SCRIPT_URL, {
-                    method: 'POST', mode: 'no-cors',
-                    body: JSON.stringify({ avaliador: evaluator, votos: votos })
-                });
-
-                document.getElementById('step2').classList.add('hidden');
-                document.getElementById('step3').classList.remove('hidden');
-                window.scrollTo(0, 0);
-            } catch (e) {
-                alert('Erro na conexão. Verifique sua internet e tente novamente.');
-                btnHeader.disabled = false;
-                btnFooter.disabled = false;
-                btnFooter.innerHTML = `ENVIAR PLACAR AGORA!`;
+            if (result.success) {
+              document.getElementById('step2').classList.add('hidden');
+              document.getElementById('step3').classList.remove('hidden');
+              window.scrollTo(0, 0);
+            } else {
+              alert('Erro: ' + (result.error || 'Falha ao enviar.'));
+              btnHeader.disabled = false;
+              btnFooter.disabled = false;
+              btnFooter.innerHTML = `ENVIAR PLACAR AGORA!`;
             }
+          } catch (error) {
+            console.error('Erro na requisição:', error);
+            alert('Erro de conexão. Verifique sua internet e tente novamente.');
+            btnHeader.disabled = false;
+            btnFooter.disabled = false;
+            btnFooter.innerHTML = `ENVIAR PLACAR AGORA!`;
+          }
         };
     </script>
 </body>
