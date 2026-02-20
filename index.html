@@ -123,8 +123,8 @@
         <h1 class="text-2xl font-bold text-blue-600 mb-2">Painel de Avaliação</h1>
         <p class="text-gray-600 mb-6 text-sm italic">"O segredo do sucesso é o trabalho em equipe"</p>
         
-        <div class="relative max-w-sm mx-auto mb-6">
-            <select id="evaluatorName" class="w-full p-4 border-2 border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium shadow-sm">
+        <div class="relative max-w-sm mx-auto mb-6 border-2 border-gray-300 rounded-xl overflow-hidden shadow-sm focus-within:ring-2 focus-within:ring-blue-500">
+            <select id="evaluatorName" class="w-full p-4 border-0 outline-none bg-white appearance-none text-center font-medium">
                 <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
             </select>
         </div>
@@ -383,13 +383,15 @@
                         onerror="this.src='${DEFAULT_FOTO + nome}'">
                     <div class="flex-1">
                         <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1">${nome}</h3>
-                        <select class="posicao w-full border-2 border-gray-300 rounded-lg px-2 py-2 bg-gray-50 font-bold text-gray-600 text-xs uppercase focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-                            onchange="updatePos(this)">
-                            <option value="">⚙️ Definir Posição</option>
-                            <option value="D">🛡️ DEFENSOR</option>
-                            <option value="M">🧠 MEIA</option>
-                            <option value="A">⚡ ATACANTE</option>
-                        </select>
+                        <div class="border-2 border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 bg-gray-50">
+                            <select class="posicao w-full px-2 py-2 border-0 bg-transparent font-bold text-gray-600 text-xs uppercase outline-none appearance-none"
+                                onchange="updatePos(this)">
+                                <option value="">⚙️ Definir Posição</option>
+                                <option value="D">🛡️ DEFENSOR</option>
+                                <option value="M">🧠 MEIA</option>
+                                <option value="A">⚡ ATACANTE</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">🏆</div>
                 </div>
