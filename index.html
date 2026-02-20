@@ -37,6 +37,16 @@
             border: 2px solid #e5e7eb;
             background-color: #fff;
         }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #2563eb;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body class="p-4 md:p-8">
@@ -47,11 +57,13 @@
             <h1 class="text-2xl font-bold text-blue-600 mb-4">Painel de Avaliação</h1>
             <p class="text-gray-600 mb-6">Selecione o seu nome para iniciar a votação.</p>
             
-            <select id="evaluatorName" class="w-full max-w-sm p-4 border border-gray-300 rounded-xl mb-6 outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium">
-                <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
-            </select>
+            <div class="relative max-w-sm mx-auto mb-6">
+                <select id="evaluatorName" class="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium">
+                    <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
+                </select>
+            </div>
             
-            <button onclick="startEvaluation()" class="block mx-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-xl transition duration-200 shadow-lg active:scale-95">
+            <button id="btnStart" onclick="confirmIdentity()" class="block mx-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-xl transition duration-200 shadow-lg active:scale-95">
                 INICIAR VOTAÇÃO
             </button>
         </div>
@@ -84,7 +96,32 @@
         </div>
     </div>
 
-    <!-- Modal de Confirmação -->
+    <!-- Modal de Confirmação de Identidade -->
+    <div id="identityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-blue-100">
+            <div class="text-blue-500 text-5xl mb-4">👤</div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Confirmação de Nome</h3>
+            <p class="text-gray-600 mb-6">Você confirma que é o(a) atleta <span id="confirmName" class="font-bold text-blue-600"></span>? Esta ação não pode ser desfeita após o envio.</p>
+            <div class="flex flex-col gap-3">
+                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                    <span id="btnText">Sim, sou eu</span>
+                </button>
+                <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Não, selecionar outro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Alerta: Já Preencheu -->
+    <div id="duplicateModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+            <div class="text-red-500 text-5xl mb-4">🚫</div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Acesso Negado</h3>
+            <p class="text-gray-600 mb-6">Identificamos que <span id="duplicateName" class="font-bold"></span> já enviou as avaliações anteriormente. Só é permitido um envio por atleta.</p>
+            <button onclick="closeDuplicateModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Entendido</button>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação de Nota Zero -->
     <div id="zeroWarningModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
             <div class="text-orange-500 text-5xl mb-4">⚠️</div>
@@ -92,7 +129,7 @@
             <p class="text-gray-600 mb-6">Existem atletas com nota 0.0. Você tem certeza que deseja enviar as avaliações assim mesmo?</p>
             <div class="flex flex-col gap-3">
                 <button onclick="executeSubmit()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition">Sim, Enviar Agora</button>
-                <button onclick="closeModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Não, Voltar e Revisar</button>
+                <button onclick="closeZeroModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Não, Voltar e Revisar</button>
             </div>
         </div>
     </div>
@@ -100,17 +137,14 @@
     <script>
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
 
-        // Lista de atletas
         const atletas = [
             "Tampinha", "Matheus Ribeiro", "Checon", "Felipe Ribeiro", "Vitor", "André", "Lucas C", 
             "Heitor", "Weverton", "Tulio", "Nico", "Línier", "Bruno", "Moacyr", "Douglas", 
             "Hugo", "Garrafa", "Hiury", "Clauzio", "Werikson", "Mateus Pizuim", "Victão", "Juciel", 
             "Cleiton", "Gustavo", "Rafascaeta", "Felipe Tura", "Junim Capivara", "Junim Rocha", 
-            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "🐀"
+            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "Rato"
         ];
 
-        // Mapeamento automático para a pasta fotos/ do GitHub
-        // Assume que os arquivos têm o nome idêntico ao da lista (ex: fotos/Junim Rocha.jpeg)
         const FOTOS_ATLETAS = {};
         atletas.forEach(nome => {
             FOTOS_ATLETAS[nome] = `fotos/${nome}.jpeg`;
@@ -126,15 +160,59 @@
             select.appendChild(opt);
         });
 
-        window.startEvaluation = () => {
+        // Passo 1: Abrir modal de confirmação
+        window.confirmIdentity = () => {
             const name = select.value;
             if (!name) return alert("Por favor, selecione seu nome.");
+            document.getElementById('confirmName').textContent = name;
+            document.getElementById('identityModal').classList.remove('hidden');
+        };
+
+        window.closeIdentityModal = () => document.getElementById('identityModal').classList.add('hidden');
+        window.closeDuplicateModal = () => document.getElementById('duplicateModal').classList.add('hidden');
+        window.closeZeroModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
+
+        // Passo 2: Checar se o nome já existe na planilha
+        window.checkDuplicateAndStart = async () => {
+            const name = select.value;
+            const btn = document.getElementById('btnCheckName');
+            const btnText = document.getElementById('btnText');
+            
+            btn.disabled = true;
+            btnText.innerHTML = `<span class="loader"></span> Validando...`;
+
+            try {
+                // Enviamos uma requisição do tipo GET para verificar duplicidade
+                const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
+                const result = await response.json();
+
+                if (result.exists) {
+                    btn.disabled = false;
+                    btnText.innerText = "Sim, sou eu";
+                    closeIdentityModal();
+                    document.getElementById('duplicateName').textContent = name;
+                    document.getElementById('duplicateModal').classList.remove('hidden');
+                } else {
+                    startEvaluation(name);
+                }
+            } catch (e) {
+                // Se falhar o check (CORS ou erro de rede), permitimos seguir por segurança, 
+                // mas avisamos no console.
+                console.warn("Falha na verificação de duplicidade. Seguindo...", e);
+                startEvaluation(name);
+            }
+        };
+
+        function startEvaluation(name) {
+            btnCheckName.disabled = false;
+            btnText.innerText = "Sim, sou eu";
+            closeIdentityModal();
             document.getElementById('displayEvaluator').textContent = name;
             document.getElementById('step1').classList.add('hidden');
             document.getElementById('step2').classList.remove('hidden');
             renderAthletesList(name);
             window.scrollTo(0, 0);
-        };
+        }
 
         function renderAthletesList(evaluator) {
             const container = document.getElementById('athletesList');
@@ -198,10 +276,8 @@
             }
         };
 
-        window.closeModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
-
         window.executeSubmit = async () => {
-            closeModal();
+            closeZeroModal();
             const btn = document.getElementById('submitBtn');
             const evaluator = document.getElementById('displayEvaluator').textContent;
             btn.disabled = true;
