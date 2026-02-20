@@ -6,137 +6,46 @@
     <title>Avaliação Coletiva de Atletas</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body {
-            background-color: #f3f4f6;
-            font-family: 'Inter', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-        select {
-            -webkit-appearance: none !important;
-            -moz-appearance:    none !important;
-            appearance:         none !important;
-            font-size: 16px !important;
-            border-radius: 0 !important;
-        }
-        input { font-size: 16px !important; }
-
-        .slider-custom {
-            -webkit-appearance: none;
-            width: 100%; height: 12px;
-            background: #d1d5db; border-radius: 10px;
-            outline: none; margin: 15px 0;
-        }
-        .slider-custom::-webkit-slider-thumb {
-            -webkit-appearance: none; appearance: none;
-            width: 28px; height: 28px;
-            background: #2563eb; cursor: pointer;
-            border-radius: 50%; border: 3px solid white;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        }
-
-        html, body { overflow-x: hidden; scroll-behavior: smooth; }
-        .modal-overlay { background-color: rgba(0,0,0,0.6); backdrop-filter: blur(8px); }
-
-        .athlete-photo        { width:64px;  height:64px;  object-fit:cover; border-radius:50%; border:2px solid #e5e7eb; background-color:#fff; }
-        .athlete-photo-header { width:42px;  height:42px;  object-fit:cover; border-radius:50%; border:2px solid rgba(255,255,255,0.8); background-color:#fff; }
-        .athlete-photo-large  { width:110px; height:110px; object-fit:cover; border-radius:50%; border:4px solid #2563eb; background-color:#fff; margin:0 auto; }
-
-        .card-evaluated {
-            border: 2px solid #10b981 !important;
-            background-color: #f0fdf4 !important;
-            box-shadow: 0 10px 15px -3px rgba(16,185,129,0.1);
-        }
-        .loader {
-            border: 3px solid #f3f3f3; border-top: 3px solid #2563eb;
-            border-radius: 50%; width: 20px; height: 20px;
-            animation: spin 1s linear infinite; display: inline-block;
-        }
+        body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
+        select { -webkit-appearance:none!important; -moz-appearance:none!important; appearance:none!important; font-size:16px!important; border-radius:0!important; }
+        input  { font-size:16px!important; }
+        .slider-custom { -webkit-appearance:none; width:100%; height:12px; background:#d1d5db; border-radius:10px; outline:none; margin:15px 0; }
+        .slider-custom::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; background:#2563eb; cursor:pointer; border-radius:50%; border:3px solid white; box-shadow:0 2px 4px rgba(0,0,0,.2); }
+        html,body { overflow-x:hidden; scroll-behavior:smooth; }
+        .modal-overlay { background-color:rgba(0,0,0,.6); backdrop-filter:blur(8px); }
+        .athlete-photo        { width:64px;  height:64px;  object-fit:cover; border-radius:50%; border:2px solid #e5e7eb; background:#fff; }
+        .athlete-photo-header { width:42px;  height:42px;  object-fit:cover; border-radius:50%; border:2px solid rgba(255,255,255,.8); background:#fff; }
+        .athlete-photo-large  { width:110px; height:110px; object-fit:cover; border-radius:50%; border:4px solid #2563eb; background:#fff; margin:0 auto; }
+        .card-evaluated { border:2px solid #10b981!important; background-color:#f0fdf4!important; box-shadow:0 10px 15px -3px rgba(16,185,129,.1); }
+        .loader { border:3px solid #f3f3f3; border-top:3px solid #2563eb; border-radius:50%; width:20px; height:20px; animation:spin 1s linear infinite; display:inline-block; }
         @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
-
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        .pulse-success { animation: pulse-green 2s infinite; }
-        @keyframes pulse-green {
-            0%   { box-shadow: 0 0 0 0    rgba(16,185,129,0.7); }
-            70%  { box-shadow: 0 0 0 10px rgba(16,185,129,0);   }
-            100% { box-shadow: 0 0 0 0    rgba(16,185,129,0);   }
-        }
-
+        .no-scrollbar::-webkit-scrollbar { display:none; }
+        .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+        .pulse-success { animation:pulse-green 2s infinite; }
+        @keyframes pulse-green { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.7)} 70%{box-shadow:0 0 0 10px rgba(16,185,129,0)} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} }
+        .football-float { position:absolute; pointer-events:none; z-index:50; animation:floatUp 1.2s ease-out forwards; font-size:24px; }
+        @keyframes floatUp { 0%{transform:translateY(0) scale(.5);opacity:1} 100%{transform:translateY(-100px) scale(1.5);opacity:0} }
         .tooltip-container { position:relative; display:inline-flex; align-items:center; }
-        .tooltip-trigger   { cursor:pointer; color:#9ca3af; margin-left:4px; transition:color 0.2s; }
+        .tooltip-trigger { cursor:pointer; color:#9ca3af; margin-left:4px; transition:color .2s; }
         .tooltip-trigger:hover { color:#2563eb; }
-        .tooltip-box {
-            position:absolute; bottom:125%; left:50%;
-            transform: translateX(-50%);
-            background:#1f2937; color:white;
-            padding:8px 12px; border-radius:8px;
-            font-size:11px; width:180px; white-space:normal;
-            z-index:100; box-shadow:0 10px 15px -3px rgba(0,0,0,0.2);
-            opacity:0; visibility:hidden;
-            transition:opacity 0.2s, transform 0.2s;
-            pointer-events:none; text-align:center; line-height:1.4;
-        }
-        .tooltip-box::after {
-            content:''; position:absolute; top:100%; left:50%; margin-left:-5px;
-            border-width:5px; border-style:solid;
-            border-color:#1f2937 transparent transparent transparent;
-        }
-        .tooltip-trigger:hover + .tooltip-box,
-        .tooltip-trigger:active + .tooltip-box {
-            opacity:1; visibility:visible;
-            transform: translateX(-50%) translateY(-5px);
-        }
-
-        .pos-btn {
-            flex: 1; padding: 6px 4px;
-            border: 2px solid #e5e7eb; border-radius: 8px;
-            font-size: 11px; font-weight: 700;
-            color: #6b7280; background: #f9fafb;
-            cursor: pointer; text-align: center;
-            transition: all 0.15s; user-select: none;
-        }
-        .pos-btn:active { transform: scale(0.95); }
+        .tooltip-box { position:absolute; bottom:125%; left:50%; transform:translateX(-50%); background:#1f2937; color:white; padding:8px 12px; border-radius:8px; font-size:11px; width:180px; z-index:100; box-shadow:0 10px 15px -3px rgba(0,0,0,.2); opacity:0; visibility:hidden; transition:opacity .2s,transform .2s; pointer-events:none; text-align:center; line-height:1.4; }
+        .tooltip-box::after { content:''; position:absolute; top:100%; left:50%; margin-left:-5px; border-width:5px; border-style:solid; border-color:#1f2937 transparent transparent transparent; }
+        .tooltip-trigger:hover + .tooltip-box, .tooltip-trigger:active + .tooltip-box { opacity:1; visibility:visible; transform:translateX(-50%) translateY(-5px); }
+        .pos-btn { flex:1; padding:6px 4px; border:2px solid #e5e7eb; border-radius:8px; font-size:11px; font-weight:700; color:#6b7280; background:#f9fafb; cursor:pointer; text-align:center; transition:all .15s; user-select:none; }
+        .pos-btn:active { transform:scale(.95); }
         .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
         .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
         .pos-btn.selected-A { border-color:#ef4444; background:#fef2f2; color:#b91c1c; }
-
-        .select-wrapper {
-            position: relative;
-            border: 2px solid #d1d5db; border-radius: 0.75rem;
-            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.07);
-            overflow: hidden;
-        }
-        .select-wrapper:focus-within {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
-        }
-        .select-wrapper select {
-            display: block; width: 100%; padding: 16px;
-            background: transparent; border: none !important;
-            outline: none !important; text-align: center;
-            font-weight: 600; color: #374151; cursor: pointer;
-        }
-        .select-wrapper::after {
-            content: '▾'; position: absolute; right: 14px; top: 50%;
-            transform: translateY(-50%); color: #9ca3af;
-            pointer-events: none; font-size: 14px;
-        }
-
-        /* Barra de rascunho */
-        #draftBar {
-            transition: all 0.3s;
-        }
-        @keyframes savedPulse {
-            0%   { opacity:1; }
-            50%  { opacity:0.5; }
-            100% { opacity:1; }
-        }
-        .saving-anim { animation: savedPulse 0.6s ease; }
+        .select-wrapper { position:relative; border:2px solid #d1d5db; border-radius:.75rem; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.07); overflow:hidden; }
+        .select-wrapper:focus-within { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.2); }
+        .select-wrapper select { display:block; width:100%; padding:16px; background:transparent; border:none!important; outline:none!important; text-align:center; font-weight:600; color:#374151; cursor:pointer; }
+        .select-wrapper::after { content:'▾'; position:absolute; right:14px; top:50%; transform:translateY(-50%); color:#9ca3af; pointer-events:none; font-size:14px; }
+        #draftBar { transition:all .3s; }
+        @keyframes savedPulse { 0%{opacity:1} 50%{opacity:.4} 100%{opacity:1} }
+        .saving-anim { animation:savedPulse .7s ease; }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-10">
-
 <div id="app" class="max-w-4xl mx-auto">
 
     <!-- Passo 1 -->
@@ -144,13 +53,11 @@
         <div class="mb-4 text-5xl">🏟️</div>
         <h1 class="text-2xl font-bold text-blue-600 mb-2">Painel de Avaliação</h1>
         <p class="text-gray-600 mb-6 text-sm italic">"O segredo do sucesso é o trabalho em equipe"</p>
-
         <div class="select-wrapper max-w-sm mx-auto mb-6">
             <select id="evaluatorName">
                 <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
             </select>
         </div>
-
         <button onclick="confirmIdentity()"
             class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
             ENTRAR EM CAMPO ⚽
@@ -186,44 +93,34 @@
             </div>
         </div>
 
-        <!-- Barra de rascunho -->
+        <!-- Barra de rascunho (abaixo do header) -->
         <div id="draftBar" class="fixed top-[108px] md:top-[116px] left-0 right-0 z-30 bg-amber-50 border-b-2 border-amber-200 hidden">
             <div class="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
-                <span id="draftStatus" class="text-amber-700 text-[11px] font-bold flex items-center gap-2">
-                    💾 Rascunho salvo
-                </span>
-                <button onclick="clearDraft()" class="text-[10px] text-amber-500 hover:text-red-500 font-bold uppercase transition">
-                    🗑 Limpar rascunho
-                </button>
+                <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">💾 Rascunho salvo</span>
+                <button onclick="clearDraft()" class="text-[10px] text-amber-500 hover:text-red-500 font-bold uppercase transition">🗑 Limpar</button>
             </div>
         </div>
 
-        <!-- Conteúdo (margem extra para acomodar barra de rascunho quando visível) -->
         <div id="listWrapper" class="mt-36 mb-6 space-y-4">
             <input type="text" id="searchAthlete" placeholder="🔍 Buscar jogador pelo nome..."
                 class="w-full p-4 rounded-2xl border-2 border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 oninput="filterAthletes()">
-
             <div class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
                 <button onclick="setFilter('TODOS')" class="filter-btn bg-blue-600 text-white px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="TODOS">📋 Todos</button>
                 <button onclick="setFilter('D')"     class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="D">🛡️ Defesa</button>
                 <button onclick="setFilter('M')"     class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="M">🧠 Meio</button>
                 <button onclick="setFilter('A')"     class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="A">⚡ Ataque</button>
             </div>
-            <p class="text-[11px] text-gray-400 text-center">
-                💡 Os filtros por posição só exibem cards após você definir a posição do jogador.
-            </p>
+            <p class="text-[11px] text-gray-400 text-center">💡 Os filtros por posição só exibem cards após você definir a posição do jogador.</p>
         </div>
 
         <div id="athletesList" class="space-y-6"></div>
 
         <div class="mt-12 mb-20 text-center space-y-3">
-            <!-- Botão salvar rascunho -->
-            <button id="btnSalvarRascunho" onclick="saveDraftManual()"
+            <button onclick="saveDraftManual()" id="saveDraftBtn"
                 class="w-full bg-amber-400 hover:bg-amber-500 text-amber-900 font-black py-4 rounded-2xl shadow-md transition active:scale-95 text-sm uppercase flex items-center justify-center gap-2">
                 💾 Salvar Rascunho
             </button>
-            <!-- Botão enviar -->
             <button onclick="preSubmitCheck()" id="submitBtnFooter"
                 class="w-full bg-blue-600 text-white font-black py-6 rounded-3xl shadow-xl hover:bg-blue-700 transition active:scale-95 text-lg uppercase flex items-center justify-center gap-3">
                 <span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>
@@ -264,19 +161,20 @@
                 onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'">
         </div>
         <h3 class="text-2xl font-bold text-gray-800 mb-2">Escalação</h3>
-        <p class="text-gray-500 mb-6">Confirmamos sua entrada em campo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
-        <!-- Banner de rascunho encontrado (oculto por padrão) -->
-        <div id="draftFoundBanner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-6 text-left">
+        <p class="text-gray-500 mb-4">Confirmamos sua entrada em campo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
+        <!-- Banner de rascunho (oculto por padrão) -->
+        <div id="draftFoundBanner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-5 text-left">
             <p class="text-amber-800 font-bold text-sm mb-1">💾 Rascunho encontrado!</p>
             <p id="draftFoundText" class="text-amber-700 text-xs leading-relaxed"></p>
         </div>
         <div class="flex flex-col gap-3">
-            <button id="btnRestoreDraft" onclick="startEvaluationWithDraft(true)" class="hidden w-full bg-amber-400 text-amber-900 font-bold py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
+            <!-- Aparece só se houver rascunho -->
+            <button id="btnRestoreDraft" class="hidden w-full bg-amber-400 text-amber-900 font-bold py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
                 ↩️ Continuar de onde parei
             </button>
-            <button id="btnCheckName" onclick="checkDuplicateAndStart(false)"
+            <button id="btnCheckName" onclick="checkDuplicateAndStart()"
                 class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2">
-                <span id="btnText">Sim, bora do zero!</span>
+                <span id="btnText">Sim, bora pro jogo!</span>
             </button>
             <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Não sou eu</button>
         </div>
@@ -297,8 +195,7 @@
 </div>
 
 <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqHSbksh49VMivgwVFNGq_880BW6cxMw70K3cPDnQ6oeBttB0UiCiNsHzNJQjtxbCnkw/exec';
-    const DRAFT_KEY_PREFIX = 'avaliacaoPelada_draft_';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9zyJPyGk-0NUt8ZPEXEsvxqNIubkhRS4Xm3Hi5yQY3orrMKAqMwbntpE2KBC__P3m/exec';
 
     const atletas = [
         "Tampinha","Checon","Felipe Ribeiro","Vitor","André","Lucas C","Juciel",
@@ -310,9 +207,10 @@
         "Willian (Goleiro)"
     ];
 
-    let currentFilter  = 'TODOS';
+    let currentFilter    = 'TODOS';
     let currentEvaluator = '';
-    let draftSaveTimer = null;
+    let draftSaveTimer   = null;
+    let pendingDraft     = null; // rascunho carregado do servidor aguardando confirmação
 
     const FOTOS_ATLETAS = {};
     atletas.forEach(n => { FOTOS_ATLETAS[n] = `fotos/${n}.jpeg`; });
@@ -328,147 +226,18 @@
         document.getElementById('backToTop').style.opacity = window.scrollY > 400 ? "1" : "0";
     });
 
-    // ── Rascunho ──────────────────────────────────────────────────────────────
-
-    function getDraftKey(name) { return DRAFT_KEY_PREFIX + name; }
-
-    function saveDraft() {
-        if (!currentEvaluator) return;
-        const state = {};
-        document.querySelectorAll('.athlete-card').forEach(card => {
-            const name = card.dataset.name;
-            const notaEl = card.querySelector('.nota');
-            const velEl  = card.querySelector('.velocidade');
-            const movEl  = card.querySelector('.movimentacao');
-            state[name] = {
-                pos:         card.dataset.pos,
-                nota:        notaEl.value,
-                notaTouched: notaEl.dataset.touched,
-                vel:         velEl.value,
-                velTouched:  velEl.dataset.touched,
-                mov:         movEl.value,
-                movTouched:  movEl.dataset.touched
-            };
-        });
-        const draft = {
-            evaluator:  currentEvaluator,
-            savedAt:    new Date().toISOString(),
-            state
-        };
-        try {
-            localStorage.setItem(getDraftKey(currentEvaluator), JSON.stringify(draft));
-            updateDraftBar(draft.savedAt);
-        } catch (e) {
-            console.warn("Não foi possível salvar rascunho (Navegador anónimo ou restrição de cookies).", e);
-        }
-    }
-
-    // Salva com debounce de 800ms para não sobrecarregar a cada pixel do slider
-    function scheduleDraftSave() {
-        clearTimeout(draftSaveTimer);
-        draftSaveTimer = setTimeout(saveDraft, 800);
-    }
-
-    function saveDraftManual() {
-        clearTimeout(draftSaveTimer);
-        saveDraft();
-        
-        // Feedback visual rápido no topo
-        const bar = document.getElementById('draftStatus');
-        bar.classList.add('saving-anim');
-        setTimeout(() => bar.classList.remove('saving-anim'), 700);
-        
-        // Feedback visual DIRETO no botão clicado para dar a certeza que funcionou
-        const btn = document.getElementById('btnSalvarRascunho');
-        const oldText = btn.innerHTML;
-        btn.innerHTML = `✅ Rascunho Salvo!`;
-        btn.classList.remove('bg-amber-400', 'hover:bg-amber-500', 'text-amber-900');
-        btn.classList.add('bg-green-500', 'hover:bg-green-600', 'text-white');
-        
-        setTimeout(() => {
-            btn.innerHTML = oldText;
-            btn.classList.remove('bg-green-500', 'hover:bg-green-600', 'text-white');
-            btn.classList.add('bg-amber-400', 'hover:bg-amber-500', 'text-amber-900');
-        }, 2000);
-    }
-
-    function loadDraft(name) {
-        try {
-            const raw = localStorage.getItem(getDraftKey(name));
-            return raw ? JSON.parse(raw) : null;
-        } catch { return null; }
-    }
-
-    function clearDraft() {
-        if (!currentEvaluator) return;
-        try { localStorage.removeItem(getDraftKey(currentEvaluator)); } catch (e){}
-        document.getElementById('draftBar').classList.add('hidden');
-        // Reajusta margem
-        document.getElementById('listWrapper').classList.remove('mt-44', 'md:mt-48');
-        document.getElementById('listWrapper').classList.add('mt-36');
-    }
-
-    function updateDraftBar(isoDate) {
-        const bar  = document.getElementById('draftBar');
-        const span = document.getElementById('draftStatus');
-        const d    = new Date(isoDate);
-        const hm   = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
-        span.innerHTML = `💾 Rascunho salvo às ${hm}`;
-        bar.classList.remove('hidden');
-        // Aumenta margem do conteúdo para não ficar atrás da barra
-        document.getElementById('listWrapper').classList.remove('mt-36');
-        document.getElementById('listWrapper').classList.add('mt-44', 'md:mt-48');
-    }
-
-    function applyDraft(draft) {
-        if (!draft || !draft.state) return;
-        document.querySelectorAll('.athlete-card').forEach(card => {
-            const name = card.dataset.name;
-            const d    = draft.state[name];
-            if (!d) return;
-
-            // Posição
-            if (d.pos) {
-                card.dataset.pos = d.pos;
-                card.querySelectorAll('.pos-btn').forEach(b => {
-                    b.classList.remove('selected-D','selected-M','selected-A');
-                    if (b.dataset.val === d.pos) b.classList.add(`selected-${d.pos}`);
-                });
-            }
-
-            // Sliders
-            const notaEl = card.querySelector('.nota');
-            const velEl  = card.querySelector('.velocidade');
-            const movEl  = card.querySelector('.movimentacao');
-
-            notaEl.value           = d.nota;
-            notaEl.dataset.touched = d.notaTouched;
-            card.querySelector('.val-nota').innerText = parseFloat(d.nota).toFixed(1);
-
-            velEl.value            = d.vel;
-            velEl.dataset.touched  = d.velTouched;
-            card.querySelector('.val-vel').innerText  = parseFloat(d.vel).toFixed(1);
-
-            movEl.value            = d.mov;
-            movEl.dataset.touched  = d.movTouched;
-            card.querySelector('.val-mov').innerText  = parseFloat(d.mov).toFixed(1);
-
-            checkCompletude(card);
-        });
-        updateDraftBar(draft.savedAt);
-    }
-
     // ── Modais ────────────────────────────────────────────────────────────────
     window.closeIdentityModal = () => {
         document.getElementById('identityModal').classList.add('hidden');
         document.getElementById('draftFoundBanner').classList.add('hidden');
         document.getElementById('btnRestoreDraft').classList.add('hidden');
-        document.getElementById('btnText').innerText = "Sim, bora do zero!";
+        document.getElementById('btnText').innerText = "Sim, bora pro jogo!";
+        pendingDraft = null;
     };
     window.closeZeroModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
 
-    // ── Passo 1 ───────────────────────────────────────────────────────────────
-    window.confirmIdentity = () => {
+    // ── Passo 1: confirmar identidade + verificar rascunho ────────────────────
+    window.confirmIdentity = async () => {
         const name = sel.value;
         if (!name) { alert("Selecione seu nome primeiro."); return; }
 
@@ -477,61 +246,66 @@
         img.onerror = () => { img.src = DEFAULT_FOTO + name; };
         document.getElementById('confirmName').textContent = name;
 
-        // Verifica se há rascunho salvo para este avaliador
-        const draft = loadDraft(name);
-        if (draft) {
-            const d   = new Date(draft.savedAt);
-            const hm  = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
-            const cnt = Object.values(draft.state).filter(v =>
-                v.pos && v.notaTouched === "true" && parseFloat(v.nota) > 0 &&
-                v.velTouched === "true" && parseFloat(v.vel) > 0 &&
-                v.movTouched === "true" && parseFloat(v.mov) > 0
-            ).length;
-            document.getElementById('draftFoundText').innerText =
-                `Salvo às ${hm} com ${cnt} jogador(es) já avaliado(s). Quer continuar de onde parou?`;
-            document.getElementById('draftFoundBanner').classList.remove('hidden');
-            document.getElementById('btnRestoreDraft').classList.remove('hidden');
-            document.getElementById('btnText').innerText = "Começar do zero";
-        } else {
-            document.getElementById('draftFoundBanner').classList.add('hidden');
-            document.getElementById('btnRestoreDraft').classList.add('hidden');
-            document.getElementById('btnText').innerText = "Sim, bora pro jogo!";
-        }
-
+        // Bloqueia botão enquanto busca rascunho
+        const btn = document.getElementById('btnCheckName');
+        const txt = document.getElementById('btnText');
+        btn.disabled = true;
+        txt.innerHTML = `<span class="loader"></span> Verificando...`;
         document.getElementById('identityModal').classList.remove('hidden');
+
+        // Busca rascunho na planilha
+        try {
+            const res    = await fetch(`${APPS_SCRIPT_URL}?draft=${encodeURIComponent(name)}`);
+            const result = await res.json();
+
+            if (result.draft) {
+                pendingDraft = result.draft;
+                const d   = new Date(result.savedAt);
+                const hm  = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+                const cnt = Object.values(result.draft).filter(v =>
+                    v.pos && v.notaTouched === "true" && parseFloat(v.nota) > 0 &&
+                    v.velTouched === "true" && parseFloat(v.vel) > 0 &&
+                    v.movTouched === "true" && parseFloat(v.mov) > 0
+                ).length;
+                document.getElementById('draftFoundText').innerText =
+                    `Salvo às ${hm} com ${cnt} jogador(es) já avaliado(s). Quer continuar?`;
+                document.getElementById('draftFoundBanner').classList.remove('hidden');
+                document.getElementById('btnRestoreDraft').classList.remove('hidden');
+                document.getElementById('btnRestoreDraft').onclick = () => checkDuplicateAndStart(true);
+                txt.innerText = "Começar do zero";
+            } else {
+                txt.innerText = "Sim, bora pro jogo!";
+            }
+        } catch {
+            txt.innerText = "Sim, bora pro jogo!";
+        }
+        btn.disabled = false;
     };
 
-    // Restaurar rascunho: pula a checagem de duplicata (usuário já estava no meio)
-    window.startEvaluationWithDraft = (restore) => {
-        const name  = sel.value;
-        const draft = restore ? loadDraft(name) : null;
-        closeIdentityModal();
-        _beginSession(name, draft);
-    };
-
-    window.checkDuplicateAndStart = async (restore) => {
+    // ── Verificação de duplicata → inicia sessão ──────────────────────────────
+    window.checkDuplicateAndStart = async (restore = false) => {
         const name = sel.value;
         const btn  = document.getElementById('btnCheckName');
         const txt  = document.getElementById('btnText');
         btn.disabled = true;
         txt.innerHTML = `<span class="loader"></span> Consultando VAR...`;
+
         try {
             const res    = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
             const result = await res.json();
             if (result.exists) {
                 btn.disabled = false;
-                txt.innerText = "Começar do zero";
+                txt.innerText = restore ? "Continuar de onde parei" : "Começar do zero";
                 alert("Você já enviou suas avaliações nesta rodada!");
                 closeIdentityModal();
-            } else {
-                closeIdentityModal();
-                _beginSession(name, null);
+                return;
             }
-        } catch (e) {
-            console.warn("Aviso na checagem inicial, prosseguindo...");
-            closeIdentityModal();
-            _beginSession(name, null);
+        } catch {
+            // Sem bloqueio: segue em frente
         }
+
+        closeIdentityModal();
+        _beginSession(name, restore ? pendingDraft : null);
     };
 
     function _beginSession(name, draft) {
@@ -549,18 +323,124 @@
         if (draft) {
             applyDraft(draft);
         } else {
-            // Limpa eventual rascunho antigo se o usuário optou por começar do zero
-            clearDraft();
+            hideDraftBar();
         }
 
         updateProgress();
         window.scrollTo(0, 0);
     }
 
+    // ── Rascunho: salvar ──────────────────────────────────────────────────────
+    function collectState() {
+        const state = {};
+        document.querySelectorAll('.athlete-card').forEach(card => {
+            const notaEl = card.querySelector('.nota');
+            const velEl  = card.querySelector('.velocidade');
+            const movEl  = card.querySelector('.movimentacao');
+            state[card.dataset.name] = {
+                pos:         card.dataset.pos,
+                nota:        notaEl.value,        notaTouched: notaEl.dataset.touched,
+                vel:         velEl.value,         velTouched:  velEl.dataset.touched,
+                mov:         movEl.value,         movTouched:  movEl.dataset.touched
+            };
+        });
+        return state;
+    }
+
+    async function saveDraft() {
+        if (!currentEvaluator) return;
+        try {
+            const res    = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: "saveDraft", avaliador: currentEvaluator, state: collectState() })
+            });
+            const result = await res.json();
+            if (result.status === "sucesso") showDraftBar(result.savedAt);
+        } catch { /* falha silenciosa */ }
+    }
+
+    // Debounce: salva automaticamente 2s após última interação
+    function scheduleDraftSave() {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(saveDraft, 2000);
+    }
+
+    // Botão manual: salva imediatamente com feedback visual
+    window.saveDraftManual = async () => {
+        clearTimeout(draftSaveTimer);
+        const btn = document.getElementById('saveDraftBtn');
+        btn.disabled = true;
+        btn.innerHTML = `<span class="loader"></span> Salvando...`;
+        await saveDraft();
+        btn.disabled = false;
+        btn.innerHTML = `💾 Salvar Rascunho`;
+        // Pulso na barra de status
+        const st = document.getElementById('draftStatus');
+        st.classList.add('saving-anim');
+        setTimeout(() => st.classList.remove('saving-anim'), 800);
+    };
+
+    window.clearDraft = async () => {
+        if (!currentEvaluator) return;
+        try {
+            await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: "clearDraft", avaliador: currentEvaluator })
+            });
+        } catch { /* falha silenciosa */ }
+        hideDraftBar();
+    };
+
+    function showDraftBar(isoDate) {
+        const d  = new Date(isoDate);
+        const hm = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+        document.getElementById('draftStatus').innerText = `💾 Rascunho salvo às ${hm}`;
+        document.getElementById('draftBar').classList.remove('hidden');
+        document.getElementById('listWrapper').classList.remove('mt-36');
+        document.getElementById('listWrapper').classList.add('mt-44', 'md:mt-48');
+    }
+
+    function hideDraftBar() {
+        document.getElementById('draftBar').classList.add('hidden');
+        document.getElementById('listWrapper').classList.remove('mt-44', 'md:mt-48');
+        document.getElementById('listWrapper').classList.add('mt-36');
+    }
+
+    // ── Rascunho: aplicar ao abrir ────────────────────────────────────────────
+    function applyDraft(draft) {
+        document.querySelectorAll('.athlete-card').forEach(card => {
+            const d = draft[card.dataset.name];
+            if (!d) return;
+
+            if (d.pos) {
+                card.dataset.pos = d.pos;
+                card.querySelectorAll('.pos-btn').forEach(b => {
+                    b.classList.remove('selected-D','selected-M','selected-A');
+                    if (b.dataset.val === d.pos) b.classList.add(`selected-${d.pos}`);
+                });
+            }
+            const notaEl = card.querySelector('.nota');
+            const velEl  = card.querySelector('.velocidade');
+            const movEl  = card.querySelector('.movimentacao');
+
+            notaEl.value = d.nota; notaEl.dataset.touched = d.notaTouched;
+            card.querySelector('.val-nota').innerText = parseFloat(d.nota).toFixed(1);
+
+            velEl.value  = d.vel;  velEl.dataset.touched  = d.velTouched;
+            card.querySelector('.val-vel').innerText  = parseFloat(d.vel).toFixed(1);
+
+            movEl.value  = d.mov;  movEl.dataset.touched  = d.movTouched;
+            card.querySelector('.val-mov').innerText  = parseFloat(d.mov).toFixed(1);
+
+            checkCompletude(card);
+        });
+        // Mostra barra com horário atual (o horário real vem do servidor na próxima vez)
+        showDraftBar(new Date().toISOString());
+    }
+
     // ── Renderiza lista ───────────────────────────────────────────────────────
     function renderAthletesList(evaluator) {
         const container = document.getElementById('athletesList');
-
         const goalkeeperBanner = evaluator.includes("(Goleiro)") ? `
             <div class="bg-blue-50 border-2 border-blue-200 rounded-3xl p-5 flex items-start gap-4 mb-2">
                 <span class="text-3xl leading-none">🧤</span>
@@ -590,7 +470,6 @@
                     </div>
                     <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">🏆</div>
                 </div>
-
                 <div class="space-y-6">
                     <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                         <div class="flex justify-between items-center mb-2">
@@ -631,45 +510,53 @@
                         </div>
                     </div>
                 </div>
-            </div>
-        `).join('');
+            </div>`).join('');
     }
 
-    // ── Interação nos Cards (Aqui é onde o Rascunho Automático age!) ──────────
-    window.selectPos = (btn) => {
+    // ── Interações ────────────────────────────────────────────────────────────
+    function selectPos(btn) {
         const card = btn.closest('.athlete-card');
-        card.dataset.pos = btn.dataset.val;
-        card.querySelectorAll('.pos-btn').forEach(b => {
-            b.classList.remove('selected-D', 'selected-M', 'selected-A');
-        });
+        card.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected-D','selected-M','selected-A'));
         btn.classList.add(`selected-${btn.dataset.val}`);
-        
+        card.dataset.pos = btn.dataset.val;
         checkCompletude(card);
-        scheduleDraftSave(); // Gatilho do Rascunho Automático
-    };
+        filterAthletes();
+        scheduleDraftSave();
+    }
 
-    window.syncValues = (input, selector) => {
-        const card = input.closest('.athlete-card');
+    function syncValues(input, labelClass) {
+        input.parentElement.querySelector(labelClass).innerText = parseFloat(input.value).toFixed(1);
         input.dataset.touched = "true";
-        const val = parseFloat(input.value).toFixed(1);
-        card.querySelector(selector).innerText = val;
-        
-        checkCompletude(card);
-        scheduleDraftSave(); // Gatilho do Rascunho Automático
-    };
+        checkCompletude(input.closest('.athlete-card'));
+        scheduleDraftSave();
+    }
+
+    function createFootballEffect(el) {
+        const icons = ['⚽','🏆','🔥'];
+        for (let i = 0; i < 4; i++) {
+            const s = document.createElement('span');
+            s.className = 'football-float';
+            s.innerText = icons[Math.floor(Math.random() * icons.length)];
+            s.style.left = Math.random() * 80 + 10 + '%';
+            s.style.bottom = '20px';
+            s.style.animationDelay = (i * 0.1) + 's';
+            el.appendChild(s);
+            setTimeout(() => s.remove(), 1200);
+        }
+    }
 
     function checkCompletude(card) {
-        const pos = card.dataset.pos;
-        const nota = card.querySelector('.nota');
-        const vel = card.querySelector('.velocidade');
-        const mov = card.querySelector('.movimentacao');
-
-        const isComplete = pos &&
-                           nota.dataset.touched === "true" && parseFloat(nota.value) > 0 &&
-                           vel.dataset.touched === "true" && parseFloat(vel.value) > 0 &&
-                           mov.dataset.touched === "true" && parseFloat(mov.value) > 0;
-
-        if (isComplete) {
+        const pos    = card.dataset.pos;
+        const notaEl = card.querySelector('.nota');
+        const velEl  = card.querySelector('.velocidade');
+        const movEl  = card.querySelector('.movimentacao');
+        const notaOk = notaEl.dataset.touched === "true" && parseFloat(notaEl.value) > 0;
+        const velOk  = velEl.dataset.touched  === "true" && parseFloat(velEl.value)  > 0;
+        const movOk  = movEl.dataset.touched  === "true" && parseFloat(movEl.value)  > 0;
+        const wasEval   = card.classList.contains('card-evaluated');
+        const isNowEval = pos !== "" && notaOk && velOk && movOk;
+        if (isNowEval) {
+            if (!wasEval) createFootballEffect(card);
             card.classList.add('card-evaluated');
             card.querySelector('.status-icon').classList.remove('hidden');
         } else {
@@ -680,123 +567,97 @@
     }
 
     function updateProgress() {
-        const total = document.querySelectorAll('.athlete-card').length;
-        const done = document.querySelectorAll('.card-evaluated').length;
-        const pct = total === 0 ? 0 : (done / total) * 100;
-        
+        const cards     = document.querySelectorAll('.athlete-card');
+        const total     = cards.length;
+        const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
+        const pct       = total > 0 ? (evaluated / total) * 100 : 0;
         document.getElementById('progressBar').style.width = pct + '%';
-        document.getElementById('progressText').innerText = `${done} / ${total} CONCLUÍDOS`;
-
-        const btnHeader = document.getElementById('submitBtnHeader');
-        if (done === total && total > 0) {
-            btnHeader.classList.remove('hidden');
-            document.getElementById('motivationalMessage').innerText = "TUDO PRONTO! 🎉";
+        document.getElementById('progressText').innerText  = `${evaluated} / ${total} CONCLUÍDOS`;
+        const msg = document.getElementById('motivationalMessage');
+        if      (pct === 0)  msg.innerText = "ESCOLHA O PRIMEIRO JOGADOR! ⚽";
+        else if (pct < 30)   msg.innerText = "BOM INÍCIO DE PARTIDA! 👍";
+        else if (pct < 60)   msg.innerText = "ESTAMOS NO INTERVALO! SEGUE O JOGO! 🔥";
+        else if (pct < 90)   msg.innerText = "RETA FINAL! SÓ O QUEBRANTO! ⚡";
+        else if (pct < 100)  msg.innerText = "NOS ACRÉSCIMOS! FINALIZA! 🥅";
+        else                 msg.innerText = "APITO FINAL! LISTA COMPLETA! 🏆";
+        const hBtn = document.getElementById('submitBtnHeader');
+        const fBtn = document.getElementById('submitBtnFooter');
+        const fIco = document.getElementById('footerBtnIcon');
+        const fTxt = document.getElementById('footerBtnText');
+        if (pct === 100 && total > 0) {
+            hBtn.classList.remove('hidden');
+            fBtn.classList.remove('bg-blue-600'); fBtn.classList.add('bg-green-500','pulse-success');
+            fIco.innerText = "🏆"; fTxt.innerText = "ENVIAR PLACAR AGORA!";
         } else {
-            btnHeader.classList.add('hidden');
-            document.getElementById('motivationalMessage').innerText = "Avaliando...";
+            hBtn.classList.add('hidden');
+            fBtn.classList.remove('bg-green-500','pulse-success'); fBtn.classList.add('bg-blue-600');
+            fIco.innerText = "📋"; fTxt.innerText = "Finalizar Avaliação";
         }
     }
 
-    // ── Filtros ───────────────────────────────────────────────────────────────
-    window.filterAthletes = () => {
-        const term = document.getElementById('searchAthlete').value.toLowerCase();
-        document.querySelectorAll('.athlete-card').forEach(card => {
-            const name = card.dataset.name.toLowerCase();
-            const pos = card.dataset.pos;
-
-            const matchesSearch = name.includes(term);
-            const matchesFilter = currentFilter === 'TODOS' || pos === currentFilter;
-
-            if (matchesSearch && matchesFilter) {
-                card.style.display = 'block';
-            } else {
-                card.style.display = 'none';
-            }
-        });
-    };
-
-    window.setFilter = (val) => {
-        currentFilter = val;
-        document.querySelectorAll('.filter-btn').forEach(b => {
-            if(b.dataset.filter === val) {
-                b.classList.remove('bg-white', 'text-gray-500');
-                b.classList.add('bg-blue-600', 'text-white');
-            } else {
-                b.classList.add('bg-white', 'text-gray-500');
-                b.classList.remove('bg-blue-600', 'text-white');
-            }
+    function setFilter(filter) {
+        currentFilter = filter;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            const active = btn.dataset.filter === filter;
+            btn.classList.remove('bg-blue-600','text-white','bg-white','text-gray-500');
+            btn.classList.add(...(active ? ['bg-blue-600','text-white'] : ['bg-white','text-gray-500']));
         });
         filterAthletes();
-    };
+    }
 
-    // ── Envio ─────────────────────────────────────────────────────────────────
+    function filterAthletes() {
+        const q = document.getElementById('searchAthlete').value.toLowerCase();
+        document.querySelectorAll('.athlete-card').forEach(card => {
+            const matchName   = card.dataset.name.toLowerCase().includes(q);
+            const matchFilter = currentFilter === 'TODOS' || card.dataset.pos === currentFilter;
+            card.classList.toggle('hidden', !(matchName && matchFilter));
+        });
+    }
+
+    // ── Envio final ───────────────────────────────────────────────────────────
     window.preSubmitCheck = () => {
-        const total = document.querySelectorAll('.athlete-card').length;
-        const done = document.querySelectorAll('.card-evaluated').length;
-        if (done < total) {
-            document.getElementById('zeroWarningModal').classList.remove('hidden');
-        } else {
-            executeSubmit();
-        }
+        const incomplete = Array.from(document.querySelectorAll('.athlete-card'))
+            .filter(c => !c.classList.contains('card-evaluated'));
+        if (incomplete.length > 0) document.getElementById('zeroWarningModal').classList.remove('hidden');
+        else executeSubmit();
     };
 
     window.executeSubmit = async () => {
         closeZeroModal();
-        const btnHeader = document.getElementById('submitBtnHeader');
-        const btnFooter = document.getElementById('submitBtnFooter');
+        const hBtn = document.getElementById('submitBtnHeader');
+        const fBtn = document.getElementById('submitBtnFooter');
         const evaluator = document.getElementById('displayEvaluator').textContent;
-        
-        if(btnHeader) btnHeader.disabled = true;
-        btnFooter.disabled = true;
-        btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
-        
+        hBtn.disabled = true;
+        fBtn.disabled = true;
+        fBtn.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
+
         const votos = Array.from(document.querySelectorAll('.athlete-card'))
-            .filter(card => card.classList.contains('card-evaluated'))
-            .map(card => ({
-                atleta: card.dataset.name, 
-                posicao: card.dataset.pos,
-                nota: parseFloat(card.querySelector('.nota').value), 
-                velocidade: parseFloat(card.querySelector('.velocidade').value),
-                movimentacao: parseFloat(card.querySelector('.movimentacao').value)
+            .filter(c => c.classList.contains('card-evaluated'))
+            .map(c => ({
+                atleta:       c.dataset.name,
+                posicao:      c.dataset.pos,
+                nota:         parseFloat(c.querySelector('.nota').value),
+                velocidade:   parseFloat(c.querySelector('.velocidade').value),
+                movimentacao: parseFloat(c.querySelector('.movimentacao').value)
             }));
 
-        const payload = {
-            avaliador: evaluator,
-            votos: votos
-        };
-
         try {
-            const response = await fetch(APPS_SCRIPT_URL, {
-                method: 'POST',
-                // Sem headers explícitos para evitar o CORS "Failed to fetch"
-                body: JSON.stringify(payload)
-            });
-
-            const result = await response.json();
-            
-            if (result.status === 'erro') {
-                throw new Error(result.message);
-            }
-
-            // Exibe sucesso
+            const res    = await fetch(APPS_SCRIPT_URL, { method:'POST', body: JSON.stringify({ avaliador: evaluator, votos }) });
+            const result = await res.json();
+            if (result.status === 'erro') throw new Error(result.message);
             document.getElementById('step2').classList.add('hidden');
             document.getElementById('step3').classList.remove('hidden');
             window.scrollTo(0, 0);
-            
-            // Limpa o rascunho com sucesso para não voltar na próxima vez
-            clearDraft();
-
         } catch (e) {
             console.error("Erro no envio:", e);
             if (e.message.includes('Failed to fetch')) {
-                alert('ERRO DE COMUNICAÇÃO (Failed to fetch).\n\nLembrete de segurança: O link do Apps Script precisa ser gerado como "Nova Implantação" e acessível a "Qualquer pessoa".');
+                alert('ERRO DE COMUNICAÇÃO: O Google bloqueou o envio.\n\nPara resolver:\n1. "Implantar" > "Nova implantação".\n2. Execute como: "Eu".\n3. Quem tem acesso: "Qualquer pessoa".\n4. Substitua o URL no código.');
             } else {
-                alert('Aviso: ' + (e.message || 'Ocorreu um erro ao gravar. Verifique a sua ligação à internet.'));
+                alert('Aviso: ' + (e.message || 'Erro ao gravar. Verifique sua ligação.'));
             }
-            
-            if(btnHeader) btnHeader.disabled = false;
-            btnFooter.disabled = false;
-            btnFooter.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
+            hBtn.disabled = false;
+            fBtn.disabled = false;
+            fBtn.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
         }
     };
 </script>
