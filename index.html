@@ -63,15 +63,6 @@
             100% { box-shadow: 0 0 0 0    rgba(16,185,129,0);   }
         }
 
-        .football-float {
-            position:absolute; pointer-events:none; z-index:50;
-            animation: floatUp 1.2s ease-out forwards; font-size:24px;
-        }
-        @keyframes floatUp {
-            0%   { transform: translateY(0) scale(0.5); opacity:1; }
-            100% { transform: translateY(-100px) scale(1.5); opacity:0; }
-        }
-
         .tooltip-container { position:relative; display:inline-flex; align-items:center; }
         .tooltip-trigger   { cursor:pointer; color:#9ca3af; margin-left:4px; transition:color 0.2s; }
         .tooltip-trigger:hover { color:#2563eb; }
@@ -228,7 +219,7 @@
 
         <div class="mt-12 mb-20 text-center space-y-3">
             <!-- Botão salvar rascunho -->
-            <button onclick="saveDraftManual()"
+            <button id="btnSalvarRascunho" onclick="saveDraftManual()"
                 class="w-full bg-amber-400 hover:bg-amber-500 text-amber-900 font-black py-4 rounded-2xl shadow-md transition active:scale-95 text-sm uppercase flex items-center justify-center gap-2">
                 💾 Salvar Rascunho
             </button>
@@ -364,8 +355,12 @@
             savedAt:    new Date().toISOString(),
             state
         };
-        localStorage.setItem(getDraftKey(currentEvaluator), JSON.stringify(draft));
-        updateDraftBar(draft.savedAt);
+        try {
+            localStorage.setItem(getDraftKey(currentEvaluator), JSON.stringify(draft));
+            updateDraftBar(draft.savedAt);
+        } catch (e) {
+            console.warn("Não foi possível salvar rascunho (Navegador anónimo ou restrição de cookies).", e);
+        }
     }
 
     // Salva com debounce de 800ms para não sobrecarregar a cada pixel do slider
@@ -377,10 +372,24 @@
     function saveDraftManual() {
         clearTimeout(draftSaveTimer);
         saveDraft();
-        // Feedback visual rápido
+        
+        // Feedback visual rápido no topo
         const bar = document.getElementById('draftStatus');
         bar.classList.add('saving-anim');
         setTimeout(() => bar.classList.remove('saving-anim'), 700);
+        
+        // Feedback visual DIRETO no botão clicado para dar a certeza que funcionou
+        const btn = document.getElementById('btnSalvarRascunho');
+        const oldText = btn.innerHTML;
+        btn.innerHTML = `✅ Rascunho Salvo!`;
+        btn.classList.remove('bg-amber-400', 'hover:bg-amber-500', 'text-amber-900');
+        btn.classList.add('bg-green-500', 'hover:bg-green-600', 'text-white');
+        
+        setTimeout(() => {
+            btn.innerHTML = oldText;
+            btn.classList.remove('bg-green-500', 'hover:bg-green-600', 'text-white');
+            btn.classList.add('bg-amber-400', 'hover:bg-amber-500', 'text-amber-900');
+        }, 2000);
     }
 
     function loadDraft(name) {
@@ -392,7 +401,7 @@
 
     function clearDraft() {
         if (!currentEvaluator) return;
-        localStorage.removeItem(getDraftKey(currentEvaluator));
+        try { localStorage.removeItem(getDraftKey(currentEvaluator)); } catch (e){}
         document.getElementById('draftBar').classList.add('hidden');
         // Reajusta margem
         document.getElementById('listWrapper').classList.remove('mt-44', 'md:mt-48');
@@ -541,8 +550,7 @@
             applyDraft(draft);
         } else {
             // Limpa eventual rascunho antigo se o usuário optou por começar do zero
-            localStorage.removeItem(getDraftKey(name));
-            document.getElementById('draftBar').classList.add('hidden');
+            clearDraft();
         }
 
         updateProgress();
@@ -623,58 +631,45 @@
                         </div>
                     </div>
                 </div>
-            </div>`).join('');
+            </div>
+        `).join('');
     }
 
-    // ── Interações dos cards ──────────────────────────────────────────────────
-    function selectPos(btn) {
+    // ── Interação nos Cards (Aqui é onde o Rascunho Automático age!) ──────────
+    window.selectPos = (btn) => {
         const card = btn.closest('.athlete-card');
-        const val  = btn.dataset.val;
-        card.querySelectorAll('.pos-btn').forEach(b =>
-            b.classList.remove('selected-D','selected-M','selected-A'));
-        btn.classList.add(`selected-${val}`);
-        card.dataset.pos = val;
+        card.dataset.pos = btn.dataset.val;
+        card.querySelectorAll('.pos-btn').forEach(b => {
+            b.classList.remove('selected-D', 'selected-M', 'selected-A');
+        });
+        btn.classList.add(`selected-${btn.dataset.val}`);
+        
         checkCompletude(card);
-        filterAthletes();
-        scheduleDraftSave();
-    }
+        scheduleDraftSave(); // Gatilho do Rascunho Automático
+    };
 
-    function syncValues(input, labelClass) {
-        input.parentElement.querySelector(labelClass).innerText = parseFloat(input.value).toFixed(1);
+    window.syncValues = (input, selector) => {
+        const card = input.closest('.athlete-card');
         input.dataset.touched = "true";
-        checkCompletude(input.closest('.athlete-card'));
-        scheduleDraftSave();
-    }
-
-    function createFootballEffect(el) {
-        const icons = ['⚽','🏆','🔥'];
-        for (let i = 0; i < 4; i++) {
-            const s = document.createElement('span');
-            s.className = 'football-float';
-            s.innerText = icons[Math.floor(Math.random() * icons.length)];
-            s.style.left = Math.random() * 80 + 10 + '%';
-            s.style.bottom = '20px';
-            s.style.animationDelay = (i * 0.1) + 's';
-            el.appendChild(s);
-            setTimeout(() => s.remove(), 1200);
-        }
-    }
+        const val = parseFloat(input.value).toFixed(1);
+        card.querySelector(selector).innerText = val;
+        
+        checkCompletude(card);
+        scheduleDraftSave(); // Gatilho do Rascunho Automático
+    };
 
     function checkCompletude(card) {
-        const pos    = card.dataset.pos;
-        const notaEl = card.querySelector('.nota');
-        const velEl  = card.querySelector('.velocidade');
-        const movEl  = card.querySelector('.movimentacao');
+        const pos = card.dataset.pos;
+        const nota = card.querySelector('.nota');
+        const vel = card.querySelector('.velocidade');
+        const mov = card.querySelector('.movimentacao');
 
-        const notaOk = notaEl.dataset.touched === "true" && parseFloat(notaEl.value) > 0;
-        const velOk  = velEl.dataset.touched  === "true" && parseFloat(velEl.value)  > 0;
-        const movOk  = movEl.dataset.touched  === "true" && parseFloat(movEl.value)  > 0;
+        const isComplete = pos &&
+                           nota.dataset.touched === "true" && parseFloat(nota.value) > 0 &&
+                           vel.dataset.touched === "true" && parseFloat(vel.value) > 0 &&
+                           mov.dataset.touched === "true" && parseFloat(mov.value) > 0;
 
-        const wasEval   = card.classList.contains('card-evaluated');
-        const isNowEval = pos !== "" && notaOk && velOk && movOk;
-
-        if (isNowEval) {
-            if (!wasEval) createFootballEffect(card);
+        if (isComplete) {
             card.classList.add('card-evaluated');
             card.querySelector('.status-icon').classList.remove('hidden');
         } else {
@@ -685,106 +680,123 @@
     }
 
     function updateProgress() {
-        const cards     = document.querySelectorAll('.athlete-card');
-        const total     = cards.length;
-        const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
-        const pct       = total > 0 ? (evaluated / total) * 100 : 0;
-
+        const total = document.querySelectorAll('.athlete-card').length;
+        const done = document.querySelectorAll('.card-evaluated').length;
+        const pct = total === 0 ? 0 : (done / total) * 100;
+        
         document.getElementById('progressBar').style.width = pct + '%';
-        document.getElementById('progressText').innerText  = `${evaluated} / ${total} CONCLUÍDOS`;
+        document.getElementById('progressText').innerText = `${done} / ${total} CONCLUÍDOS`;
 
-        const msg = document.getElementById('motivationalMessage');
-        if      (pct === 0)  msg.innerText = "ESCOLHA O PRIMEIRO JOGADOR! ⚽";
-        else if (pct < 30)   msg.innerText = "BOM INÍCIO DE PARTIDA! 👍";
-        else if (pct < 60)   msg.innerText = "ESTAMOS NO INTERVALO! SEGUE O JOGO! 🔥";
-        else if (pct < 90)   msg.innerText = "RETA FINAL! SÓ O QUEBRANTO! ⚡";
-        else if (pct < 100)  msg.innerText = "NOS ACRÉSCIMOS! FINALIZA! 🥅";
-        else                 msg.innerText = "APITO FINAL! LISTA COMPLETA! 🏆";
-
-        const hBtn = document.getElementById('submitBtnHeader');
-        const fBtn = document.getElementById('submitBtnFooter');
-        const fIco = document.getElementById('footerBtnIcon');
-        const fTxt = document.getElementById('footerBtnText');
-
-        if (pct === 100 && total > 0) {
-            hBtn.classList.remove('hidden');
-            fBtn.classList.remove('bg-blue-600'); fBtn.classList.add('bg-green-500','pulse-success');
-            fIco.innerText = "🏆"; fTxt.innerText = "ENVIAR PLACAR AGORA!";
+        const btnHeader = document.getElementById('submitBtnHeader');
+        if (done === total && total > 0) {
+            btnHeader.classList.remove('hidden');
+            document.getElementById('motivationalMessage').innerText = "TUDO PRONTO! 🎉";
         } else {
-            hBtn.classList.add('hidden');
-            fBtn.classList.remove('bg-green-500','pulse-success'); fBtn.classList.add('bg-blue-600');
-            fIco.innerText = "📋"; fTxt.innerText = "Finalizar Avaliação";
+            btnHeader.classList.add('hidden');
+            document.getElementById('motivationalMessage').innerText = "Avaliando...";
         }
     }
 
-    function setFilter(filter) {
-        currentFilter = filter;
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-            const active = btn.dataset.filter === filter;
-            btn.classList.remove('bg-blue-600','text-white','bg-white','text-gray-500');
-            btn.classList.add(...(active ? ['bg-blue-600','text-white'] : ['bg-white','text-gray-500']));
+    // ── Filtros ───────────────────────────────────────────────────────────────
+    window.filterAthletes = () => {
+        const term = document.getElementById('searchAthlete').value.toLowerCase();
+        document.querySelectorAll('.athlete-card').forEach(card => {
+            const name = card.dataset.name.toLowerCase();
+            const pos = card.dataset.pos;
+
+            const matchesSearch = name.includes(term);
+            const matchesFilter = currentFilter === 'TODOS' || pos === currentFilter;
+
+            if (matchesSearch && matchesFilter) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    };
+
+    window.setFilter = (val) => {
+        currentFilter = val;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+            if(b.dataset.filter === val) {
+                b.classList.remove('bg-white', 'text-gray-500');
+                b.classList.add('bg-blue-600', 'text-white');
+            } else {
+                b.classList.add('bg-white', 'text-gray-500');
+                b.classList.remove('bg-blue-600', 'text-white');
+            }
         });
         filterAthletes();
-    }
-
-    function filterAthletes() {
-        const q = document.getElementById('searchAthlete').value.toLowerCase();
-        document.querySelectorAll('.athlete-card').forEach(card => {
-            const matchName   = card.dataset.name.toLowerCase().includes(q);
-            const matchFilter = currentFilter === 'TODOS' || card.dataset.pos === currentFilter;
-            card.classList.toggle('hidden', !(matchName && matchFilter));
-        });
-    }
+    };
 
     // ── Envio ─────────────────────────────────────────────────────────────────
     window.preSubmitCheck = () => {
-        const incomplete = Array.from(document.querySelectorAll('.athlete-card'))
-            .filter(c => !c.classList.contains('card-evaluated'));
-        if (incomplete.length > 0) document.getElementById('zeroWarningModal').classList.remove('hidden');
-        else executeSubmit();
+        const total = document.querySelectorAll('.athlete-card').length;
+        const done = document.querySelectorAll('.card-evaluated').length;
+        if (done < total) {
+            document.getElementById('zeroWarningModal').classList.remove('hidden');
+        } else {
+            executeSubmit();
+        }
     };
 
     window.executeSubmit = async () => {
         closeZeroModal();
-        const hBtn = document.getElementById('submitBtnHeader');
-        const fBtn = document.getElementById('submitBtnFooter');
+        const btnHeader = document.getElementById('submitBtnHeader');
+        const btnFooter = document.getElementById('submitBtnFooter');
         const evaluator = document.getElementById('displayEvaluator').textContent;
-
-        hBtn.disabled = true;
-        fBtn.disabled = true;
-        fBtn.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
-
+        
+        if(btnHeader) btnHeader.disabled = true;
+        btnFooter.disabled = true;
+        btnFooter.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
+        
         const votos = Array.from(document.querySelectorAll('.athlete-card'))
-            .filter(c => c.classList.contains('card-evaluated'))
-            .map(c => ({
-                atleta:       c.dataset.name,
-                posicao:      c.dataset.pos,
-                nota:         parseFloat(c.querySelector('.nota').value),
-                velocidade:   parseFloat(c.querySelector('.velocidade').value),
-                movimentacao: parseFloat(c.querySelector('.movimentacao').value)
+            .filter(card => card.classList.contains('card-evaluated'))
+            .map(card => ({
+                atleta: card.dataset.name, 
+                posicao: card.dataset.pos,
+                nota: parseFloat(card.querySelector('.nota').value), 
+                velocidade: parseFloat(card.querySelector('.velocidade').value),
+                movimentacao: parseFloat(card.querySelector('.movimentacao').value)
             }));
 
+        const payload = {
+            avaliador: evaluator,
+            votos: votos
+        };
+
         try {
-            const res    = await fetch(APPS_SCRIPT_URL, { method:'POST', body: JSON.stringify({ avaliador: evaluator, votos }) });
-            const result = await res.json();
-            if (result.status === 'erro') throw new Error(result.message);
+            const response = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                // Sem headers explícitos para evitar o CORS "Failed to fetch"
+                body: JSON.stringify(payload)
+            });
 
-            // Apaga rascunho após envio bem-sucedido
-            localStorage.removeItem(getDraftKey(evaluator));
+            const result = await response.json();
+            
+            if (result.status === 'erro') {
+                throw new Error(result.message);
+            }
 
+            // Exibe sucesso
             document.getElementById('step2').classList.add('hidden');
             document.getElementById('step3').classList.remove('hidden');
             window.scrollTo(0, 0);
+            
+            // Limpa o rascunho com sucesso para não voltar na próxima vez
+            clearDraft();
+
         } catch (e) {
             console.error("Erro no envio:", e);
             if (e.message.includes('Failed to fetch')) {
-                alert('ERRO DE COMUNICAÇÃO: O Google bloqueou o envio (Failed to fetch).\n\nPara resolver:\n1. "Implantar" > "Nova implantação".\n2. Execute como: "Eu".\n3. Quem tem acesso: "Qualquer pessoa".\n4. Substitua o URL no código.');
+                alert('ERRO DE COMUNICAÇÃO (Failed to fetch).\n\nLembrete de segurança: O link do Apps Script precisa ser gerado como "Nova Implantação" e acessível a "Qualquer pessoa".');
             } else {
-                alert('Aviso: ' + (e.message || 'Erro ao gravar. Verifique sua ligação.'));
+                alert('Aviso: ' + (e.message || 'Ocorreu um erro ao gravar. Verifique a sua ligação à internet.'));
             }
-            hBtn.disabled = false;
-            fBtn.disabled = false;
-            fBtn.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
+            
+            if(btnHeader) btnHeader.disabled = false;
+            btnFooter.disabled = false;
+            btnFooter.innerHTML = `<span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar Avaliação</span>`;
         }
     };
 </script>
