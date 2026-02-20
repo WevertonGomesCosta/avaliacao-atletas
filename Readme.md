@@ -36,9 +36,9 @@ Os dados são enviados em tempo real para uma Google Planilha através de uma in
 
 ## 📁 Estrutura do Projeto
 
-- index.html: Arquivo único contendo toda a lógica de interface (UI), estados de navegação e chamadas de API.
+- `index.html`: Arquivo único contendo toda a lógica de interface (UI), estados de navegação e chamadas de API.
 
-- README.md: Documentação e guia de uso.
+- `README.md`: Documentação e guia de uso.
 
 ## ⚙️ Configuração e Instalação
 
