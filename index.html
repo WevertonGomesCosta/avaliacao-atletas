@@ -45,6 +45,14 @@
             border: 2px solid #e5e7eb;
             background-color: #fff;
         }
+        .athlete-photo-header {
+            width: 42px;
+            height: 42px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.8);
+            background-color: #fff;
+        }
         .athlete-photo-large {
             width: 110px;
             height: 110px;
@@ -71,6 +79,8 @@
         
         /* Ajuste para inputs no mobile */
         select, input { font-size: 16px !important; } /* Evita zoom no iOS */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-28">
@@ -94,15 +104,18 @@
 
         <!-- Passo 2: Lista de Avaliação -->
         <div id="step2" class="hidden">
-            <!-- Header Fixo Mobile-Optimized -->
+            <!-- Header Fixo Mobile-Optimized com Foto do Avaliador -->
             <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
                 <div class="max-w-4xl mx-auto p-3 md:p-4">
-                    <div class="flex justify-between items-center text-white mb-2">
-                        <div class="overflow-hidden">
-                            <h2 class="text-xs font-bold uppercase tracking-tight truncate">Avaliação Técnica</h2>
-                            <p class="text-[10px] opacity-90 truncate">Avaliador: <span id="displayEvaluator" class="font-bold"></span></p>
+                    <div class="flex justify-between items-center text-white mb-3">
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'">
+                            <div class="overflow-hidden">
+                                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-1">Avaliador Oficial</h2>
+                                <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
+                            </div>
                         </div>
-                        <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-5 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-xs uppercase shadow-md">
+                        <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-4 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0">
                             Enviar Tudo
                         </button>
                     </div>
@@ -111,14 +124,14 @@
                         <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
                     <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold">
-                        <span>PROGRESSO (ITENS COMPLETOS)</span>
-                        <span id="progressText">0 / 0</span>
+                        <span>PROGRESSO DA LISTA</span>
+                        <span id="progressText">0 / 0 COMPLETOS</span>
                     </div>
                 </div>
             </div>
 
             <!-- Filtros e Pesquisa -->
-            <div class="mt-32 mb-6 space-y-4">
+            <div class="mt-36 mb-6 space-y-4">
                 <div class="relative">
                     <input type="text" id="searchAthlete" placeholder="🔍 Pesquisar colega pelo nome..." 
                         class="w-full p-4 rounded-2xl border border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none pr-10"
@@ -238,6 +251,11 @@
 
         function startEvaluation(name) {
             closeIdentityModal();
+            // Atualiza Foto e Nome no Header
+            const headerPhoto = document.getElementById('headerEvaluatorPhoto');
+            headerPhoto.src = FOTOS_ATLETAS[name];
+            headerPhoto.onerror = () => { headerPhoto.src = DEFAULT_FOTO + name; };
+            
             document.getElementById('displayEvaluator').textContent = name;
             document.getElementById('step1').classList.add('hidden');
             document.getElementById('step2').classList.remove('hidden');
@@ -323,7 +341,6 @@
             const vel = parseFloat(card.querySelector('.velocidade').value);
             const mov = parseFloat(card.querySelector('.movimentacao').value);
 
-            // Agora a posição TAMBÉM é obrigatória
             if (pos !== "" && nota > 0 && vel > 0 && mov > 0) {
                 card.classList.add('card-evaluated');
                 card.querySelector('.status-icon').classList.remove('hidden');
