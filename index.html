@@ -173,6 +173,18 @@
 <!-- Toast container -->
 <div id="toastContainer"></div>
 
+<!-- Overlay de envio -->
+<div id="sendingOverlay" class="fixed inset-0 z-[60] hidden flex-col items-center justify-center modal-overlay">
+    <div class="bg-white rounded-3xl shadow-2xl p-10 text-center max-w-xs w-full mx-4">
+        <div class="text-6xl mb-4 animate-bounce">⚽</div>
+        <h3 class="text-xl font-black text-gray-800 mb-2">Gravando o Placar...</h3>
+        <p class="text-gray-400 text-sm mb-6">Aguarde enquanto suas notas são registradas oficialmente.</p>
+        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-blue-600 h-full rounded-full animate-pulse" style="width:100%"></div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Identidade -->
 <div id="identityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
@@ -234,7 +246,7 @@
 </div>
 
 <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxCR-oSuTnKMzKYlr8uqT1YfieQR-gwvjRU9UxztlQPb3Fw0dHLVYQ2eHKSarSaMKko3w/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
 
     const atletas = [
         "Tampinha","Checon","Felipe Ribeiro","Vitor","André","Lucas C","Juciel",
@@ -752,7 +764,11 @@
 
         hBtn.disabled = true;
         fBtn.disabled = true;
-        fBtn.innerHTML = `<span class="animate-pulse">⚽ Gravando Placar...</span>`;
+
+        // Mostra overlay de envio
+        const overlay = document.getElementById('sendingOverlay');
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
 
         const votos = Array.from(document.querySelectorAll('.athlete-card'))
             .filter(c => c.classList.contains('card-evaluated'))
@@ -774,6 +790,9 @@
             window.scrollTo(0, 0);
         } catch (e) {
             console.error("Erro no envio:", e);
+            // Esconde overlay em caso de erro
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
             if (e.message.includes('Failed to fetch')) {
                 showToast("❌ Erro de comunicação. Verifique a implantação do Apps Script.", "error", 5000);
             } else {
