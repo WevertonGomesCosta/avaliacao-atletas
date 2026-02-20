@@ -2,44 +2,52 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Avaliação Coletiva de Atletas</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { background-color: #f3f4f6; font-family: 'Inter', sans-serif; }
+        body { 
+            background-color: #f3f4f6; 
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Sliders mais altos e fáceis de tocar no celular */
         .slider-custom {
             -webkit-appearance: none;
             width: 100%;
-            height: 6px;
+            height: 12px;
             background: #d1d5db;
-            border-radius: 5px;
+            border-radius: 10px;
             outline: none;
+            margin: 15px 0;
         }
         .slider-custom::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 18px;
-            height: 18px;
+            width: 28px;
+            height: 28px;
             background: #2563eb;
             cursor: pointer;
             border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
         }
         html, body { overflow-x: hidden; scroll-behavior: smooth; }
         .modal-overlay {
-            background-color: rgba(0,0,0,0.5);
-            backdrop-filter: blur(4px);
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
         }
         .athlete-photo {
-            width: 60px;
-            height: 60px;
+            width: 64px;
+            height: 64px;
             object-fit: cover;
             border-radius: 50%;
             border: 2px solid #e5e7eb;
             background-color: #fff;
         }
         .athlete-photo-large {
-            width: 100px;
-            height: 100px;
+            width: 110px;
+            height: 110px;
             object-fit: cover;
             border-radius: 50%;
             border: 4px solid #2563eb;
@@ -47,7 +55,7 @@
             margin: 0 auto;
         }
         .card-evaluated {
-            border-color: #10b981 !important; /* Verde */
+            border: 2px solid #10b981 !important;
             background-color: #f0fdf4 !important;
         }
         .loader {
@@ -61,123 +69,115 @@
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         
-        /* Barra de progresso fixa */
-        #progressContainer {
-            transition: all 0.3s ease;
-        }
+        /* Ajuste para inputs no mobile */
+        select, input { font-size: 16px !important; } /* Evita zoom no iOS */
     </style>
 </head>
-<body class="p-4 md:p-8 pb-24">
+<body class="p-4 md:p-8 pb-28">
 
     <div id="app" class="max-w-4xl mx-auto">
         <!-- Passo 1: Identificação -->
         <div id="step1" class="bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
             <h1 class="text-2xl font-bold text-blue-600 mb-4">Painel de Avaliação</h1>
-            <p class="text-gray-600 mb-6">Selecione o seu nome para iniciar a votação.</p>
+            <p class="text-gray-600 mb-6 text-sm">Selecione o seu nome para iniciar a votação.</p>
             
             <div class="relative max-w-sm mx-auto mb-6">
-                <select id="evaluatorName" class="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium">
+                <select id="evaluatorName" class="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none text-center font-medium shadow-sm">
                     <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
                 </select>
             </div>
             
-            <button id="btnStart" onclick="confirmIdentity()" class="block mx-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-xl transition duration-200 shadow-lg active:scale-95">
+            <button id="btnStart" onclick="confirmIdentity()" class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
                 INICIAR VOTAÇÃO
             </button>
         </div>
 
         <!-- Passo 2: Lista de Avaliação -->
         <div id="step2" class="hidden">
-            <!-- Header Fixo com Progresso -->
+            <!-- Header Fixo Mobile-Optimized -->
             <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
-                <div class="max-w-4xl mx-auto p-4">
+                <div class="max-w-4xl mx-auto p-3 md:p-4">
                     <div class="flex justify-between items-center text-white mb-2">
-                        <div>
-                            <h2 class="text-sm font-bold uppercase tracking-tight">Avaliação Técnica</h2>
-                            <p class="text-[10px] opacity-90">Avaliador: <span id="displayEvaluator" class="underline"></span></p>
+                        <div class="overflow-hidden">
+                            <h2 class="text-xs font-bold uppercase tracking-tight truncate">Avaliação Técnica</h2>
+                            <p class="text-[10px] opacity-90 truncate">Avaliador: <span id="displayEvaluator" class="font-bold"></span></p>
                         </div>
-                        <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-4 py-2 rounded-lg font-bold hover:bg-blue-50 transition active:scale-95 text-xs uppercase">
+                        <button onclick="preSubmitCheck()" id="submitBtn" class="bg-white text-blue-600 px-5 py-2.5 rounded-xl font-black hover:bg-blue-50 transition active:scale-90 text-xs uppercase shadow-md">
                             Enviar Tudo
                         </button>
                     </div>
                     <!-- Barra de Progresso -->
-                    <div class="w-full bg-blue-800 rounded-full h-2 overflow-hidden">
+                    <div class="w-full bg-blue-800 rounded-full h-2.5 overflow-hidden">
                         <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
-                    <div class="flex justify-between text-[9px] text-blue-100 mt-1 font-bold">
-                        <span>PROGRESSO</span>
-                        <span id="progressText">0 / 0 ATLETAS</span>
+                    <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold">
+                        <span>PROGRESSO (ITENS COMPLETOS)</span>
+                        <span id="progressText">0 / 0</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Filtros e Pesquisa (Espaço para compensar o header fixo) -->
-            <div class="mt-28 mb-6 space-y-3">
-                <input type="text" id="searchAthlete" placeholder="🔍 Pesquisar atleta..." 
-                    class="w-full p-3 rounded-xl border border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                    oninput="filterAthletes()">
+            <!-- Filtros e Pesquisa -->
+            <div class="mt-32 mb-6 space-y-4">
+                <div class="relative">
+                    <input type="text" id="searchAthlete" placeholder="🔍 Pesquisar colega pelo nome..." 
+                        class="w-full p-4 rounded-2xl border border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none pr-10"
+                        oninput="filterAthletes()">
+                </div>
                 
-                <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                    <button onclick="setFilter('TODOS')" class="filter-btn bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap active shadow-sm" data-filter="TODOS">Todos</button>
-                    <button onclick="setFilter('D')" class="filter-btn bg-white text-gray-500 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="D">Defensores</button>
-                    <button onclick="setFilter('M')" class="filter-btn bg-white text-gray-500 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="M">Meias</button>
-                    <button onclick="setFilter('A')" class="filter-btn bg-white text-gray-500 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="A">Atacantes</button>
+                <div class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                    <button onclick="setFilter('TODOS')" class="filter-btn bg-blue-600 text-white px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm active" data-filter="TODOS">Todos</button>
+                    <button onclick="setFilter('D')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="D">Defensores</button>
+                    <button onclick="setFilter('M')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="M">Meias</button>
+                    <button onclick="setFilter('A')" class="filter-btn bg-white text-gray-500 px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap shadow-sm" data-filter="A">Atacantes</button>
                 </div>
             </div>
 
-            <div id="athletesList" class="space-y-4">
-                <!-- Cards serão gerados aqui -->
+            <div id="athletesList" class="space-y-6">
+                <!-- Cards -->
             </div>
         </div>
 
         <!-- Passo 3: Sucesso -->
-        <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-12 text-center border border-gray-100 mt-10">
-            <div id="resultIcon" class="text-7xl mb-4">✅</div>
-            <h1 id="resultTitle" class="text-3xl font-bold text-gray-800 mb-2">Sucesso!</h1>
-            <p id="resultMessage" class="text-gray-600 text-lg">Os seus dados foram sincronizados com a planilha oficial.</p>
-            <button onclick="location.reload()" class="mt-8 bg-gray-100 px-8 py-3 rounded-full text-gray-600 font-bold hover:bg-gray-200 transition">
-                VOLTAR AO INÍCIO
+        <div id="step3" class="hidden bg-white rounded-2xl shadow-xl p-10 text-center border border-gray-100 mt-10">
+            <div class="text-7xl mb-4">🏆</div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Enviado!</h1>
+            <p class="text-gray-600 text-lg">Suas notas foram registradas com sucesso.</p>
+            <button onclick="location.reload()" class="mt-8 bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold hover:bg-blue-700 transition">
+                NOVA AVALIAÇÃO
             </button>
         </div>
     </div>
 
-    <!-- Botão Flutuante Voltar ao Topo -->
-    <button onclick="window.scrollTo(0,0)" class="fixed bottom-6 right-6 bg-blue-600 text-white p-3 rounded-full shadow-2xl opacity-0 transition-opacity duration-300 z-50" id="backToTop">
+    <!-- Botão Topo -->
+    <button onclick="window.scrollTo(0,0)" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl opacity-0 transition-opacity duration-300 z-30" id="backToTop">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 10l7-7m0 0l7 7m-7-7v18" />
         </svg>
     </button>
 
-    <!-- Modais (Identidade, Duplicidade, Zero) -->
+    <!-- Modal de Identidade -->
     <div id="identityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-blue-100">
-            <div class="mb-4"><img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'"></div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Confirmação</h3>
-            <p class="text-gray-600 mb-6">Confirma que é o(a) atleta <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
-            <div class="flex flex-col gap-3">
-                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition flex items-center justify-center gap-2"><span id="btnText">Sim, sou eu</span></button>
-                <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Não, selecionar outro</button>
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
+            <div class="mb-5"><img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'"></div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">Confirmação</h3>
+            <p class="text-gray-500 mb-8">É você mesmo, <span id="confirmName" class="font-bold text-blue-600"></span>?</p>
+            <div class="flex flex-col gap-4">
+                <button id="btnCheckName" onclick="checkDuplicateAndStart()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2"><span id="btnText">Sim, sou eu</span></button>
+                <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Não, trocar</button>
             </div>
         </div>
     </div>
 
-    <div id="duplicateModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
-            <div class="text-red-500 text-5xl mb-4">🚫</div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Acesso Negado</h3>
-            <p class="text-gray-600 mb-6">Identificamos que <span id="duplicateName" class="font-bold"></span> já enviou as avaliações.</p>
-            <button onclick="closeDuplicateModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Entendido</button>
-        </div>
-    </div>
-
+    <!-- Modal Incompleto -->
     <div id="zeroWarningModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
-            <div class="text-orange-500 text-5xl mb-4">⚠️</div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Notas zeradas</h3>
-            <p class="text-gray-600 mb-6">Existem atletas com nota 0.0. Deseja enviar assim mesmo?</p>
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center">
+            <div class="text-amber-500 text-6xl mb-4">⚠️</div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Faltam Dados</h3>
+            <p class="text-gray-500 mb-8 text-sm leading-relaxed">Alguns atletas não foram totalmente avaliados. Para um resultado preciso, certifique-se de definir a **Posição** e as **3 Notas** de cada um.</p>
             <div class="flex flex-col gap-3">
-                <button onclick="executeSubmit()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition">Sim, Enviar</button>
-                <button onclick="closeZeroModal()" class="w-full bg-gray-100 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-200 transition">Revisar</button>
+                <button onclick="executeSubmit()" class="w-full bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-200 transition">Enviar mesmo assim</button>
+                <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">Vou revisar</button>
             </div>
         </div>
     </div>
@@ -190,15 +190,15 @@
             "Heitor", "Weverton", "Tulio", "Nico", "Línier", "Bruno", "Moacyr", "Douglas", 
             "Hugo", "Garrafa", "Hiury", "Clauzio", "Werikson", "Mateus Pizuim", "Victão", "Juciel", 
             "Cleiton", "Gustavo", "Rafascaeta", "Felipe Tura", "Junim Capivara", "Junim Rocha", 
-            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "Ratão", "Babinha"
+            "Otávio", "Ziel", "Xororó", "Bernardo", "Henrique", "Ratão", "Babinha", "JM"
         ];
 
         let currentFilter = 'TODOS';
         const FOTOS_ATLETAS = {};
         atletas.forEach(nome => { FOTOS_ATLETAS[nome] = `fotos/${nome}.jpeg`; });
-
         const DEFAULT_FOTO = "https://api.dicebear.com/7.x/initials/svg?seed=";
 
+        // Inicia lista de nomes
         const select = document.getElementById('evaluatorName');
         [...atletas].sort().forEach(nome => {
             const opt = document.createElement('option');
@@ -208,7 +208,7 @@
 
         window.confirmIdentity = () => {
             const name = select.value;
-            if (!name) return alert("Selecione seu nome.");
+            if (!name) return alert("Selecione seu nome primeiro.");
             const photoImg = document.getElementById('confirmPhoto');
             photoImg.src = FOTOS_ATLETAS[name];
             photoImg.onerror = () => { photoImg.src = DEFAULT_FOTO + name; };
@@ -217,7 +217,6 @@
         };
 
         window.closeIdentityModal = () => document.getElementById('identityModal').classList.add('hidden');
-        window.closeDuplicateModal = () => document.getElementById('duplicateModal').classList.add('hidden');
         window.closeZeroModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
 
         window.checkDuplicateAndStart = async () => {
@@ -225,15 +224,14 @@
             const btn = document.getElementById('btnCheckName');
             const btnText = document.getElementById('btnText');
             btn.disabled = true;
-            btnText.innerHTML = `<span class="loader"></span> Validando...`;
+            btnText.innerHTML = `<span class="loader"></span> Verificando...`;
             try {
                 const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
                 const result = await response.json();
                 if (result.exists) {
                     btn.disabled = false; btnText.innerText = "Sim, sou eu";
+                    alert("Você já enviou suas avaliações!");
                     closeIdentityModal();
-                    document.getElementById('duplicateName').textContent = name;
-                    document.getElementById('duplicateModal').classList.remove('hidden');
                 } else { startEvaluation(name); }
             } catch (e) { startEvaluation(name); }
         };
@@ -255,42 +253,50 @@
                 .map(nome => {
                     const fotoUrl = FOTOS_ATLETAS[nome];
                     return `
-                    <div class="p-5 border border-gray-100 rounded-2xl bg-white shadow-sm athlete-card transition-all duration-300" data-name="${nome}" data-pos="D">
-                        <div class="flex items-center gap-4 mb-4">
-                            <img src="${fotoUrl}" alt="[Foto]" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
+                    <div class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${nome}" data-pos="">
+                        <div class="flex items-center gap-4 mb-5">
+                            <img src="${fotoUrl}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + nome}'">
                             <div class="flex-1">
-                                <h3 class="font-bold text-gray-700 text-lg leading-tight">${nome}</h3>
-                                <select class="posicao text-[10px] border border-gray-200 rounded px-2 py-0.5 bg-gray-50 font-bold text-gray-500 mt-1 uppercase" onchange="this.closest('.athlete-card').dataset.pos = this.value; filterAthletes();">
-                                    <option value="D">DEFENSOR</option>
-                                    <option value="M">MEIA</option>
-                                    <option value="A">ATACANTE</option>
+                                <h3 class="font-bold text-gray-800 text-lg leading-tight mb-1">${nome}</h3>
+                                <select class="posicao w-full border border-gray-300 rounded-lg px-2 py-2 bg-gray-50 font-bold text-gray-600 text-xs uppercase focus:ring-2 focus:ring-blue-500 outline-none" 
+                                    onchange="updatePos(this)">
+                                    <option value="">❓ Definir Posição</option>
+                                    <option value="D">🛡️ DEFENSOR</option>
+                                    <option value="M">🧠 MEIA</option>
+                                    <option value="A">⚡ ATACANTE</option>
                                 </select>
                             </div>
-                            <div class="status-icon hidden text-green-500">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" /></svg>
+                            <div class="status-icon hidden text-green-500 bg-green-100 p-2 rounded-full">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
                             </div>
                         </div>
                         
-                        <div class="space-y-4">
-                            <div class="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                                <div class="flex justify-between text-[10px] uppercase font-black text-gray-400 mb-1 tracking-widest">
-                                    <span>Nota Geral</span><span class="val-nota text-blue-600 text-sm">0.0</span>
+                        <div class="space-y-6">
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider">Nota Geral</span>
+                                    <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0.0</span>
                                 </div>
                                 <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" 
-                                    oninput="updateAthleteStatus(this, '.val-nota')">
+                                    oninput="syncValues(this, '.val-nota')">
                             </div>
+                            
                             <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 text-center">
-                                    <span class="text-[9px] uppercase font-bold text-gray-400 block mb-1">Veloc.</span>
-                                    <span class="val-vel text-green-600 font-bold">0.0</span>
-                                    <input type="range" class="slider-custom velocidade mt-1" min="0" max="5" step="0.5" value="0" 
-                                        oninput="this.parentElement.querySelector('.val-vel').innerText = parseFloat(this.value).toFixed(1)">
+                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                    <div class="flex justify-between items-center mb-1">
+                                        <span class="text-[9px] uppercase font-bold text-gray-400">Veloc.</span>
+                                        <span class="val-vel text-green-600 font-black text-xs">0.0</span>
+                                    </div>
+                                    <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" 
+                                        oninput="syncValues(this, '.val-vel')">
                                 </div>
-                                <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 text-center">
-                                    <span class="text-[9px] uppercase font-bold text-gray-400 block mb-1">Movim.</span>
-                                    <span class="val-mov text-purple-600 font-bold">0.0</span>
-                                    <input type="range" class="slider-custom movimentacao mt-1" min="0" max="5" step="0.5" value="0" 
-                                        oninput="this.parentElement.querySelector('.val-mov').innerText = parseFloat(this.value).toFixed(1)">
+                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                    <div class="flex justify-between items-center mb-1">
+                                        <span class="text-[9px] uppercase font-bold text-gray-400">Movim.</span>
+                                        <span class="val-mov text-purple-600 font-black text-xs">0.0</span>
+                                    </div>
+                                    <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" 
+                                        oninput="syncValues(this, '.val-mov')">
                                 </div>
                             </div>
                         </div>
@@ -298,12 +304,27 @@
                 `}).join('');
         }
 
-        function updateAthleteStatus(input, labelClass) {
+        function updatePos(select) {
+            const card = select.closest('.athlete-card');
+            card.dataset.pos = select.value;
+            checkCompletude(card);
+            filterAthletes();
+        }
+
+        function syncValues(input, labelClass) {
             const val = parseFloat(input.value).toFixed(1);
             input.parentElement.querySelector(labelClass).innerText = val;
-            
-            const card = input.closest('.athlete-card');
-            if (val > 0) {
+            checkCompletude(input.closest('.athlete-card'));
+        }
+
+        function checkCompletude(card) {
+            const pos = card.dataset.pos;
+            const nota = parseFloat(card.querySelector('.nota').value);
+            const vel = parseFloat(card.querySelector('.velocidade').value);
+            const mov = parseFloat(card.querySelector('.movimentacao').value);
+
+            // Agora a posição TAMBÉM é obrigatória
+            if (pos !== "" && nota > 0 && vel > 0 && mov > 0) {
                 card.classList.add('card-evaluated');
                 card.querySelector('.status-icon').classList.remove('hidden');
             } else {
@@ -316,16 +337,19 @@
         function updateProgress() {
             const cards = document.querySelectorAll('.athlete-card');
             const total = cards.length;
-            const evaluated = Array.from(cards).filter(c => parseFloat(c.querySelector('.nota').value) > 0).length;
+            const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
             const percent = (evaluated / total) * 100;
             
             document.getElementById('progressBar').style.width = percent + '%';
-            document.getElementById('progressText').innerText = `${evaluated} / ${total} ATLETAS`;
+            document.getElementById('progressText').innerText = `${evaluated} / ${total} COMPLETOS`;
             
             const btn = document.getElementById('submitBtn');
             if (evaluated === total && total > 0) {
                 btn.classList.replace('bg-white', 'bg-green-400');
                 btn.classList.replace('text-blue-600', 'text-white');
+            } else {
+                btn.classList.replace('bg-green-400', 'bg-white');
+                btn.classList.replace('text-white', 'text-blue-600');
             }
         }
 
@@ -345,35 +369,24 @@
         function filterAthletes() {
             const query = document.getElementById('searchAthlete').value.toLowerCase();
             const cards = document.querySelectorAll('.athlete-card');
-            
             cards.forEach(card => {
                 const name = card.dataset.name.toLowerCase();
                 const pos = card.dataset.pos;
                 const matchesSearch = name.includes(query);
                 const matchesFilter = currentFilter === 'TODOS' || pos === currentFilter;
-                
-                if (matchesSearch && matchesFilter) {
-                    card.classList.remove('hidden');
-                } else {
-                    card.classList.add('hidden');
-                }
+                card.classList.toggle('hidden', !(matchesSearch && matchesFilter));
             });
         }
 
-        window.onscroll = function() {
+        window.onscroll = () => {
             const btn = document.getElementById('backToTop');
-            if (document.body.scrollTop > 400 || document.documentElement.scrollTop > 400) {
-                btn.style.opacity = "1";
-            } else {
-                btn.style.opacity = "0";
-            }
+            btn.style.opacity = (window.scrollY > 400) ? "1" : "0";
         };
 
         window.preSubmitCheck = () => {
             const cards = document.querySelectorAll('.athlete-card');
-            let hasZero = false;
-            cards.forEach(card => { if (parseFloat(card.querySelector('.nota').value) === 0) hasZero = true; });
-            if (hasZero) document.getElementById('zeroWarningModal').classList.remove('hidden');
+            const incompletes = Array.from(cards).filter(c => !c.classList.contains('card-evaluated'));
+            if (incompletes.length > 0) document.getElementById('zeroWarningModal').classList.remove('hidden');
             else executeSubmit();
         };
 
@@ -382,24 +395,27 @@
             const btn = document.getElementById('submitBtn');
             const evaluator = document.getElementById('displayEvaluator').textContent;
             btn.disabled = true;
-            btn.innerHTML = `<span class="animate-pulse">Sincronizando...</span>`;
-            const cards = document.querySelectorAll('.athlete-card');
-            const votos = Array.from(cards).map(card => ({
-                atleta: card.dataset.name, posicao: card.querySelector('.posicao').value,
-                nota: card.querySelector('.nota').value, velocidade: card.querySelector('.velocidade').value,
+            btn.innerHTML = `<span class="animate-pulse">🚀 Enviando...</span>`;
+            
+            const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
+                atleta: card.dataset.name, 
+                posicao: card.querySelector('.posicao').value,
+                nota: card.querySelector('.nota').value, 
+                velocidade: card.querySelector('.velocidade').value,
                 movimentacao: card.querySelector('.movimentacao').value
             }));
+
             try {
                 await fetch(APPS_SCRIPT_URL, {
-                    method: 'POST', mode: 'no-cors', cache: 'no-cache',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST', mode: 'no-cors',
                     body: JSON.stringify({ avaliador: evaluator, votos: votos })
                 });
                 document.getElementById('step2').classList.add('hidden');
                 document.getElementById('step3').classList.remove('hidden');
                 window.scrollTo(0, 0);
-            } catch (error) {
-                alert('Erro de conexão.'); btn.disabled = false; btn.innerText = "Enviar Tudo";
+            } catch (e) {
+                alert('Erro ao enviar. Tente novamente.');
+                btn.disabled = false; btn.innerText = "Enviar Tudo";
             }
         };
     </script>
