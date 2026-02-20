@@ -37,6 +37,15 @@
             border: 2px solid #e5e7eb;
             background-color: #fff;
         }
+        .athlete-photo-large {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid #2563eb;
+            background-color: #fff;
+            margin: 0 auto;
+        }
         .loader {
             border: 3px solid #f3f3f3;
             border-top: 3px solid #2563eb;
@@ -99,7 +108,9 @@
     <!-- Modal de Confirmação de Identidade -->
     <div id="identityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-overlay">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-blue-100">
-            <div class="text-blue-500 text-5xl mb-4">👤</div>
+            <div class="mb-4">
+                <img id="confirmPhoto" src="" alt="[Foto de Perfil]" class="athlete-photo-large" onerror="this.src='https://api.dicebear.com/7.x/initials/svg?seed=atleta'">
+            </div>
             <h3 class="text-xl font-bold text-gray-800 mb-2">Confirmação de Nome</h3>
             <p class="text-gray-600 mb-6">Você confirma que é o(a) atleta <span id="confirmName" class="font-bold text-blue-600"></span>? Esta ação não pode ser desfeita após o envio.</p>
             <div class="flex flex-col gap-3">
@@ -160,10 +171,15 @@
             select.appendChild(opt);
         });
 
-        // Passo 1: Abrir modal de confirmação
         window.confirmIdentity = () => {
             const name = select.value;
             if (!name) return alert("Por favor, selecione seu nome.");
+            
+            // Carregar foto e nome no modal
+            const photoImg = document.getElementById('confirmPhoto');
+            photoImg.src = FOTOS_ATLETAS[name];
+            photoImg.onerror = () => { photoImg.src = DEFAULT_FOTO + name; };
+            
             document.getElementById('confirmName').textContent = name;
             document.getElementById('identityModal').classList.remove('hidden');
         };
@@ -172,7 +188,6 @@
         window.closeDuplicateModal = () => document.getElementById('duplicateModal').classList.add('hidden');
         window.closeZeroModal = () => document.getElementById('zeroWarningModal').classList.add('hidden');
 
-        // Passo 2: Checar se o nome já existe na planilha
         window.checkDuplicateAndStart = async () => {
             const name = select.value;
             const btn = document.getElementById('btnCheckName');
@@ -182,7 +197,6 @@
             btnText.innerHTML = `<span class="loader"></span> Validando...`;
 
             try {
-                // Enviamos uma requisição do tipo GET para verificar duplicidade
                 const response = await fetch(`${APPS_SCRIPT_URL}?check=${encodeURIComponent(name)}`);
                 const result = await response.json();
 
@@ -196,14 +210,14 @@
                     startEvaluation(name);
                 }
             } catch (e) {
-                // Se falhar o check (CORS ou erro de rede), permitimos seguir por segurança, 
-                // mas avisamos no console.
-                console.warn("Falha na verificação de duplicidade. Seguindo...", e);
+                console.warn("Falha na verificação. Seguindo...", e);
                 startEvaluation(name);
             }
         };
 
         function startEvaluation(name) {
+            const btnCheckName = document.getElementById('btnCheckName');
+            const btnText = document.getElementById('btnText');
             btnCheckName.disabled = false;
             btnText.innerText = "Sim, sou eu";
             closeIdentityModal();
