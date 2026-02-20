@@ -246,7 +246,7 @@
 </div>
 
 <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwIJqJMjFsjerxe-qonLZjXvT3yZhHn7oQMTuMbsBD2Gu-tRpg4q1WxFMXn_vZ-JmZ7VQ/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyUix06xFG0IETHB-sOBcSEQKrTwEJPcKG60ht3iyok79GnUl8J2Kab2ShdQrR05x3pDA/exec';
 
     const atletas = [
         "Tampinha","Checon","Felipe Ribeiro","Vitor","André","Lucas C","Juciel",
@@ -425,25 +425,33 @@
 
     async function saveDraftWithRetry(retries = 3) {
         if (!currentEvaluator) return;
+        let lastError = '';
         for (let attempt = 0; attempt < retries; attempt++) {
             try {
-                const res    = await fetch(APPS_SCRIPT_URL, {
+                const res  = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
                     body: JSON.stringify({ action:"saveDraft", avaliador: currentEvaluator, state: collectState() })
                 });
-                const result = await res.json();
+                const text = await res.text();
+                let result;
+                try { result = JSON.parse(text); }
+                catch { lastError = `Resposta inválida do servidor: ${text.substring(0, 80)}`; break; }
+
                 if (result.status === "sucesso") {
                     showDraftBar(result.savedAt);
                     hasUnsavedChanges = false;
                     return true;
                 }
-            } catch {
+                lastError = result.message || "Erro desconhecido";
+                break; // erro do servidor não adianta tentar de novo
+            } catch (e) {
+                lastError = e.message || "Falha de rede";
                 if (attempt < retries - 1) {
-                    await new Promise(r => setTimeout(r, 1500 * (attempt + 1))); // backoff
+                    await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
                 }
             }
         }
-        showToast("⚠️ Não foi possível salvar o rascunho. Verifique sua conexão.", "warning", 4000);
+        showToast(`⚠️ Rascunho não salvo: ${lastError}`, "warning", 6000);
         return false;
     }
 
