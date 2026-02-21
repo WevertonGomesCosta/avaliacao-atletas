@@ -69,3 +69,35 @@ Pontos de atenção mais relevantes:
 
 ## Conclusão
 A solução está bem estruturada para uso prático e já cobre os fluxos críticos de operação. Com os ajustes acima, ganha em confiabilidade, rastreabilidade e consistência de dados.
+
+## Melhorias recomendadas especificamente no Apps Script
+
+Como você perguntou sobre o backend, aqui estão melhorias de alto impacto no script da planilha:
+
+1. **Lock para evitar corrida em envios simultâneos**
+   - Use `LockService.getScriptLock()` no início do `doPost` (especialmente no submit final).
+   - Evita condição de corrida onde duas requisições do mesmo avaliador passam na checagem de duplicata quase ao mesmo tempo.
+
+2. **Normalização de chave do avaliador**
+   - Criar helper `normalizeName(name)` com `trim().toLowerCase()` e (opcional) remoção de acentos.
+   - Aplicar em `check`, `draft`, `saveDraft`, `clearDraft` e submit final.
+
+3. **Escrita em lote no submit final**
+   - Montar `rowsToInsert` e usar `setValues` em bloco, em vez de `appendRow` por voto.
+   - Reduz latência e chamadas à API do Sheets.
+
+4. **Índice em memória por aba para busca de avaliador**
+   - Hoje varre linha a linha em vários pontos.
+   - Consolidar helper para localizar linha do avaliador uma única vez por operação.
+
+5. **Validação de payload e limites de segurança**
+   - Validar tamanho máximo de `votos` e formato esperado de cada item.
+   - Rejeitar payloads inválidos cedo com mensagem clara.
+
+6. **Ranking incremental/assíncrono (opcional)**
+   - Se o volume crescer, atualizar `Ranking` via trigger agendado em vez de recalcular a cada submit.
+   - Melhora tempo de resposta percebido no envio.
+
+7. **Padronização de timezone no retorno de datas**
+   - Hoje mistura `Date` local e `toISOString`.
+   - Padronizar `savedAt` e timestamps em UTC (`toISOString`) para consistência entre clientes.
