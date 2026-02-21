@@ -55,3 +55,14 @@ Os dados são enviados em tempo real para uma Google Planilha através de uma in
 O sistema utiliza uma verificação via script para validar se o nome do atleta já consta na lista de envios, prevenindo votos repetidos. Apenas o administrador da planilha tem visibilidade sobre os dados individuais, protegendo a privacidade das opiniões dos atletas.
 
 Desenvolvido para transformar a coleta de estatísticas em um processo ágil e visual para times amadores e escolinhas de futebol.
+
+## 🧩 Versão Revisada do Apps Script
+
+Foi adicionado o arquivo `APPS_SCRIPT_REVISADO.gs` com uma versão pronta para uso do backend, incluindo:
+- lock de concorrência (`LockService`),
+- normalização de nomes para anti-duplicata,
+- escrita em lote no submit final,
+- validações de payload,
+- padronização de timestamp em ISO (`toISOString`).
+
+Você pode copiar esse arquivo diretamente para o editor do Google Apps Script da planilha.
