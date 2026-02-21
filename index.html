@@ -444,7 +444,6 @@
             try {
                 const res  = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action:"saveDraft", avaliador: currentEvaluator, state: collectState() })
                 });
                 const text = await res.text();
@@ -496,7 +495,6 @@
         try {
             await fetch(APPS_SCRIPT_URL, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action:"clearDraft", avaliador: currentEvaluator })
             });
         } catch { /* silencioso */ }
@@ -814,7 +812,6 @@
         try {
             const res    = await fetch(APPS_SCRIPT_URL, {
                 method:'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ avaliador: evaluator, votos })
             });
             const result = await res.json();
