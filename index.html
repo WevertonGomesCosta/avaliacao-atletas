@@ -272,6 +272,7 @@
     let pendingDraft     = null;
     let pendingDraftSavedAt = null;
     let draftSaveTimer   = null;
+    let lastDraftHash    = '';
     let hasUnsavedChanges = false;
 
     // Popula select
@@ -309,6 +310,25 @@
         return Math.round(num);
     }
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(url, { ...options, signal: controller.signal });
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    async function checkBackendHealth() {
+        try {
+            const res = await fetchWithTimeout(`${APPS_SCRIPT_URL}?count=1`, { method: 'GET' }, 8000);
+            return res.ok;
+        } catch {
+            return false;
+        }
+    }
+
     // ── Modais ────────────────────────────────────────────────────────────────
     window.closeIdentityModal = () => {
         document.getElementById('identityModal').classList.add('hidden');
@@ -325,6 +345,12 @@
     window.confirmIdentity = async () => {
         const name = sel.value;
         if (!name) { showToast("Selecione seu nome primeiro.", "warning"); return; }
+
+        const backendOnline = await checkBackendHealth();
+        if (!backendOnline) {
+            showToast("❌ Sem conexão com o servidor de avaliações. Tente novamente em instantes.", "error", 5000);
+            return;
+        }
 
         const img = document.getElementById('confirmPhoto');
         img.src = FOTOS_ATLETAS[name];
@@ -390,6 +416,7 @@
     function _beginSession(name, draft, draftSavedAt = null) {
         currentEvaluator = name;
         hasUnsavedChanges = false;
+        lastDraftHash = '';
 
         const hp = document.getElementById('headerEvaluatorPhoto');
         hp.src = FOTOS_ATLETAS[name];
@@ -442,10 +469,10 @@
         let lastError = '';
         for (let attempt = 0; attempt < retries; attempt++) {
             try {
-                const res  = await fetch(APPS_SCRIPT_URL, {
+                const res  = await fetchWithTimeout(APPS_SCRIPT_URL, {
                     method: 'POST',
                     body: JSON.stringify({ action:"saveDraft", avaliador: currentEvaluator, state: collectState() })
-                });
+                }, 12000);
                 const text = await res.text();
                 let result;
                 try { result = JSON.parse(text); }
@@ -454,6 +481,7 @@
                 if (result.status === "sucesso") {
                     showDraftBar(result.savedAt);
                     hasUnsavedChanges = false;
+                    lastDraftHash = JSON.stringify(collectState());
                     return true;
                 }
                 lastError = result.message || "Erro desconhecido";
@@ -471,8 +499,31 @@
 
     function scheduleDraftSave() {
         hasUnsavedChanges = true;
+        const draftHash = JSON.stringify(collectState());
+        if (draftHash === lastDraftHash) return;
         clearTimeout(draftSaveTimer);
         draftSaveTimer = setTimeout(saveDraftWithRetry, 2000);
+    }
+
+    async function postWithRetry(payload, retries = 3, timeoutMs = 15000) {
+        let lastErr = null;
+        for (let attempt = 0; attempt < retries; attempt++) {
+            try {
+                const res = await fetchWithTimeout(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                }, timeoutMs);
+                const result = await res.json();
+                if (result.status === 'erro') throw new Error(result.message || 'Erro ao processar envio.');
+                return result;
+            } catch (err) {
+                lastErr = err;
+                if (attempt < retries - 1) {
+                    await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+                }
+            }
+        }
+        throw lastErr || new Error('Falha de comunicação com o servidor.');
     }
 
     window.saveDraftManual = async () => {
@@ -810,12 +861,7 @@
             }));
 
         try {
-            const res    = await fetch(APPS_SCRIPT_URL, {
-                method:'POST',
-                body: JSON.stringify({ avaliador: evaluator, votos })
-            });
-            const result = await res.json();
-            if (result.status === 'erro') throw new Error(result.message);
+            await postWithRetry({ avaliador: evaluator, votos }, 3, 15000);
             hasUnsavedChanges = false;
             overlay.classList.add('hidden');
             overlay.classList.remove('flex');
