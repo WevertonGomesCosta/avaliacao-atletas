@@ -66,3 +66,8 @@ Foi adicionado o arquivo `APPS_SCRIPT_REVISADO.gs` com uma versão pronta para u
 - padronização de timestamp em ISO (`toISOString`).
 
 Você pode copiar esse arquivo diretamente para o editor do Google Apps Script da planilha.
+
+## 🧯 Checklist de Publicação e Rollback
+
+Para reduzir risco de regressão em novas versões, use o checklist:
+- `CHECKLIST_PUBLICACAO_ROLLBACK.md`
