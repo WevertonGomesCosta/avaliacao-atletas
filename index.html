@@ -269,6 +269,7 @@
     let currentFilter    = 'TODOS';
     let currentEvaluator = '';
     let pendingDraft     = null;
+    let pendingDraftSavedAt = null;
     let draftSaveTimer   = null;
     let hasUnsavedChanges = false;
 
@@ -301,6 +302,12 @@
         setTimeout(() => toast.remove(), duration);
     }
 
+    function formatScore(value) {
+        const num = Number(value);
+        if (Number.isNaN(num)) return 0;
+        return Math.round(num);
+    }
+
     // ── Modais ────────────────────────────────────────────────────────────────
     window.closeIdentityModal = () => {
         document.getElementById('identityModal').classList.add('hidden');
@@ -308,6 +315,7 @@
         document.getElementById('btnRestoreDraft').classList.add('hidden');
         document.getElementById('btnText').innerText = "Sim, bora pro jogo!";
         pendingDraft = null;
+        pendingDraftSavedAt = null;
     };
     window.closeZeroModal    = () => document.getElementById('zeroWarningModal').classList.add('hidden');
     window.closeSummaryModal = () => document.getElementById('summaryModal').classList.add('hidden');
@@ -333,6 +341,7 @@
             const result = await res.json();
             if (result.draft) {
                 pendingDraft = result.draft;
+                pendingDraftSavedAt = result.savedAt || null;
                 const d   = new Date(result.savedAt);
                 const hm  = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
                 const cnt = Object.values(result.draft).filter(v =>
@@ -357,6 +366,7 @@
     window.checkDuplicateAndStart = async (restore = false) => {
         const name         = sel.value;
         const draftToUse   = restore ? pendingDraft : null;  // captura ANTES de closeIdentityModal
+        const draftSavedAt = restore ? pendingDraftSavedAt : null;
         const btn          = document.getElementById('btnCheckName');
         const txt          = document.getElementById('btnText');
         btn.disabled = true;
@@ -373,10 +383,10 @@
             }
         } catch { /* segue em frente */ }
         closeIdentityModal();
-        _beginSession(name, draftToUse);
+        _beginSession(name, draftToUse, draftSavedAt);
     };
 
-    function _beginSession(name, draft) {
+    function _beginSession(name, draft, draftSavedAt = null) {
         currentEvaluator = name;
         hasUnsavedChanges = false;
 
@@ -388,7 +398,7 @@
         document.getElementById('step2').classList.remove('hidden');
 
         renderAthletesList(name);
-        if (draft) { applyDraft(draft); }
+        if (draft) { applyDraft(draft, draftSavedAt); }
         else        { hideDraftBar(); }
 
         updateProgress();
@@ -433,6 +443,7 @@
             try {
                 const res  = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action:"saveDraft", avaliador: currentEvaluator, state: collectState() })
                 });
                 const text = await res.text();
@@ -484,6 +495,7 @@
         try {
             await fetch(APPS_SCRIPT_URL, {
                 method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action:"clearDraft", avaliador: currentEvaluator })
             });
         } catch { /* silencioso */ }
@@ -492,7 +504,10 @@
     };
 
     function showDraftBar(isoDate) {
-        const hm = new Date(isoDate).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+        const d = isoDate ? new Date(isoDate) : new Date();
+        const hm = Number.isNaN(d.getTime())
+            ? new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })
+            : d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
         document.getElementById('draftStatus').innerText = `💾 Rascunho salvo às ${hm}`;
         document.getElementById('draftBar').classList.remove('hidden');
         document.getElementById('listWrapper').classList.remove('mt-36');
@@ -505,7 +520,7 @@
         document.getElementById('listWrapper').classList.add('mt-36');
     }
 
-    function applyDraft(draft) {
+    function applyDraft(draft, savedAt = null) {
         document.querySelectorAll('.athlete-card').forEach(card => {
             const d = draft[card.dataset.name];
             if (!d) return;
@@ -522,12 +537,12 @@
             nEl.value = d.nota; nEl.dataset.touched = d.notaTouched;
             vEl.value = d.vel;  vEl.dataset.touched = d.velTouched;
             mEl.value = d.mov;  mEl.dataset.touched = d.movTouched;
-            card.querySelector('.val-nota').innerText = parseInt(d.nota);
-            card.querySelector('.val-vel').innerText  = parseInt(d.vel);
-            card.querySelector('.val-mov').innerText  = parseInt(d.mov);
+            card.querySelector('.val-nota').innerText = formatScore(d.nota);
+            card.querySelector('.val-vel').innerText  = formatScore(d.vel);
+            card.querySelector('.val-mov').innerText  = formatScore(d.mov);
             checkCompletude(card);
         });
-        showDraftBar(new Date().toISOString());
+        showDraftBar(savedAt || new Date().toISOString());
     }
 
     // ── Renderiza lista ───────────────────────────────────────────────────────
@@ -561,24 +576,24 @@
                     <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                         <div class="flex justify-between items-center mb-2">
                             <span class="text-[11px] uppercase font-black text-gray-400 tracking-wider tooltip-container">⚽ Nota Técnica<span class="tooltip-trigger">ⓘ</span><span class="tooltip-box">Reflete a qualidade do passe, domínio de bola, drible e finalização.</span></span>
-                            <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0.0</span>
+                            <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0</span>
                         </div>
-                        <input type="range" class="slider-custom nota" min="0" max="10" step="0.5" value="0" data-touched="false" oninput="syncValues(this, '.val-nota')">
+                        <input type="range" class="slider-custom nota" min="0" max="10" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-nota')">
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[9px] uppercase font-bold text-gray-400 tooltip-container">🏃 Velocidade<span class="tooltip-trigger">ⓘ</span><span class="tooltip-box">Agilidade, arranque inicial e velocidade em tiros curtos.</span></span>
-                                <span class="val-vel text-green-600 font-black text-xs">0.0</span>
+                                <span class="val-vel text-green-600 font-black text-xs">0</span>
                             </div>
-                            <input type="range" class="slider-custom velocidade" min="0" max="5" step="0.5" value="0" data-touched="false" oninput="syncValues(this, '.val-vel')">
+                            <input type="range" class="slider-custom velocidade" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-vel')">
                         </div>
                         <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[9px] uppercase font-bold text-gray-400 tooltip-container">🔄 Movimentação<span class="tooltip-trigger">ⓘ</span><span class="tooltip-box">Leitura de jogo, ocupação de espaços e ajuda tática constante.</span></span>
-                                <span class="val-mov text-purple-600 font-black text-xs">0.0</span>
+                                <span class="val-mov text-purple-600 font-black text-xs">0</span>
                             </div>
-                            <input type="range" class="slider-custom movimentacao" min="0" max="5" step="0.5" value="0" data-touched="false" oninput="syncValues(this, '.val-mov')">
+                            <input type="range" class="slider-custom movimentacao" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-mov')">
                         </div>
                     </div>
                 </div>
@@ -597,7 +612,7 @@
     }
 
     function syncValues(input, labelClass) {
-        input.parentElement.querySelector(labelClass).innerText = parseInt(input.value);
+        input.parentElement.querySelector(labelClass).innerText = formatScore(input.value);
         input.dataset.touched = "true";
         checkCompletude(input.closest('.athlete-card'));
         scheduleDraftSave();
@@ -719,9 +734,9 @@
             evaluated.forEach(card => {
                 const nome     = card.dataset.name;
                 const pos      = card.dataset.pos;
-                const nota     = parseInt(card.querySelector('.nota').value);
-                const vel      = parseInt(card.querySelector('.velocidade').value);
-                const mov      = parseInt(card.querySelector('.movimentacao').value);
+                const nota     = formatScore(card.querySelector('.nota').value);
+                const vel      = formatScore(card.querySelector('.velocidade').value);
+                const mov      = formatScore(card.querySelector('.movimentacao').value);
                 const label    = POS_LABEL[pos] || '?';
                 const posClass = pos === 'D' ? 'bg-blue-100 text-blue-700'
                                : pos === 'M' ? 'bg-purple-100 text-purple-700'
@@ -796,7 +811,11 @@
             }));
 
         try {
-            const res    = await fetch(APPS_SCRIPT_URL, { method:'POST', body: JSON.stringify({ avaliador: evaluator, votos }) });
+            const res    = await fetch(APPS_SCRIPT_URL, {
+                method:'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ avaliador: evaluator, votos })
+            });
             const result = await res.json();
             if (result.status === 'erro') throw new Error(result.message);
             hasUnsavedChanges = false;
