@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Como Usar — Painel de Avaliação</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color:#f3f4f6; font-family:'Inter',sans-serif; }
+        html,body { overflow-x:hidden; scroll-behavior:smooth; }
+    </style>
+</head>
+<body class="p-4 md:p-8 pb-12">
+<div class="max-w-2xl mx-auto">
+
+    <!-- Header -->
+    <div class="bg-blue-600 rounded-2xl shadow-xl p-6 text-center text-white mb-6">
+        <div class="text-5xl mb-3">⚽</div>
+        <h1 class="text-2xl font-black mb-1">Como Usar o Painel</h1>
+        <p class="text-blue-200 text-sm">Leia com atenção antes de votar</p>
+    </div>
+
+    <!-- Passo 1 -->
+    <div class="bg-white rounded-2xl shadow-md p-6 mb-4 border border-gray-100">
+        <div class="flex items-center gap-3 mb-4">
+            <span class="bg-blue-600 text-white font-black text-sm w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">1</span>
+            <h2 class="text-lg font-black text-gray-800">Identifique-se</h2>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed mb-3">
+            Selecione o seu nome na lista e clique em <strong>"Entrar em Campo"</strong>. Confirme sua identidade na tela seguinte.
+        </p>
+        <div class="bg-amber-50 border-l-4 border-amber-400 rounded-xl p-4">
+            <p class="text-amber-800 text-sm leading-relaxed">
+                💾 Se você já havia começado antes e salvou um rascunho, o sistema vai perguntar se deseja <strong>continuar de onde parou</strong> ou começar do zero.
+            </p>
+        </div>
+    </div>
+
+    <!-- Passo 2 -->
+    <div class="bg-white rounded-2xl shadow-md p-6 mb-4 border border-gray-100">
+        <div class="flex items-center gap-3 mb-4">
+            <span class="bg-blue-600 text-white font-black text-sm w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">2</span>
+            <h2 class="text-lg font-black text-gray-800">Avalie os jogadores</h2>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed mb-4">Para cada jogador, preencha os três campos:</p>
+        <div class="space-y-3">
+            <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
+                <span class="text-xl flex-shrink-0">🛡️</span>
+                <div>
+                    <p class="font-bold text-gray-800 text-sm">Posição</p>
+                    <p class="text-gray-500 text-xs leading-relaxed">Clique em DEF, MEI ou ATA conforme jogou na partida.</p>
+                </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
+                <span class="text-xl flex-shrink-0">⚽</span>
+                <div>
+                    <p class="font-bold text-gray-800 text-sm">Nota Técnica <span class="text-gray-400 font-normal">(0 a 10)</span></p>
+                    <p class="text-gray-500 text-xs leading-relaxed">Avalia passe, domínio de bola, drible e finalização.</p>
+                </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 bg-green-50 rounded-xl border border-green-100">
+                <span class="text-xl flex-shrink-0">🏃</span>
+                <div>
+                    <p class="font-bold text-gray-800 text-sm">Velocidade <span class="text-gray-400 font-normal">(0 a 5)</span></p>
+                    <p class="text-gray-500 text-xs leading-relaxed">Avalia agilidade, arranque inicial e velocidade em tiros curtos.</p>
+                </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 bg-purple-50 rounded-xl border border-purple-100">
+                <span class="text-xl flex-shrink-0">🔄</span>
+                <div>
+                    <p class="font-bold text-gray-800 text-sm">Movimentação <span class="text-gray-400 font-normal">(0 a 5)</span></p>
+                    <p class="text-gray-500 text-xs leading-relaxed">Avalia leitura de jogo, ocupação de espaços e ajuda tática.</p>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 bg-green-50 border-l-4 border-green-500 rounded-xl p-4">
+            <p class="text-green-800 text-sm leading-relaxed">
+                ✅ Quando os três campos estiverem preenchidos, o card fica <strong>verde</strong> — sinal de que o jogador foi avaliado com sucesso.
+            </p>
+        </div>
+        <div class="mt-3 bg-blue-50 border-l-4 border-blue-400 rounded-xl p-4">
+            <p class="text-blue-800 text-sm leading-relaxed">
+                🔍 Use a <strong>barra de busca</strong> para encontrar um jogador rapidamente, ou os <strong>filtros</strong> (Defesa, Meio, Ataque) para ver só uma posição de cada vez.
+            </p>
+        </div>
+    </div>
+
+    <!-- Passo 3 -->
+    <div class="bg-white rounded-2xl shadow-md p-6 mb-4 border border-gray-100">
+        <div class="flex items-center gap-3 mb-4">
+            <span class="bg-blue-600 text-white font-black text-sm w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">3</span>
+            <h2 class="text-lg font-black text-gray-800">Salve o rascunho <span class="text-gray-400 font-normal text-sm">(opcional)</span></h2>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed">
+            Não precisa avaliar todo mundo de uma vez. Clique em <strong>💾 Salvar Rascunho</strong> a qualquer momento para guardar o progresso. O sistema também salva automaticamente a cada interação.
+        </p>
+    </div>
+
+    <!-- Passo 4 -->
+    <div class="bg-white rounded-2xl shadow-md p-6 mb-4 border border-gray-100">
+        <div class="flex items-center gap-3 mb-4">
+            <span class="bg-blue-600 text-white font-black text-sm w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">4</span>
+            <h2 class="text-lg font-black text-gray-800">Finalize e envie</h2>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed">
+            Quando terminar, clique em <strong>"Finalizar Avaliação"</strong>. Uma tela de revisão vai mostrar todos os jogadores avaliados antes do envio. Confirme e pronto — suas notas estão registradas! 🏆
+        </p>
+    </div>
+
+    <!-- Observações -->
+    <div class="bg-gray-800 rounded-2xl shadow-md p-6 mb-6">
+        <h2 class="text-white font-black text-base mb-4">⚠️ Observações importantes</h2>
+        <div class="space-y-3">
+            <div class="flex items-start gap-3">
+                <span class="text-red-400 flex-shrink-0 font-black text-sm mt-0.5">•</span>
+                <p class="text-gray-300 text-sm leading-relaxed">Cada pessoa <strong class="text-white">só pode votar uma única vez</strong> — as notas são definitivas.</p>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="text-red-400 flex-shrink-0 font-black text-sm mt-0.5">•</span>
+                <p class="text-gray-300 text-sm leading-relaxed">O site ficará disponível <strong class="text-white">por apenas uma semana</strong>, então não deixe para depois!</p>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="text-amber-400 flex-shrink-0 font-black text-sm mt-0.5">•</span>
+                <p class="text-gray-300 text-sm leading-relaxed"><strong class="text-white">Goleiros</strong> avaliam os jogadores de linha normalmente, mas não aparecem na lista dos demais.</p>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="text-amber-400 flex-shrink-0 font-black text-sm mt-0.5">•</span>
+                <p class="text-gray-300 text-sm leading-relaxed">Notas com <strong class="text-white">zero não são contabilizadas</strong> — mova o slider para pelo menos 1.</p>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="text-blue-400 flex-shrink-0 font-black text-sm mt-0.5">•</span>
+                <p class="text-gray-300 text-sm leading-relaxed">As notas são <strong class="text-white">números inteiros</strong> (sem decimais).</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botão voltar -->
+    <a href="index.html"
+        class="block w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-2xl shadow-lg text-center text-lg transition active:scale-95">
+        ← Voltar e Avaliar
+    </a>
+
+</div>
+</body>
+</html>
