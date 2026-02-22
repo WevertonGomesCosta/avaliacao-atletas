@@ -59,6 +59,19 @@
             30%,70% { border-color:#ef4444!important; background-color:#fef2f2!important; }
         }
         .card-error { animation:flashRed 0.8s ease 2; }
+
+        /* ── Botão flutuante de instruções (step2) ── */
+        #instrBtn {
+            position:fixed; bottom:24px; left:20px; z-index:35;
+            background:rgba(255,255,255,0.95); backdrop-filter:blur(6px);
+            border:2px solid #e5e7eb; border-radius:50px;
+            padding:10px 16px; font-size:12px; font-weight:800;
+            color:#374151; box-shadow:0 4px 14px rgba(0,0,0,.15);
+            display:flex; align-items:center; gap:6px;
+            transition:transform .15s, box-shadow .15s;
+            text-decoration:none;
+        }
+        #instrBtn:active { transform:scale(.95); box-shadow:0 2px 6px rgba(0,0,0,.15); }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-10">
@@ -80,6 +93,12 @@
             class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
             ENTRAR EM CAMPO ⚽
         </button>
+
+        <!-- Botão de instruções — step 1 -->
+        <a href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank"
+            class="inline-flex items-center gap-2 mt-5 bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold py-3 px-6 rounded-2xl transition active:scale-95 backdrop-blur-sm">
+            📖 Como funciona a avaliação?
+        </a>
     </div>
 
     <!-- Passo 2 -->
@@ -97,10 +116,17 @@
                             <p id="voterCount" class="text-[9px] text-blue-200 font-bold mt-0.5 hidden"></p>
                         </div>
                     </div>
-                    <button onclick="preSubmitCheck()" id="submitBtnHeader"
-                        class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md flex-shrink-0 pulse-success">
-                        ENVIAR AGORA! 🚀
-                    </button>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <!-- Botão de instruções — header step 2 -->
+                        <a href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank"
+                            class="bg-white/20 hover:bg-white/30 text-white text-[10px] font-bold px-3 py-2 rounded-xl transition active:scale-90 flex items-center gap-1 border border-white/20">
+                            📖 <span class="hidden sm:inline">Instruções</span>
+                        </a>
+                        <button onclick="preSubmitCheck()" id="submitBtnHeader"
+                            class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md pulse-success">
+                            ENVIAR AGORA! 🚀
+                        </button>
+                    </div>
                 </div>
                 <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
                     <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width:0%"></div>
@@ -172,6 +198,11 @@
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
     </svg>
 </button>
+
+<!-- Botão flutuante instruções — visível apenas no step2 -->
+<a id="instrBtn" href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank" class="hidden">
+    📖 Instruções
+</a>
 
 <!-- Toast container -->
 <div id="toastContainer"></div>
@@ -392,7 +423,7 @@
     // ── Checagem de duplicata → inicia sessão ─────────────────────────────────
     window.checkDuplicateAndStart = async (restore = false) => {
         const name         = sel.value;
-        const draftToUse   = restore ? pendingDraft : null;  // captura ANTES de closeIdentityModal
+        const draftToUse   = restore ? pendingDraft : null;
         const draftSavedAt = restore ? pendingDraftSavedAt : null;
         const btn          = document.getElementById('btnCheckName');
         const txt          = document.getElementById('btnText');
@@ -424,6 +455,9 @@
         document.getElementById('displayEvaluator').textContent = name;
         document.getElementById('step1').classList.add('hidden');
         document.getElementById('step2').classList.remove('hidden');
+
+        // Mostra botão flutuante de instruções
+        document.getElementById('instrBtn').classList.remove('hidden');
 
         renderAthletesList(name);
         if (draft) { applyDraft(draft, draftSavedAt); }
@@ -485,7 +519,7 @@
                     return true;
                 }
                 lastError = result.message || "Erro desconhecido";
-                break; // erro do servidor não adianta tentar de novo
+                break;
             } catch (e) {
                 lastError = e.message || "Falha de rede";
                 if (attempt < retries - 1) {
@@ -754,12 +788,10 @@
         const incomplete = Array.from(document.querySelectorAll('.athlete-card'))
             .filter(c => !c.classList.contains('card-evaluated'));
         if (!incomplete.length) return;
-        // Scroll para o primeiro
         incomplete[0].scrollIntoView({ behavior:'smooth', block:'center' });
-        // Flash vermelho em todos
         incomplete.forEach(card => {
             card.classList.remove('card-error');
-            void card.offsetWidth; // força reflow para reiniciar animação
+            void card.offsetWidth;
             card.classList.add('card-error');
             setTimeout(() => card.classList.remove('card-error'), 1800);
         });
@@ -845,7 +877,6 @@
         hBtn.disabled = true;
         fBtn.disabled = true;
 
-        // Mostra overlay de envio
         const overlay = document.getElementById('sendingOverlay');
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
@@ -865,12 +896,12 @@
             hasUnsavedChanges = false;
             overlay.classList.add('hidden');
             overlay.classList.remove('flex');
+            document.getElementById('instrBtn').classList.add('hidden');
             document.getElementById('step2').classList.add('hidden');
             document.getElementById('step3').classList.remove('hidden');
             window.scrollTo(0, 0);
         } catch (e) {
             console.error("Erro no envio:", e);
-            // Esconde overlay em caso de erro
             overlay.classList.add('hidden');
             overlay.classList.remove('flex');
             if (e.message.includes('Failed to fetch')) {
