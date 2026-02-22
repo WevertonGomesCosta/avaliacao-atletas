@@ -72,6 +72,30 @@
             text-decoration:none;
         }
         #instrBtn:active { transform:scale(.95); box-shadow:0 2px 6px rgba(0,0,0,.15); }
+
+        /* ── Loading: bola quicando ── */
+        @keyframes ballBounce {
+            0%,100% { transform: translateY(0) rotate(0deg);   }
+            25%     { transform: translateY(-10px) rotate(-20deg); }
+            50%     { transform: translateY(0) rotate(0deg);   }
+            75%     { transform: translateY(-5px) rotate(10deg);  }
+        }
+        @keyframes btnPulse {
+            0%,100% { opacity: 1; }
+            50%     { opacity: .75; }
+        }
+        #enterBtn.loading {
+            cursor: not-allowed;
+            background-color: #1d4ed8;
+            animation: btnPulse .9s ease infinite;
+        }
+        #enterBtn.loading #enterBall {
+            animation: ballBounce .7s ease infinite;
+            display: inline-block;
+        }
+        #enterBtn:not(.loading) #enterBall {
+            display: inline-block;
+        }
     </style>
 </head>
 <body class="p-4 md:p-8 pb-10">
@@ -89,11 +113,12 @@
                 <option value="">-- QUEM ESTÁ AVALIANDO? --</option>
             </select>
         </div>
-        <button onclick="confirmIdentity()"
-            class="w-full max-w-sm bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg">
-            ENTRAR EM CAMPO ⚽
-        </button>
 
+        <button id="enterBtn" onclick="confirmIdentity()"
+            class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-12 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3">
+            <span id="enterBall">⚽</span>
+            <span id="enterBtnText">ENTRAR EM CAMPO</span>
+        </button>
 
     </div>
 
@@ -356,6 +381,24 @@
         }
     }
 
+    // ── Helpers do botão "Entrar em Campo" ───────────────────────────────────
+    function setEnterBtnLoading(on) {
+        const btn  = document.getElementById('enterBtn');
+        const ball = document.getElementById('enterBall');
+        const txt  = document.getElementById('enterBtnText');
+        if (on) {
+            btn.disabled = true;
+            btn.classList.add('loading');
+            ball.innerText = '⚽';          // garante o emoji (não um loader)
+            txt.innerText  = 'Verificando conexão...';
+        } else {
+            btn.disabled = false;
+            btn.classList.remove('loading');
+            ball.innerText = '⚽';
+            txt.innerText  = 'ENTRAR EM CAMPO';
+        }
+    }
+
     // ── Modais ────────────────────────────────────────────────────────────────
     window.closeIdentityModal = () => {
         document.getElementById('identityModal').classList.add('hidden');
@@ -373,8 +416,12 @@
         const name = sel.value;
         if (!name) { showToast("Selecione seu nome primeiro.", "warning"); return; }
 
+        // Liga o loading no botão
+        setEnterBtnLoading(true);
+
         const backendOnline = await checkBackendHealth();
         if (!backendOnline) {
+            setEnterBtnLoading(false);
             showToast("❌ Sem conexão com o servidor de avaliações. Tente novamente em instantes.", "error", 5000);
             return;
         }
@@ -389,6 +436,9 @@
         btn.disabled = true;
         txt.innerHTML = `<span class="loader"></span> Verificando...`;
         document.getElementById('identityModal').classList.remove('hidden');
+
+        // Desliga o loading do botão principal ao abrir o modal
+        setEnterBtnLoading(false);
 
         try {
             const res    = await fetch(`${APPS_SCRIPT_URL}?draft=${encodeURIComponent(name)}`);
