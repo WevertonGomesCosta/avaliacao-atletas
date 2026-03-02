@@ -215,43 +215,8 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
   sheetControle.appendRow([ts, avaliadorLabel, "Finalizado"]);
   deleteDraftRow_(ss, avaliadorKey);
 
-  try {
-    updateRanking_(ss);
-  } catch (rankErr) {
-    Logger.log("updateRanking_ erro: " + rankErr.message);
-  }
-
-  // Atualiza as demais abas (opcional – pode aumentar o tempo de resposta)
-  try {
-    calcularConsistenciaAvaliadoresPorCriterio();
-  } catch (e) {
-    Logger.log("Erro na consistência: " + e.message);
-  }
-
-  try {
-    gerarDadosFinaisCompletos();
-  } catch (e) {
-    Logger.log("Erro nos dados finais: " + e.message);
-  }
-
-  // Executa a comparação com a planilha de notas
-  try {
-    compararComPlanilhaNotasUsandoMediasFinais();
-  } catch (compErr) {
-    Logger.log("compararComPlanilhaNotasUsandoMediasFinais erro (votos já salvos): " + compErr.message);
-  }
-
-  try {
-    compararBrutoComPlanilhaNotas();
-  } catch (e) {
-    Logger.log("Erro na comparação bruta: " + e.message);
-  }
-
-  try {
-    compararBrutoVsTratado();
-  } catch (e) {
-    Logger.log("Erro na comparação bruto vs tratado: " + e.message);
-  }
+  runPostSubmitUpdates_(ss);
+  schedulePostSubmitUpdates_();
 
   return createJsonResponse({
     status:      "sucesso",
@@ -259,6 +224,59 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
     savedAt:     toIsoString(ts),
     votosValidos: rowsToInsert.length
   });
+}
+
+
+function runPostSubmitUpdates_(ss) {
+  var targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var tasks = [
+    { name: "Ranking", fn: function() { updateRanking_(targetSs); } },
+    { name: "Consistência por Critério", fn: calcularConsistenciaAvaliadoresPorCriterio },
+    { name: "Dados Finais", fn: gerarDadosFinaisCompletos },
+    { name: "Comparativo com Notas (Médias Finais)", fn: compararComPlanilhaNotasUsandoMediasFinais },
+    { name: "Comparativo Bruto com Notas", fn: compararBrutoComPlanilhaNotas },
+    { name: "Comparativo Bruto vs Tratado", fn: compararBrutoVsTratado }
+  ];
+
+  for (var i = 0; i < tasks.length; i++) {
+    var task = tasks[i];
+    var startedAt = new Date();
+    try {
+      task.fn();
+      Logger.log("[PÓS-ENVIO] " + task.name + " atualizado em " + (new Date().getTime() - startedAt.getTime()) + "ms");
+    } catch (err) {
+      Logger.log("[PÓS-ENVIO] erro em " + task.name + ": " + err.message);
+    }
+  }
+}
+
+function schedulePostSubmitUpdates_() {
+  var handlerName = "runPostSubmitUpdatesDeferred_";
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === handlerName) {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+
+  ScriptApp.newTrigger(handlerName)
+    .timeBased()
+    .after(30 * 1000)
+    .create();
+}
+
+function runPostSubmitUpdatesDeferred_() {
+  try {
+    runPostSubmitUpdates_();
+  } finally {
+    var handlerName = "runPostSubmitUpdatesDeferred_";
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === handlerName) {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+  }
 }
 
 // ─── Ranking (atualização automática) ────────────────────────────
