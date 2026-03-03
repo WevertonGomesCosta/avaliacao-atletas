@@ -7,50 +7,37 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
-      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 45%, #020617 100%);
+      background-color: #f3f4f6;
       font-family: 'Inter', sans-serif;
-      min-height: 100vh;
-      color: #e2e8f0;
       -webkit-tap-highlight-color: transparent;
     }
 
-    .glass {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      box-shadow: 0 25px 50px -12px rgba(2, 6, 23, 0.7);
-      backdrop-filter: blur(10px);
+    .closed-banner {
+      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
+        url('fotos/churrasco-2025-07.jpg') center/cover no-repeat;
     }
   </style>
 </head>
-<body class="px-4 py-8 md:py-12">
-  <main class="max-w-2xl mx-auto">
-    <section class="glass rounded-3xl p-7 sm:p-10 text-center">
-      <div class="text-6xl mb-4">⚽</div>
-      <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight">
-        Período de avaliação encerrado
-      </h1>
-      <p class="mt-4 text-slate-300 text-base sm:text-lg leading-relaxed">
+<body class="p-4 md:p-8 pb-10">
+  <main class="max-w-4xl mx-auto">
+    <section class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden">
+      <div class="mb-4 text-5xl">⚽</div>
+      <h1 class="text-2xl md:text-3xl font-black text-white mb-3">Período de avaliação encerrado</h1>
+      <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
         Obrigado a todos que participaram! O prazo para envio de notas foi finalizado e o formulário não está mais disponível.
       </p>
 
-      <div class="mt-8 grid gap-4 text-left">
-        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4">
-          <h2 class="font-extrabold text-emerald-300 mb-1">✅ Coleta concluída</h2>
-          <p class="text-sm text-slate-300">As avaliações recebidas já estão registradas para consolidação dos resultados.</p>
+      <div class="mt-8 grid gap-4 max-w-2xl mx-auto text-left">
+        <div class="rounded-2xl bg-emerald-500/20 border border-emerald-300/50 p-4">
+          <h2 class="font-extrabold text-emerald-100 mb-1">✅ Coleta concluída</h2>
+          <p class="text-sm text-gray-100">As avaliações recebidas já estão registradas para consolidação dos resultados.</p>
         </div>
 
-        <div class="rounded-2xl bg-blue-500/10 border border-blue-400/30 p-4">
-          <h2 class="font-extrabold text-blue-300 mb-1">📊 Próxima etapa</h2>
-          <p class="text-sm text-slate-300">Em breve será divulgada a análise final com os rankings e comparativos.</p>
+        <div class="rounded-2xl bg-blue-500/20 border border-blue-300/50 p-4">
+          <h2 class="font-extrabold text-blue-100 mb-1">📊 Próxima etapa</h2>
+          <p class="text-sm text-gray-100">Em breve será divulgada a análise final com os rankings e comparativos.</p>
         </div>
       </div>
-
-      <a
-        href="instrucoes.html"
-        class="mt-8 inline-flex items-center justify-center w-full sm:w-auto px-8 py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black transition active:scale-95"
-      >
-        Ver instruções do processo
-      </a>
     </section>
   </main>
 </body>
