@@ -252,35 +252,84 @@
   async function apiPost(payload) {
     if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
 
-    const form = new URLSearchParams();
-    form.append('payload', JSON.stringify(payload));
-
-    try {
-      await fetchWithTimeout(
-        APPS_SCRIPT_URL,
-        {
-          method: 'POST',
-          mode: 'no-cors',
-          body: form
-        },
-        25000
-      );
-    } catch (e) {
-      throw new Error('Falha de rede ao enviar dados ao Apps Script.');
-    }
+    // POST por formulário/iframe. Esse método evita CORS e é mais confiável
+    // para Apps Script do que fetch(..., { mode:'no-cors' }) em alguns navegadores.
+    await postViaHiddenForm(payload);
 
     if (payload.action === 'auth' || payload.action === 'saveDraft' || payload.action === 'clearDraft') {
-      return { status:'sucesso', noCors:true };
+      return { status:'sucesso', formPost:true };
     }
 
     if (payload.avaliador && Array.isArray(payload.votos)) {
       await wait(1800);
       const check = await apiGet(`check=${encodeURIComponent(payload.avaliador)}&${tokenParam()}`);
-      if (check.exists) return { status:'sucesso', noCors:true };
+      if (check.exists) return { status:'sucesso', formPost:true };
       throw new Error('O envio foi disparado, mas não foi possível confirmar a gravação. Verifique a aba Controle antes de reenviar.');
     }
 
-    return { status:'sucesso', noCors:true };
+    return { status:'sucesso', formPost:true };
+  }
+
+  function postViaHiddenForm(payload) {
+    return new Promise((resolve, reject) => {
+      const frameName = 'appsScriptPostFrame_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const iframe = document.createElement('iframe');
+      const form = document.createElement('form');
+      const input = document.createElement('input');
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          // Mesmo sem evento load, o POST costuma ter sido enviado.
+          // A confirmação real ocorre depois via authStatus/check.
+          resolve({ status:'sucesso', timeoutFallback:true });
+        }
+      }, 5000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        setTimeout(() => {
+          if (form.parentNode) form.parentNode.removeChild(form);
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 100);
+      }
+
+      iframe.name = frameName;
+      iframe.style.display = 'none';
+      iframe.onload = () => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          resolve({ status:'sucesso', loaded:true });
+        }
+      };
+
+      form.method = 'POST';
+      form.action = APPS_SCRIPT_URL;
+      form.target = frameName;
+      form.style.display = 'none';
+      form.enctype = 'application/x-www-form-urlencoded';
+
+      input.type = 'hidden';
+      input.name = 'payload';
+      input.value = JSON.stringify(payload);
+      form.appendChild(input);
+
+      document.body.appendChild(iframe);
+      document.body.appendChild(form);
+
+      try {
+        form.submit();
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(new Error('Falha ao enviar formulário ao Apps Script.'));
+        }
+      }
+    });
   }
 
   async function waitForAuthStatus(nonce) {
