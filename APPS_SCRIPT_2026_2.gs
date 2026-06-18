@@ -6,6 +6,9 @@
  * - Defaults individuais: aba "Respostas" da planilha AvaliacaoAtletas_2026_1.
  * - Escrita operacional: planilha AvaliacaoAtletas_2026_2.
  * - Fotos: pasta do Google Drive informada no contrato operacional.
+ * - Credenciais: código criado no primeiro acesso, armazenado como salt + SHA-256 na aba Credenciais.
+ * - Sessão: token temporário em cache; endpoints sensíveis exigem token válido.
+ * - Reset manual: apagar a linha do avaliador na aba Credenciais.
  * - O envio final salva apenas votos, controle e rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
  * - GET aceita JSONP via parâmetro callback para evitar bloqueio CORS em páginas HTML externas ao domínio do Apps Script.
  */
@@ -21,7 +24,10 @@ var CONFIG_2026_2 = {
   ABA_CONTROLE: 'Controle',
   ABA_RASCUNHO: 'Rascunho',
   ABA_RANKING: 'Ranking',
+  ABA_CREDENCIAIS: 'Credenciais',
   MAX_VOTOS_POR_ENVIO: 300,
+  SESSION_TTL_SECONDS: 21600,
+  AUTH_RESULT_TTL_SECONDS: 300,
   ARQUIVO_XLSX: 'AvaliacaoAtletas_2026_2.xlsx'
 };
 
@@ -37,9 +43,12 @@ function doGet(e) {
     if (p.ping !== undefined) return json_({ ok: true, rodada: CONFIG_2026_2.RODADA });
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
+    if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
+    if (p.authStatus !== undefined) return json_(getAuthStatus_(p.authStatus || ''));
 
     if (p.check !== undefined) {
       var evaluatorKey = nameKey_(p.check || '');
+      validateSessionOrThrow_(p.check || '', p.token || '');
       if (!evaluatorKey) return json_({ exists: false });
       var ss = getOperationalSpreadsheet_();
       var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
@@ -47,11 +56,13 @@ function doGet(e) {
     }
 
     if (p.draft !== undefined) {
+      validateSessionOrThrow_(p.draft || '', p.token || '');
       var draftName = p.draft || '';
       return json_(getDraft_(draftName));
     }
 
     if (p.defaults !== undefined) {
+      validateSessionOrThrow_(p.defaults || '', p.token || '');
       var evaluator = p.defaults || '';
       return json_({ defaults: getDefaultsFromFirstRound_(evaluator) });
     }
@@ -78,6 +89,10 @@ function doPost(e) {
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
 
+    if (data.action === 'auth') return handleAuth_(ss, avaliadorRaw, avaliadorKey, data);
+
+    validateSessionOrThrow_(avaliadorRaw, data.sessionToken || data.token || '');
+
     if (data.action === 'saveDraft') return saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
     if (data.action === 'clearDraft') {
       deleteDraftRow_(ss, avaliadorKey);
@@ -91,6 +106,138 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Controle de acesso
+// ─────────────────────────────────────────────────────────────
+
+function getCredentialStatus_(avaliadorRaw) {
+  var key = nameKey_(avaliadorRaw);
+  if (!key) return { exists: false };
+  var ss = getOperationalSpreadsheet_();
+  var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
+  return { exists: findCredentialRow_(sheet, key) > 0 };
+}
+
+function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
+  var nonce = String(data.nonce || '').trim();
+  var codigo = String(data.codigo || '');
+  var createIfMissing = data.createIfMissing === true || String(data.createIfMissing) === 'true';
+
+  if (!nonce) return json_({ status: 'erro', message: 'Nonce de autenticação ausente.' });
+
+  try {
+    if (codigo.length < 4) throw new Error('O código deve ter pelo menos 4 caracteres.');
+
+    var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
+    var row = findCredentialRow_(sheet, avaliadorKey);
+    var now = new Date();
+    var created = false;
+
+    if (row < 1) {
+      if (!createIfMissing) throw new Error('Código ainda não cadastrado para este avaliador.');
+      var salt = generateToken_();
+      var hash = codeHash_(salt, codigo);
+      sheet.appendRow([now, avaliadorRaw, avaliadorKey, salt, hash, 'ativo', now]);
+      created = true;
+    } else {
+      var values = sheet.getRange(row, 1, 1, 7).getValues()[0];
+      var status = String(values[5] || 'ativo').toLowerCase();
+      if (status !== 'ativo') throw new Error('Credencial desativada. Solicite reset ao administrador.');
+      var storedSalt = String(values[3] || '');
+      var storedHash = String(values[4] || '');
+      var incomingHash = codeHash_(storedSalt, codigo);
+      if (incomingHash !== storedHash) throw new Error('Código incorreto.');
+      sheet.getRange(row, 7).setValue(now);
+    }
+
+    var sessionToken = createSession_(avaliadorRaw, avaliadorKey);
+    var result = {
+      status: 'ok',
+      created: created,
+      avaliador: avaliadorRaw,
+      sessionToken: sessionToken,
+      expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
+    };
+    storeAuthResult_(nonce, result);
+    return json_(result);
+  } catch (err) {
+    var errorResult = { status: 'erro', message: err.message || String(err) };
+    storeAuthResult_(nonce, errorResult);
+    return json_(errorResult);
+  }
+}
+
+function getAuthStatus_(nonce) {
+  nonce = String(nonce || '').trim();
+  if (!nonce) return { status: 'erro', message: 'Nonce ausente.' };
+  var cached = CacheService.getScriptCache().get('authResult_' + nonce);
+  if (!cached) return { status: 'pending' };
+  try { return JSON.parse(cached); }
+  catch (err) { return { status: 'erro', message: 'Resultado de autenticação inválido.' }; }
+}
+
+function storeAuthResult_(nonce, obj) {
+  CacheService.getScriptCache().put('authResult_' + nonce, JSON.stringify(obj), CONFIG_2026_2.AUTH_RESULT_TTL_SECONDS);
+}
+
+function createSession_(avaliadorRaw, avaliadorKey) {
+  var token = generateToken_();
+  var payload = {
+    avaliador: avaliadorRaw,
+    avaliadorKey: avaliadorKey,
+    createdAt: new Date().toISOString()
+  };
+  CacheService.getScriptCache().put('session_' + token, JSON.stringify(payload), CONFIG_2026_2.SESSION_TTL_SECONDS);
+  return token;
+}
+
+function validateSessionOrThrow_(avaliadorRaw, token) {
+  token = String(token || '').trim();
+  if (!token) throw new Error('Sessão ausente. Faça login novamente.');
+
+  var cached = CacheService.getScriptCache().get('session_' + token);
+  if (!cached) throw new Error('Sessão expirada. Faça login novamente.');
+
+  var session;
+  try { session = JSON.parse(cached); }
+  catch (err) { throw new Error('Sessão inválida. Faça login novamente.'); }
+
+  var expectedKey = nameKey_(avaliadorRaw);
+  if (!expectedKey || session.avaliadorKey !== expectedKey) {
+    throw new Error('Sessão não corresponde ao avaliador selecionado. Faça login novamente.');
+  }
+
+  return session;
+}
+
+function findCredentialRow_(sheet, evaluatorKey) {
+  var last = sheet.getLastRow();
+  if (last < 2) return -1;
+  var values = sheet.getRange(2, 1, last - 1, 7).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][2] || '') === evaluatorKey) return i + 2;
+  }
+  return -1;
+}
+
+function generateToken_() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+function codeHash_(salt, codigo) {
+  var raw = String(salt || '') + '|' + String(codigo || '');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  return bytesToHex_(digest);
+}
+
+function bytesToHex_(bytes) {
+  return bytes.map(function(b) {
+    var v = b;
+    if (v < 0) v += 256;
+    return ('0' + v.toString(16)).slice(-2);
+  }).join('');
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -423,6 +570,7 @@ function ensureOperationalStructure_(ss) {
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
 }
 
 function ensureOperationalSheet_(ss, name) {
@@ -438,6 +586,8 @@ function ensureOperationalSheet_(ss, name) {
     headers = ['timestamp', 'avaliador', 'draft_json', 'rodada'];
   } else if (name === CONFIG_2026_2.ABA_RANKING) {
     headers = ['Atleta', 'Nº Votos', 'Posição (Moda)', 'Média Técnica', 'Média Velocidade', 'Média Movimentação', 'Mediana Técnica', 'Mediana Velocidade', 'Mediana Movimentação', 'Moda Técnica', 'Moda Velocidade', 'Moda Movimentação', 'CV Técnica (%)', 'CV Velocidade (%)', 'CV Movimentação (%)'];
+  } else if (name === CONFIG_2026_2.ABA_CREDENCIAIS) {
+    headers = ['timestamp', 'avaliador', 'avaliador_key', 'salt', 'codigo_hash', 'status', 'ultimo_login'];
   }
 
   if (headers) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);

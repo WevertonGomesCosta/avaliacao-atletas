@@ -123,12 +123,20 @@
         <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
       </div>
       <h3 class="text-2xl font-black text-gray-800 mb-2">Confirmar avaliador</h3>
-      <p class="text-gray-500 mb-6 text-sm leading-relaxed">
+      <p class="text-gray-500 mb-4 text-sm leading-relaxed">
         Você está entrando para votar como <span id="confirmName" class="font-black text-blue-600"></span>?
       </p>
+
+      <div id="credentialBox" class="text-left mb-5">
+        <p id="credentialModeText" class="text-xs font-bold text-gray-600 mb-2 text-center"></p>
+        <input id="accessCode" type="password" class="w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Código de acesso">
+        <input id="accessCodeConfirm" type="password" class="hidden mt-3 w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Confirmar código de acesso">
+        <p id="accessCodeHint" class="text-[11px] text-gray-400 mt-2 text-center leading-relaxed"></p>
+      </div>
+
       <div class="flex flex-col gap-3">
         <button id="btnConfirmIdentity" onclick="startConfirmedIdentity()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2">
-          <span id="btnConfirmIdentityText">Sim, sou eu</span>
+          <span id="btnConfirmIdentityText">Continuar</span>
         </button>
         <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
           Escolher outro nome
@@ -170,6 +178,8 @@
   let draftSaveTimer = null;
   let lastDraftHash = '';
   let hasUnsavedChanges = false;
+  let sessionToken = '';
+  let credentialExists = false;
 
   const sel = document.getElementById('evaluatorName');
 
@@ -184,6 +194,8 @@
   function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
   function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function createNonce() { return Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2); }
+  function tokenParam() { return `token=${encodeURIComponent(sessionToken)}`; }
 
   function showToast(msg, type = 'info', duration = 3200) {
     const wrap = document.getElementById('toastContainer');
@@ -246,18 +258,34 @@
       throw new Error('Falha de rede ao enviar dados ao Apps Script.');
     }
 
-    if (payload.action === 'saveDraft' || payload.action === 'clearDraft') {
+    if (payload.action === 'auth' || payload.action === 'saveDraft' || payload.action === 'clearDraft') {
       return { status:'sucesso', noCors:true };
     }
 
     if (payload.avaliador && Array.isArray(payload.votos)) {
       await wait(1800);
-      const check = await apiGet(`check=${encodeURIComponent(payload.avaliador)}`);
+      const check = await apiGet(`check=${encodeURIComponent(payload.avaliador)}&${tokenParam()}`);
       if (check.exists) return { status:'sucesso', noCors:true };
       throw new Error('O envio foi disparado, mas não foi possível confirmar a gravação. Verifique a aba Controle antes de reenviar.');
     }
 
     return { status:'sucesso', noCors:true };
+  }
+
+  async function waitForAuthStatus(nonce) {
+    for (let i = 0; i < 24; i++) {
+      const result = await apiGet(`authStatus=${encodeURIComponent(nonce)}`);
+      if (result.status === 'ok') return result;
+      if (result.status === 'erro') throw new Error(result.message || 'Falha na autenticação.');
+      await wait(500);
+    }
+    throw new Error('Não foi possível confirmar o login. Tente novamente.');
+  }
+
+  async function authenticateEvaluator(nome, codigo, createIfMissing) {
+    const nonce = createNonce();
+    await apiPost({ action:'auth', avaliador:nome, codigo, createIfMissing, nonce });
+    return waitForAuthStatus(nonce);
   }
 
   async function loadAthletes() {
@@ -289,18 +317,52 @@
     if (hasUnsavedChanges && currentEvaluator) { e.preventDefault(); e.returnValue = ''; }
   });
 
-  window.confirmIdentity = () => {
+  window.confirmIdentity = async () => {
     const name = sel.value;
     if (!name) { showToast('Selecione seu nome primeiro.', 'warning'); return; }
 
-    document.getElementById('confirmName').innerText = name;
-    const photo = document.getElementById('confirmPhoto');
-    photo.src = athletePhoto(name);
-    photo.onerror = () => { photo.onerror = null; photo.src = fallbackPhoto(name); };
+    const enterBtn = document.getElementById('enterBtn');
+    const enterText = document.getElementById('enterBtnText');
+    enterBtn.disabled = true;
+    enterText.innerHTML = '<span class="loader"></span> Verificando...';
 
-    const modal = document.getElementById('identityModal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
+    try {
+      const cred = await apiGet(`credentialStatus=${encodeURIComponent(name)}`);
+      credentialExists = !!cred.exists;
+
+      document.getElementById('confirmName').innerText = name;
+      const photo = document.getElementById('confirmPhoto');
+      photo.src = athletePhoto(name);
+      photo.onerror = () => { photo.onerror = null; photo.src = fallbackPhoto(name); };
+
+      const code = document.getElementById('accessCode');
+      const codeConfirm = document.getElementById('accessCodeConfirm');
+      code.value = '';
+      codeConfirm.value = '';
+      codeConfirm.classList.toggle('hidden', credentialExists);
+
+      document.getElementById('credentialModeText').innerText = credentialExists
+        ? 'Digite seu código de acesso para continuar.'
+        : 'Primeiro acesso: crie um código de acesso para proteger suas notas.';
+
+      document.getElementById('accessCodeHint').innerText = credentialExists
+        ? 'Use o código criado no primeiro acesso.'
+        : 'Guarde este código. Ele será necessário para acessar seus rascunhos e notas depois.';
+
+      document.getElementById('btnConfirmIdentityText').innerText = credentialExists
+        ? 'Entrar'
+        : 'Criar código e entrar';
+
+      const modal = document.getElementById('identityModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => code.focus(), 100);
+    } catch (e) {
+      showToast(e.message || 'Erro ao verificar credencial.', 'error', 6000);
+    } finally {
+      enterBtn.disabled = false;
+      enterText.innerText = 'ENTRAR EM CAMPO';
+    }
   };
 
   window.closeIdentityModal = () => {
@@ -311,39 +373,52 @@
 
   window.startConfirmedIdentity = async () => {
     const name = sel.value;
+    const code = document.getElementById('accessCode').value;
+    const codeConfirm = document.getElementById('accessCodeConfirm').value;
+
     if (!name) { closeIdentityModal(); showToast('Selecione seu nome primeiro.', 'warning'); return; }
+    if (!code || code.length < 4) { showToast('O código deve ter pelo menos 4 caracteres.', 'warning'); return; }
+    if (!credentialExists && code !== codeConfirm) { showToast('A confirmação do código não confere.', 'warning'); return; }
 
     const btn = document.getElementById('btnConfirmIdentity');
     const txt = document.getElementById('btnConfirmIdentityText');
     btn.disabled = true;
-    txt.innerHTML = '<span class="loader"></span> Verificando...';
+    txt.innerHTML = '<span class="loader"></span> Autenticando...';
 
     try {
-      const dup = await apiGet(`check=${encodeURIComponent(name)}`);
+      const auth = await authenticateEvaluator(name, code, !credentialExists);
+      sessionToken = auth.sessionToken || '';
+      if (!sessionToken) throw new Error('Token de sessão não recebido.');
+
+      const dup = await apiGet(`check=${encodeURIComponent(name)}&${tokenParam()}`);
       if (dup.exists) {
         showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
         return;
       }
-      const draft = await apiGet(`draft=${encodeURIComponent(name)}`);
+
+      const draft = await apiGet(`draft=${encodeURIComponent(name)}&${tokenParam()}`);
       let state = null;
       let usedDefault = false;
+
       if (draft.draft) {
         state = draft.draft;
         showToast('Rascunho da rodada 2026.2 restaurado.', 'success');
       } else {
-        const defaults = await apiGet(`defaults=${encodeURIComponent(name)}`);
+        const defaults = await apiGet(`defaults=${encodeURIComponent(name)}&${tokenParam()}`);
         if (defaults.defaults && Object.keys(defaults.defaults).length) {
           state = defaults.defaults;
           usedDefault = true;
         }
       }
+
       closeIdentityModal();
       beginSession(name, state, usedDefault);
     } catch (e) {
+      sessionToken = '';
       showToast(e.message || 'Erro ao iniciar votação.', 'error', 6500);
     } finally {
       btn.disabled = false;
-      txt.innerText = 'Sim, sou eu';
+      txt.innerText = credentialExists ? 'Entrar' : 'Criar código e entrar';
     }
   };
 
@@ -549,6 +624,7 @@
   function hideDraftBar() { document.getElementById('draftBar').classList.add('hidden'); }
 
   function scheduleDraftSave() {
+    if (!sessionToken) return;
     hasUnsavedChanges = true;
     const hash = JSON.stringify(collectState());
     if (hash === lastDraftHash) return;
@@ -557,10 +633,10 @@
   }
 
   async function saveDraft() {
-    if (!currentEvaluator) return;
+    if (!currentEvaluator || !sessionToken) return;
     try {
       const state = collectState();
-      await apiPost({ action:'saveDraft', avaliador:currentEvaluator, state });
+      await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
       lastDraftHash = JSON.stringify(state);
       hasUnsavedChanges = false;
       showDraftBar();
@@ -570,8 +646,9 @@
   }
 
   window.clearDraft = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
     try {
-      await apiPost({ action:'clearDraft', avaliador:currentEvaluator });
+      await apiPost({ action:'clearDraft', avaliador:currentEvaluator, sessionToken });
       hideDraftBar();
       showToast('Rascunho removido.', 'success');
     } catch (e) { showToast(e.message || 'Erro ao limpar rascunho.', 'error'); }
@@ -601,6 +678,7 @@
   }
 
   window.preSubmitCheck = () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
     if (highlightIncompleteCards()) return;
     const cards = Array.from(document.querySelectorAll('.athlete-card'));
     document.getElementById('summarySubtitle').innerText = `${cards.length} atletas avaliados`;
@@ -630,6 +708,7 @@
   };
 
   window.executeSubmit = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
     closeSummaryModal();
     const overlay = document.getElementById('sendingOverlay');
     overlay.classList.remove('hidden'); overlay.classList.add('flex');
@@ -642,7 +721,7 @@
     }));
     try {
       clearTimeout(draftSaveTimer);
-      await apiPost({ avaliador:currentEvaluator, votos });
+      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });
       hasUnsavedChanges = false;
       overlay.classList.add('hidden'); overlay.classList.remove('flex');
       document.getElementById('step2').classList.add('hidden');
