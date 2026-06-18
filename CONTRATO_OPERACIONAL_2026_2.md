@@ -36,7 +36,7 @@ Na tela, os goleiros usam rótulos próprios para facilitar a avaliação:
 |---|---|---|
 | `nota` / `Nota Técnica` | Nota Técnica | Técnica de Goleiro |
 | `velocidade` / `Velocidade` | Velocidade | Reflexo / Agilidade |
-| `movimentacao` / `Movimentação` | Movimentação | Posicionamento |
+| `movimentacao` / `Movimentação` | Movimentação | Jogo com os pés |
 
 Os nomes das colunas da planilha não mudam.
 
