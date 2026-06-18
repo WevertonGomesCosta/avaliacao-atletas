@@ -6,6 +6,7 @@
  * - Defaults individuais: aba "Respostas" da planilha AvaliacaoAtletas_2026_1.
  * - Escrita operacional: planilha AvaliacaoAtletas_2026_2.
  * - O envio final salva apenas votos, controle e rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
+ * - GET aceita JSONP via parâmetro callback para evitar bloqueio CORS em páginas HTML externas ao domínio do Apps Script.
  */
 
 var CONFIG_2026_2 = {
@@ -23,11 +24,13 @@ var CONFIG_2026_2 = {
 };
 
 var POSICOES_VALIDAS_2026_2 = { D: true, M: true, A: true, G: true };
+var JSONP_CALLBACK_ = '';
 
 function doGet(e) {
   try {
     if (!e || !e.parameter) return json_({ error: 'Parâmetros ausentes.' });
     var p = e.parameter;
+    JSONP_CALLBACK_ = p.callback || '';
 
     if (p.ping !== undefined) return json_({ ok: true, rodada: CONFIG_2026_2.RODADA });
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
@@ -59,6 +62,8 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  JSONP_CALLBACK_ = '';
+
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
 
@@ -453,7 +458,20 @@ function parsePostData_(e) {
 }
 
 function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+  var payload = JSON.stringify(obj);
+
+  if (JSONP_CALLBACK_) {
+    var callback = String(JSONP_CALLBACK_).replace(/[^\w.$]/g, '');
+    if (callback) {
+      return ContentService
+        .createTextOutput(callback + '(' + payload + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+  }
+
+  return ContentService
+    .createTextOutput(payload)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 function toIsoString_(v) {
