@@ -343,9 +343,12 @@
   }
 
   async function authenticateEvaluator(nome, codigo, createIfMissing) {
-    const nonce = createNonce();
-    await apiPost({ action:'auth', avaliador:nome, codigo, createIfMissing, nonce });
-    return waitForAuthStatus(nonce);
+    const result = await apiGet(
+      `auth=1&avaliador=${encodeURIComponent(nome)}&codigo=${encodeURIComponent(codigo)}&createIfMissing=${createIfMissing ? 'true' : 'false'}`
+    );
+
+    if (result.status === 'ok') return result;
+    throw new Error(result.message || 'Falha na autenticação.');
   }
 
   async function loadAthletes() {

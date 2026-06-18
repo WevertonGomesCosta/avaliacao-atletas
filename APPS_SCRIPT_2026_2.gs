@@ -44,6 +44,17 @@ function doGet(e) {
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
     if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
+    if (p.auth !== undefined) {
+      var authAvaliadorRaw = String(p.avaliador || '').trim();
+      var authAvaliadorKey = nameKey_(authAvaliadorRaw);
+      if (!authAvaliadorKey) return json_({ status: 'erro', message: 'Nome do avaliador ausente.' });
+      var authSs = getOperationalSpreadsheet_();
+      ensureOperationalStructure_(authSs);
+      return json_(handleAuthDirect_(authSs, authAvaliadorRaw, authAvaliadorKey, {
+        codigo: p.codigo || '',
+        createIfMissing: p.createIfMissing || ''
+      }));
+    }
     if (p.authStatus !== undefined) return json_(getAuthStatus_(p.authStatus || ''));
 
     if (p.check !== undefined) {
@@ -166,6 +177,47 @@ function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
     var errorResult = { status: 'erro', message: err.message || String(err) };
     storeAuthResult_(nonce, errorResult);
     return json_(errorResult);
+  }
+}
+
+function handleAuthDirect_(ss, avaliadorRaw, avaliadorKey, data) {
+  var codigo = String(data.codigo || '');
+  var createIfMissing = data.createIfMissing === true || String(data.createIfMissing) === 'true';
+
+  try {
+    if (codigo.length < 4) throw new Error('O código deve ter pelo menos 4 caracteres.');
+
+    var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
+    var row = findCredentialRow_(sheet, avaliadorKey);
+    var now = new Date();
+    var created = false;
+
+    if (row < 1) {
+      if (!createIfMissing) throw new Error('Código ainda não cadastrado para este avaliador.');
+      var salt = generateToken_();
+      var hash = codeHash_(salt, codigo);
+      sheet.appendRow([now, avaliadorRaw, avaliadorKey, salt, hash, 'ativo', now]);
+      created = true;
+    } else {
+      var values = sheet.getRange(row, 1, 1, 7).getValues()[0];
+      var status = String(values[5] || 'ativo').toLowerCase();
+      if (status !== 'ativo') throw new Error('Credencial desativada. Solicite reset ao administrador.');
+      var storedSalt = String(values[3] || '');
+      var storedHash = String(values[4] || '');
+      var incomingHash = codeHash_(storedSalt, codigo);
+      if (incomingHash !== storedHash) throw new Error('Código incorreto.');
+      sheet.getRange(row, 7).setValue(now);
+    }
+
+    return {
+      status: 'ok',
+      created: created,
+      avaliador: avaliadorRaw,
+      sessionToken: createSession_(avaliadorRaw, avaliadorKey),
+      expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
+    };
+  } catch (err) {
+    return { status: 'erro', message: err.message || String(err) };
   }
 }
 
