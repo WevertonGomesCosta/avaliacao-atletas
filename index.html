@@ -193,6 +193,25 @@
     </div>
   </div>
 
+  <div id="draftChoiceModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">💾</div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">Rascunho encontrado</h3>
+      <p id="draftChoiceText" class="text-gray-500 mb-6 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="continueWithDraft()" class="w-full bg-amber-400 text-amber-900 font-black py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
+          Continuar rascunho
+        </button>
+        <button onclick="startWithoutDraft()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Começar do zero
+        </button>
+        <button onclick="cancelDraftChoice()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
+          Escolher outro nome
+        </button>
+      </div>
+    </div>
+  </div>
+
 
   <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
@@ -245,6 +264,9 @@
   let hasUnsavedChanges = false;
   let sessionToken = '';
   let credentialExists = false;
+  let pendingDraftState = null;
+  let pendingDraftSavedAt = null;
+  let pendingDraftEvaluator = '';
 
   const sel = document.getElementById('evaluatorName');
 
@@ -504,6 +526,93 @@
     modal.classList.remove('flex');
   };
 
+  window.closeDraftChoiceModal = () => {
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.cancelDraftChoice = () => {
+    closeDraftChoiceModal();
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+    sessionToken = '';
+  };
+
+  function countCompletedInState(state) {
+    if (!state || typeof state !== 'object') return 0;
+    return Object.values(state).filter(v =>
+      v &&
+      v.pos &&
+      v.notaTouched === 'true' && Number(v.nota) > 0 &&
+      v.velTouched === 'true' && Number(v.vel) > 0 &&
+      v.movTouched === 'true' && Number(v.mov) > 0
+    ).length;
+  }
+
+  function formatDraftSavedAt(savedAt) {
+    const d = savedAt ? new Date(savedAt) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  }
+
+  function openDraftChoiceModal(name, draft, savedAt) {
+    pendingDraftEvaluator = name;
+    pendingDraftState = draft;
+    pendingDraftSavedAt = savedAt || null;
+
+    const completed = countCompletedInState(draft);
+    const hm = formatDraftSavedAt(savedAt);
+    const savedText = hm ? ` salvo às ${hm}` : '';
+
+    document.getElementById('draftChoiceText').innerText =
+      `Existe um rascunho${savedText} com ${completed} atleta(s) já avaliado(s). Você pode continuar de onde parou ou ignorar esse rascunho e começar do zero.`;
+
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  window.continueWithDraft = () => {
+    if (!pendingDraftEvaluator || !pendingDraftState) {
+      closeDraftChoiceModal();
+      showToast('Rascunho não encontrado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    closeDraftChoiceModal();
+    beginSession(pendingDraftEvaluator, pendingDraftState, false);
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+  };
+
+  window.startWithoutDraft = async () => {
+    if (!pendingDraftEvaluator) {
+      closeDraftChoiceModal();
+      showToast('Avaliador não identificado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    const name = pendingDraftEvaluator;
+
+    try {
+      await apiPost({ action:'clearDraft', avaliador:name, sessionToken });
+      showToast('Rascunho anterior ignorado.', 'info');
+    } catch (e) {
+      showToast('Não foi possível limpar o rascunho anterior, mas a votação será iniciada do zero.', 'warning', 4500);
+    }
+
+    closeDraftChoiceModal();
+    beginSession(name, null, false);
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+  };
+
   window.startConfirmedIdentity = async () => {
     const name = sel.value;
     const code = document.getElementById('accessCode').value;
@@ -530,18 +639,19 @@
       }
 
       const draft = await apiGet(`draft=${encodeURIComponent(name)}&${tokenParam()}`);
-      let state = null;
-      let usedDefault = false;
 
       if (draft.draft) {
-        state = draft.draft;
-        showToast('Rascunho da rodada 2026.2 restaurado.', 'success');
-      } else {
-        const defaults = await apiGet(`defaults=${encodeURIComponent(name)}&${tokenParam()}`);
-        if (defaults.defaults && Object.keys(defaults.defaults).length) {
-          state = defaults.defaults;
-          usedDefault = true;
-        }
+        closeIdentityModal();
+        openDraftChoiceModal(name, draft.draft, draft.savedAt || null);
+        return;
+      }
+
+      let state = null;
+      let usedDefault = false;
+      const defaults = await apiGet(`defaults=${encodeURIComponent(name)}&${tokenParam()}`);
+      if (defaults.defaults && Object.keys(defaults.defaults).length) {
+        state = defaults.defaults;
+        usedDefault = true;
       }
 
       closeIdentityModal();
