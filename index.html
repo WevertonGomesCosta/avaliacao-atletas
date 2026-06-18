@@ -3,42 +3,568 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Avaliação Coletiva de Atletas</title>
+  <title>Avaliação Coletiva de Atletas — 2026.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body {
-      background-color: #f3f4f6;
-      font-family: 'Inter', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .closed-banner {
-      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
-        url('fotos/churrasco-2025-07.jpg') center/cover no-repeat;
-    }
+    body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
+    html, body { overflow-x:hidden; scroll-behavior:smooth; }
+    select, input { font-size:16px!important; }
+    .hero { background:linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('fotos/churrasco-2025-07.jpg') center/cover no-repeat; }
+    .slider-custom { -webkit-appearance:none; width:100%; height:12px; background:#d1d5db; border-radius:10px; outline:none; margin:14px 0; }
+    .slider-custom::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; background:#2563eb; cursor:pointer; border-radius:50%; border:3px solid white; box-shadow:0 2px 4px rgba(0,0,0,.2); }
+    .athlete-photo { width:56px; height:56px; object-fit:cover; border-radius:50%; border:2px solid #e5e7eb; background:#fff; }
+    .athlete-photo-header { width:42px; height:42px; object-fit:cover; border-radius:50%; border:2px solid rgba(255,255,255,.8); background:#fff; }
+    .card-evaluated { border:2px solid #10b981!important; background-color:#f0fdf4!important; box-shadow:0 10px 15px -3px rgba(16,185,129,.1); }
+    .pos-btn { flex:1; padding:7px 4px; border:2px solid #e5e7eb; border-radius:10px; font-size:11px; font-weight:800; color:#6b7280; background:#f9fafb; cursor:pointer; text-align:center; transition:all .15s; user-select:none; }
+    .pos-btn:active { transform:scale(.95); }
+    .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
+    .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
+    .pos-btn.selected-A { border-color:#ef4444; background:#fef2f2; color:#b91c1c; }
+    .pos-btn.selected-G { border-color:#0f766e; background:#ecfdf5; color:#0f766e; }
+    .loader { border:3px solid #f3f3f3; border-top:3px solid #2563eb; border-radius:50%; width:20px; height:20px; animation:spin 1s linear infinite; display:inline-block; }
+    @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+    @keyframes flashRed { 0%,100%{border-color:transparent;background-color:#fff} 30%,70%{border-color:#ef4444!important;background-color:#fef2f2!important} }
+    .card-error { animation:flashRed .8s ease 2; }
+    #toastContainer { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; width:90%; max-width:380px; }
+    .toast { width:100%; padding:12px 18px; border-radius:14px; font-size:13px; font-weight:800; box-shadow:0 4px 16px rgba(0,0,0,.25); text-align:center; }
+    .toast-info{background:#1f2937;color:white}.toast-success{background:#059669;color:white}.toast-error{background:#dc2626;color:white}.toast-warning{background:#d97706;color:white}
   </style>
 </head>
-<body class="p-4 md:p-8 pb-10">
-  <main class="max-w-4xl mx-auto">
-    <section class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden">
-      <div class="mb-4 text-5xl">⚽</div>
-      <h1 class="text-2xl md:text-3xl font-black text-white mb-3">Período de avaliação encerrado</h1>
-      <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
-        Obrigado a todos que participaram! O prazo para envio de notas foi finalizado e o formulário não está mais disponível.
-      </p>
+<body class="p-4 md:p-8 pb-28">
+  <div id="toastContainer"></div>
 
-      <div class="mt-8 grid gap-4 max-w-2xl mx-auto text-left">
-        <div class="rounded-2xl bg-emerald-500/20 border border-emerald-300/50 p-4">
-          <h2 class="font-extrabold text-emerald-100 mb-1">✅ Coleta concluída</h2>
-          <p class="text-sm text-gray-100">As avaliações recebidas já estão registradas para consolidação dos resultados.</p>
-        </div>
+  <main id="app" class="max-w-4xl mx-auto">
+    <section id="step1" class="hero rounded-2xl shadow-xl p-8 text-center border border-gray-100 overflow-hidden">
+      <div class="mb-4 text-5xl">🏟️</div>
+      <h1 class="text-2xl md:text-3xl font-black text-white mb-2">Painel de Avaliação — 2026.2</h1>
+      <p class="text-gray-200 mb-6 text-sm md:text-base">Atualização coletiva das notas dos atletas</p>
 
-        <div class="rounded-2xl bg-blue-500/20 border border-blue-300/50 p-4">
-          <h2 class="font-extrabold text-blue-100 mb-1">📊 Próxima etapa</h2>
-          <p class="text-sm text-gray-100">Em breve será divulgada a análise final com os rankings e comparativos.</p>
+      <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
+        Configure a constante <strong>APPS_SCRIPT_URL</strong> no <code>index.html</code> com a URL do Web App da rodada 2026.2.
+      </div>
+
+      <div class="max-w-sm mx-auto mb-4">
+        <select id="evaluatorName" class="w-full rounded-2xl border-2 border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow">
+          <option value="">Carregando atletas...</option>
+        </select>
+      </div>
+
+      <button id="enterBtn" onclick="confirmIdentity()" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
+        <span>⚽</span><span id="enterBtnText">ENTRAR EM CAMPO</span>
+      </button>
+
+      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100"></p>
+    </section>
+
+    <section id="step2" class="hidden">
+      <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
+        <div class="max-w-4xl mx-auto p-3 md:p-4">
+          <div class="flex justify-between items-center text-white mb-3 gap-3">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.src=DEFAULT_FOTO + currentEvaluator">
+              <div class="overflow-hidden">
+                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-0.5">Avaliador</h2>
+                <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
+                <p id="voterCount" class="text-[9px] text-blue-200 font-bold mt-0.5 hidden"></p>
+              </div>
+            </div>
+            <button onclick="preSubmitCheck()" id="submitBtnHeader" class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md">
+              ENVIAR AGORA
+            </button>
+          </div>
+          <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
+            <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold uppercase">
+            <span id="motivationalMessage">Aquecendo...</span>
+            <span id="progressText">0 / 0 CONCLUÍDOS</span>
+          </div>
         </div>
       </div>
+
+      <div id="draftBar" class="fixed top-[106px] md:top-[116px] left-0 right-0 z-30 bg-amber-50 border-b-2 border-amber-200 hidden">
+        <div class="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
+          <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">Rascunho salvo</span>
+          <button onclick="clearDraft()" class="text-[10px] text-amber-600 hover:text-red-600 font-black uppercase">Limpar</button>
+        </div>
+      </div>
+
+      <div id="listWrapper" class="pt-36 md:pt-40">
+        <div id="defaultBanner" class="hidden mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          Notas da primeira avaliação carregadas como ponto de partida. Revise e ajuste o que mudou.
+        </div>
+
+        <div class="sticky top-[130px] md:top-[140px] z-20 mb-4 rounded-2xl bg-white p-3 shadow border border-gray-100">
+          <input id="searchAthlete" oninput="filterAthletes()" type="text" placeholder="Buscar atleta..." class="w-full rounded-xl border-2 border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500">
+          <div class="mt-3 grid grid-cols-5 gap-2">
+            <button class="filter-btn rounded-xl bg-blue-600 text-white px-2 py-2 text-[10px] font-black" data-filter="TODOS" onclick="setFilter('TODOS')">TODOS</button>
+            <button class="filter-btn rounded-xl bg-white text-gray-500 px-2 py-2 text-[10px] font-black border" data-filter="D" onclick="setFilter('D')">DEF</button>
+            <button class="filter-btn rounded-xl bg-white text-gray-500 px-2 py-2 text-[10px] font-black border" data-filter="M" onclick="setFilter('M')">MEIA</button>
+            <button class="filter-btn rounded-xl bg-white text-gray-500 px-2 py-2 text-[10px] font-black border" data-filter="A" onclick="setFilter('A')">ATA</button>
+            <button class="filter-btn rounded-xl bg-white text-gray-500 px-2 py-2 text-[10px] font-black border" data-filter="G" onclick="setFilter('G')">GOL</button>
+          </div>
+        </div>
+
+        <div id="athletesList" class="grid gap-4"></div>
+      </div>
+    </section>
+
+    <section id="step3" class="hidden rounded-2xl bg-white shadow-xl p-8 text-center mt-8">
+      <div class="text-5xl mb-4">🏆</div>
+      <h1 class="text-2xl font-black text-gray-800 mb-2">Avaliação enviada</h1>
+      <p class="text-gray-600 text-sm">Suas notas foram registradas para a rodada 2026.2.</p>
     </section>
   </main>
+
+  <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
+      <div class="p-5 border-b">
+        <h2 class="font-black text-gray-800 text-lg">Revisar antes de enviar</h2>
+        <p id="summarySubtitle" class="text-xs text-gray-500 font-bold"></p>
+      </div>
+      <div id="summaryList" class="p-4 overflow-y-auto grid gap-2 text-sm"></div>
+      <div class="p-4 border-t grid grid-cols-2 gap-3">
+        <button onclick="closeSummaryModal()" class="rounded-2xl bg-gray-100 text-gray-700 py-3 font-black">Voltar</button>
+        <button onclick="executeSubmit()" class="rounded-2xl bg-green-500 text-white py-3 font-black">Confirmar envio</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[60] items-center justify-center text-white text-center p-6">
+    <div>
+      <div class="loader mb-4" style="width:42px;height:42px;border-width:5px"></div>
+      <p class="font-black text-lg">Salvando avaliação...</p>
+    </div>
+  </div>
+
+<script>
+  const APPS_SCRIPT_URL = 'COLE_AQUI_A_URL_DO_WEB_APP_2026_2';
+  const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
+  const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
+  const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
+
+  let atletas = [];
+  let currentEvaluator = '';
+  let currentFilter = 'TODOS';
+  let draftSaveTimer = null;
+  let lastDraftHash = '';
+  let hasUnsavedChanges = false;
+
+  const sel = document.getElementById('evaluatorName');
+
+  function isConfigured() { return APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('COLE_AQUI'); }
+  function athletePhoto(nome) { return `fotos/${nome}.jpeg`; }
+  function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G' || /goleir/i.test(a.nome || ''); }
+  function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
+  function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+
+  function showToast(msg, type = 'info', duration = 3200) {
+    const wrap = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerText = msg;
+    wrap.appendChild(toast);
+    setTimeout(() => toast.remove(), duration);
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function apiGet(params) {
+    if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
+    const url = `${APPS_SCRIPT_URL}?${params}`;
+    const res = await fetchWithTimeout(url, { method:'GET' }, 15000);
+    const text = await res.text();
+    try { return JSON.parse(text); }
+    catch { throw new Error(`Resposta inválida do servidor: ${text.slice(0, 90)}`); }
+  }
+
+  async function apiPost(payload, retries = 2) {
+    let lastError;
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const res = await fetchWithTimeout(APPS_SCRIPT_URL, { method:'POST', body:JSON.stringify(payload) }, 20000);
+        const text = await res.text();
+        const json = JSON.parse(text);
+        if (json.status === 'erro') throw new Error(json.message || 'Erro no servidor.');
+        return json;
+      } catch (e) {
+        lastError = e;
+        if (i < retries) await new Promise(r => setTimeout(r, 1000 * (i + 1)));
+      }
+    }
+    throw lastError;
+  }
+
+  async function loadAthletes() {
+    if (!isConfigured()) {
+      document.getElementById('configAlert').classList.remove('hidden');
+      sel.innerHTML = '<option value="">URL do Apps Script não configurada</option>';
+      return;
+    }
+    try {
+      const result = await apiGet('athletes=1');
+      atletas = Array.isArray(result.athletes) ? result.athletes : [];
+      if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
+      sel.innerHTML = '<option value="">-- QUEM ESTÁ AVALIANDO? --</option>';
+      [...atletas].sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(a => {
+        const o = document.createElement('option');
+        o.value = a.nome;
+        o.textContent = a.nome;
+        sel.appendChild(o);
+      });
+      document.getElementById('loadStatus').innerText = `${atletas.length} atletas carregados da aba Notas pelada.`;
+    } catch (e) {
+      sel.innerHTML = '<option value="">Erro ao carregar atletas</option>';
+      document.getElementById('loadStatus').innerText = e.message || 'Falha ao carregar dados.';
+      showToast(e.message || 'Erro ao carregar atletas.', 'error', 6000);
+    }
+  }
+
+  window.addEventListener('beforeunload', e => {
+    if (hasUnsavedChanges && currentEvaluator) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  window.confirmIdentity = async () => {
+    const name = sel.value;
+    if (!name) { showToast('Selecione seu nome primeiro.', 'warning'); return; }
+    const btn = document.getElementById('enterBtn');
+    const txt = document.getElementById('enterBtnText');
+    btn.disabled = true;
+    txt.innerHTML = '<span class="loader"></span> Verificando...';
+    try {
+      const dup = await apiGet(`check=${encodeURIComponent(name)}`);
+      if (dup.exists) {
+        showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
+        return;
+      }
+      const draft = await apiGet(`draft=${encodeURIComponent(name)}`);
+      let state = null;
+      let usedDefault = false;
+      if (draft.draft) {
+        state = draft.draft;
+        showToast('Rascunho da rodada 2026.2 restaurado.', 'success');
+      } else {
+        const defaults = await apiGet(`defaults=${encodeURIComponent(name)}`);
+        if (defaults.defaults && Object.keys(defaults.defaults).length) {
+          state = defaults.defaults;
+          usedDefault = true;
+        }
+      }
+      beginSession(name, state, usedDefault);
+    } catch (e) {
+      showToast(e.message || 'Erro ao iniciar votação.', 'error', 6500);
+    } finally {
+      btn.disabled = false;
+      txt.innerText = 'ENTRAR EM CAMPO';
+    }
+  };
+
+  function beginSession(name, initialState = null, usedDefault = false) {
+    currentEvaluator = name;
+    lastDraftHash = '';
+    hasUnsavedChanges = false;
+    document.getElementById('displayEvaluator').textContent = name;
+    const hp = document.getElementById('headerEvaluatorPhoto');
+    hp.src = athletePhoto(name);
+    hp.onerror = () => { hp.src = DEFAULT_FOTO + encodeURIComponent(name); };
+    document.getElementById('step1').classList.add('hidden');
+    document.getElementById('step2').classList.remove('hidden');
+    document.getElementById('defaultBanner').classList.toggle('hidden', !usedDefault);
+    renderAthletesList(name);
+    if (initialState) applyState(initialState, usedDefault ? 'default' : 'draft');
+    else hideDraftBar();
+    updateProgress();
+    fetchVoterCount();
+    window.scrollTo(0, 0);
+  }
+
+  function metricLabels(a) {
+    if (isGoalkeeper(a)) {
+      return {
+        nota: ['🧤 Técnica de Goleiro', 'Defesa, reposição, saída do gol e segurança técnica.'],
+        vel: ['⚡ Reflexo / Agilidade', 'Reflexo, tempo de reação e agilidade em defesas curtas.'],
+        mov: ['📍 Posicionamento', 'Colocação, leitura do lance e cobertura do espaço.']
+      };
+    }
+    return {
+      nota: ['⚽ Nota Técnica', 'Passe, domínio de bola, drible e finalização.'],
+      vel: ['🏃 Velocidade', 'Agilidade, arranque inicial e velocidade em tiros curtos.'],
+      mov: ['🔄 Movimentação', 'Leitura de jogo, ocupação de espaços e ajuda tática.']
+    };
+  }
+
+  function renderAthletesList(evaluator) {
+    const container = document.getElementById('athletesList');
+    const list = atletas.filter(a => a.nome !== evaluator);
+    container.innerHTML = list.map(a => {
+      const pos = String(a.posicao || '').toUpperCase();
+      const goalie = isGoalkeeper(a);
+      const labels = metricLabels(a);
+      const posButtons = goalie
+        ? `<button class="pos-btn selected-G" data-val="G" type="button">🧤 GOL</button>`
+        : ['D','M','A'].map(p => `<button class="pos-btn ${pos === p ? `selected-${p}` : ''}" data-val="${p}" onclick="selectPos(this)" type="button">${POS_ICON[p]} ${POS_LABEL[p]}</button>`).join('');
+      const initialPos = goalie ? 'G' : (['D','M','A'].includes(pos) ? pos : '');
+      return `
+        <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${escapeHtml(a.nome)}" data-pos="${initialPos}" data-base-pos="${initialPos}" data-goalie="${goalie ? 'true' : 'false'}">
+          <div class="flex items-center gap-4 mb-5">
+            <img src="${escapeHtml(athletePhoto(a.nome))}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + encodeURIComponent(a.nome)}'">
+            <div class="flex-1 min-w-0">
+              <h3 class="font-black text-gray-800 text-lg leading-tight mb-2 truncate">${escapeHtml(a.nome)}</h3>
+              <div class="flex gap-2">${posButtons}</div>
+            </div>
+            <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">🏆</div>
+          </div>
+          <div class="space-y-5">
+            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div class="flex justify-between items-center mb-1 gap-2">
+                <span class="text-[11px] uppercase font-black text-gray-500 tracking-wider" title="${escapeHtml(labels.nota[1])}">${labels.nota[0]}</span>
+                <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0</span>
+              </div>
+              <input type="range" class="slider-custom nota" min="0" max="10" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-nota')">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                <div class="flex justify-between items-center mb-1 gap-2">
+                  <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeHtml(labels.vel[1])}">${labels.vel[0]}</span>
+                  <span class="val-vel text-green-600 font-black text-xs">0</span>
+                </div>
+                <input type="range" class="slider-custom velocidade" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-vel')">
+              </div>
+              <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                <div class="flex justify-between items-center mb-1 gap-2">
+                  <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeHtml(labels.mov[1])}">${labels.mov[0]}</span>
+                  <span class="val-mov text-purple-600 font-black text-xs">0</span>
+                </div>
+                <input type="range" class="slider-custom movimentacao" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-mov')">
+              </div>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  function selectPos(btn) {
+    const card = btn.closest('.athlete-card');
+    card.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected-D','selected-M','selected-A','selected-G'));
+    btn.classList.add(`selected-${btn.dataset.val}`);
+    card.dataset.pos = btn.dataset.val;
+    checkCompletude(card);
+    filterAthletes();
+    scheduleDraftSave();
+  }
+
+  function syncValues(input, labelClass) {
+    input.parentElement.querySelector(labelClass).innerText = score(input.value);
+    input.dataset.touched = 'true';
+    checkCompletude(input.closest('.athlete-card'));
+    scheduleDraftSave();
+  }
+
+  function checkCompletude(card) {
+    const nEl = card.querySelector('.nota');
+    const vEl = card.querySelector('.velocidade');
+    const mEl = card.querySelector('.movimentacao');
+    const ok = card.dataset.pos !== '' && nEl.dataset.touched === 'true' && Number(nEl.value) > 0 && vEl.dataset.touched === 'true' && Number(vEl.value) > 0 && mEl.dataset.touched === 'true' && Number(mEl.value) > 0;
+    card.classList.toggle('card-evaluated', ok);
+    card.querySelector('.status-icon').classList.toggle('hidden', !ok);
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const cards = document.querySelectorAll('.athlete-card');
+    const total = cards.length;
+    const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
+    const pct = total ? (evaluated / total) * 100 : 0;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressText').innerText = `${evaluated} / ${total} CONCLUÍDOS`;
+    const msg = document.getElementById('motivationalMessage');
+    msg.innerText = pct === 100 ? 'LISTA COMPLETA' : pct >= 70 ? 'RETA FINAL' : pct >= 35 ? 'BOM RITMO' : 'COMECE A REVISÃO';
+    document.getElementById('submitBtnHeader').classList.toggle('hidden', pct !== 100 || total === 0);
+  }
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      const active = btn.dataset.filter === filter;
+      btn.classList.toggle('bg-blue-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('bg-white', !active);
+      btn.classList.toggle('text-gray-500', !active);
+    });
+    filterAthletes();
+  }
+
+  function filterAthletes() {
+    const q = document.getElementById('searchAthlete').value.toLowerCase();
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const matchName = card.dataset.name.toLowerCase().includes(q);
+      const matchFilter = currentFilter === 'TODOS' || card.dataset.pos === currentFilter || card.dataset.basePos === currentFilter;
+      card.classList.toggle('hidden', !(matchName && matchFilter));
+    });
+  }
+
+  function collectState() {
+    const state = {};
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+      state[card.dataset.name] = {
+        pos: card.dataset.pos,
+        nota: nEl.value, notaTouched: nEl.dataset.touched,
+        vel: vEl.value, velTouched: vEl.dataset.touched,
+        mov: mEl.value, movTouched: mEl.dataset.touched
+      };
+    });
+    return state;
+  }
+
+  function applyState(state, source = 'draft') {
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const d = state[card.dataset.name];
+      if (!d) return;
+      const pos = String(d.pos || card.dataset.pos || '').toUpperCase();
+      if (pos) {
+        card.dataset.pos = pos;
+        card.querySelectorAll('.pos-btn').forEach(b => {
+          b.classList.remove('selected-D','selected-M','selected-A','selected-G');
+          if (b.dataset.val === pos) b.classList.add(`selected-${pos}`);
+        });
+      }
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+      nEl.value = clamp(d.nota, 0, 10); nEl.dataset.touched = d.notaTouched || 'true';
+      vEl.value = clamp(d.vel, 0, 5); vEl.dataset.touched = d.velTouched || 'true';
+      mEl.value = clamp(d.mov, 0, 5); mEl.dataset.touched = d.movTouched || 'true';
+      card.querySelector('.val-nota').innerText = score(nEl.value);
+      card.querySelector('.val-vel').innerText = score(vEl.value);
+      card.querySelector('.val-mov').innerText = score(mEl.value);
+      checkCompletude(card);
+    });
+    if (source === 'draft') showDraftBar();
+    else hideDraftBar();
+  }
+
+  function showDraftBar() {
+    document.getElementById('draftBar').classList.remove('hidden');
+    document.getElementById('draftStatus').innerText = `Rascunho salvo para ${currentEvaluator}`;
+  }
+  function hideDraftBar() { document.getElementById('draftBar').classList.add('hidden'); }
+
+  function scheduleDraftSave() {
+    hasUnsavedChanges = true;
+    const hash = JSON.stringify(collectState());
+    if (hash === lastDraftHash) return;
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraft, 1800);
+  }
+
+  async function saveDraft() {
+    if (!currentEvaluator) return;
+    try {
+      const state = collectState();
+      await apiPost({ action:'saveDraft', avaliador:currentEvaluator, state }, 1);
+      lastDraftHash = JSON.stringify(state);
+      hasUnsavedChanges = false;
+      showDraftBar();
+    } catch (e) {
+      showToast(`Rascunho não salvo: ${e.message}`, 'warning', 5000);
+    }
+  }
+
+  window.clearDraft = async () => {
+    try {
+      await apiPost({ action:'clearDraft', avaliador:currentEvaluator }, 1);
+      hideDraftBar();
+      showToast('Rascunho removido.', 'success');
+    } catch (e) { showToast(e.message || 'Erro ao limpar rascunho.', 'error'); }
+  };
+
+  async function fetchVoterCount() {
+    try {
+      const result = await apiGet('count=1');
+      if (result.count !== undefined) {
+        const el = document.getElementById('voterCount');
+        el.innerText = `${result.count} já votaram em 2026.2`;
+        el.classList.remove('hidden');
+      }
+    } catch { }
+  }
+
+  function highlightIncompleteCards() {
+    const incomplete = Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+    if (!incomplete.length) return false;
+    incomplete[0].scrollIntoView({ behavior:'smooth', block:'center' });
+    incomplete.forEach(card => {
+      card.classList.remove('card-error'); void card.offsetWidth; card.classList.add('card-error');
+      setTimeout(() => card.classList.remove('card-error'), 1800);
+    });
+    showToast(`${incomplete.length} atleta(s) ainda sem avaliação completa.`, 'warning', 4000);
+    return true;
+  }
+
+  window.preSubmitCheck = () => {
+    if (highlightIncompleteCards()) return;
+    const cards = Array.from(document.querySelectorAll('.athlete-card'));
+    document.getElementById('summarySubtitle').innerText = `${cards.length} atletas avaliados`;
+    document.getElementById('summaryList').innerHTML = cards.map(card => {
+      const pos = card.dataset.pos;
+      return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-green-50 border border-green-100 gap-3">
+        <div class="flex items-center gap-2 overflow-hidden">
+          <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">${POS_LABEL[pos] || '?'}</span>
+          <span class="font-semibold text-gray-800 text-xs truncate">${escapeHtml(card.dataset.name)}</span>
+        </div>
+        <div class="flex gap-2 text-[10px] font-black flex-shrink-0">
+          <span>T:${score(card.querySelector('.nota').value)}</span>
+          <span>V:${score(card.querySelector('.velocidade').value)}</span>
+          <span>M:${score(card.querySelector('.movimentacao').value)}</span>
+        </div>
+      </div>`;
+    }).join('');
+    const modal = document.getElementById('summaryModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  };
+
+  window.closeSummaryModal = () => {
+    const modal = document.getElementById('summaryModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.executeSubmit = async () => {
+    closeSummaryModal();
+    const overlay = document.getElementById('sendingOverlay');
+    overlay.classList.remove('hidden'); overlay.classList.add('flex');
+    const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
+      atleta: card.dataset.name,
+      posicao: card.dataset.pos,
+      nota: score(card.querySelector('.nota').value),
+      velocidade: score(card.querySelector('.velocidade').value),
+      movimentacao: score(card.querySelector('.movimentacao').value)
+    }));
+    try {
+      clearTimeout(draftSaveTimer);
+      await apiPost({ avaliador:currentEvaluator, votos }, 2);
+      hasUnsavedChanges = false;
+      overlay.classList.add('hidden'); overlay.classList.remove('flex');
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step3').classList.remove('hidden');
+      window.scrollTo(0,0);
+    } catch (e) {
+      overlay.classList.add('hidden'); overlay.classList.remove('flex');
+      showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);
+    }
+  };
+
+  loadAthletes();
+</script>
 </body>
 </html>
