@@ -357,6 +357,13 @@
     return { status:'sucesso', formPost:true };
   }
 
+  async function logClientEvent(evento, detalhe = '', meta = null, avaliador = currentEvaluator) {
+    if (!sessionToken || !avaliador) return;
+    try {
+      await apiPost({ action:'logEvent', avaliador, sessionToken, evento, detalhe, meta });
+    } catch (_) { }
+  }
+
   function postViaHiddenForm(payload) {
     return new Promise((resolve, reject) => {
       const frameName = 'appsScriptPostFrame_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -574,7 +581,7 @@
     modal.classList.add('flex');
   }
 
-  window.continueWithDraft = () => {
+  window.continueWithDraft = async () => {
     if (!pendingDraftEvaluator || !pendingDraftState) {
       closeDraftChoiceModal();
       showToast('Rascunho não encontrado. Faça login novamente.', 'warning');
@@ -582,8 +589,12 @@
       return;
     }
 
+    const evaluator = pendingDraftEvaluator;
+    const completed = countCompletedInState(pendingDraftState);
+    await logClientEvent('rascunho_restaurado', 'Avaliador optou por continuar rascunho existente.', { completosNoRascunho: completed }, evaluator);
+
     closeDraftChoiceModal();
-    beginSession(pendingDraftEvaluator, pendingDraftState, false);
+    beginSession(evaluator, pendingDraftState, false);
     pendingDraftState = null;
     pendingDraftSavedAt = null;
     pendingDraftEvaluator = '';
@@ -600,7 +611,14 @@
     const name = pendingDraftEvaluator;
 
     try {
-      await apiPost({ action:'clearDraft', avaliador:name, sessionToken });
+      await apiPost({
+        action:'clearDraft',
+        avaliador:name,
+        sessionToken,
+        evento:'inicio_do_zero',
+        detalhe:'Avaliador optou por ignorar rascunho existente e começar do zero.',
+        meta:{ tinhaRascunho:true, completosNoRascunho:countCompletedInState(pendingDraftState) }
+      });
       showToast('Rascunho anterior ignorado.', 'info');
     } catch (e) {
       showToast('Não foi possível limpar o rascunho anterior, mas a votação será iniciada do zero.', 'warning', 4500);
@@ -934,7 +952,14 @@
   window.clearDraft = async () => {
     if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
     try {
-      await apiPost({ action:'clearDraft', avaliador:currentEvaluator, sessionToken });
+      await apiPost({
+        action:'clearDraft',
+        avaliador:currentEvaluator,
+        sessionToken,
+        evento:'rascunho_limpo',
+        detalhe:'Rascunho removido manualmente pelo avaliador.',
+        meta:null
+      });
       hideDraftBar();
       showToast('Rascunho removido.', 'success');
     } catch (e) { showToast(e.message || 'Erro ao limpar rascunho.', 'error'); }

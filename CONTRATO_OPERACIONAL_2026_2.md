@@ -10,7 +10,7 @@ Preparar uma nova rodada de votação para atualização das notas dos atletas, 
 |---|---|---|
 | Base atual de nomes e notas | `https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing` | Ler a aba `Notas pelada` para obter somente os atletas válidos da votação atual. |
 | Primeira avaliação | `https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing` | Ler a aba `Respostas` para preencher defaults de quem já votou na primeira rodada. |
-| Segunda avaliação | `https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing` | Receber `Respostas`, `Controle`, `Rascunho`, `Ranking` e exportação final. |
+| Segunda avaliação | `https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing` | Receber `Respostas`, `Controle`, `Rascunho`, `Credenciais`, `Eventos`, `Ranking` e exportação final. |
 
 ## 3. Regra de nomes
 
@@ -48,17 +48,19 @@ Para cada avaliador:
 2. recupera somente os atletas que esse avaliador já avaliou;
 3. aplica esses valores como default na nova votação;
 4. atletas novos ou não avaliados anteriormente permanecem zerados;
-5. rascunho da rodada 2026.2 tem prioridade sobre defaults da primeira avaliação.
+5. rascunho da rodada 2026.2 tem prioridade sobre defaults da primeira avaliação, exceto quando o avaliador escolhe começar do zero.
 
 Ordem de carregamento:
 
-1. rascunho atual em `Rascunho` com `rodada = 2026_2`;
-2. defaults da primeira avaliação;
-3. valores zerados.
+1. rascunho atual em `Rascunho` com `rodada = 2026_2`, se o avaliador escolher continuar;
+2. defaults da primeira avaliação, quando não há rascunho;
+3. valores zerados, quando não há rascunho/defaults ou quando o avaliador escolhe começar do zero.
 
 ## 6. Controle de duplicidade
 
 A aba `Controle` da planilha da segunda avaliação pode conter dados copiados da primeira avaliação. Para evitar bloqueio indevido, a nova lógica só considera linhas com a coluna `rodada = 2026_2`.
+
+A aba `Controle` é decisória e deve ser usada apenas para finalização/envio. Eventos intermediários, como login ou rascunho salvo, não devem ser gravados nela.
 
 Estrutura operacional esperada:
 
@@ -77,6 +79,31 @@ Estrutura operacional esperada:
 | timestamp | avaliador | draft_json | rodada |
 |---|---|---|---|
 
+### `Credenciais`
+
+| timestamp | avaliador | avaliador_key | salt | codigo_hash | status | ultimo_login |
+|---|---|---|---|---|---|---|
+
+### `Eventos`
+
+| timestamp | avaliador | evento | detalhe | rodada | meta_json |
+|---|---|---|---|---|---|
+
+A aba `Eventos` é auxiliar e não decisória. Ela serve apenas para auditoria operacional.
+
+Eventos previstos:
+
+| Evento | Significado |
+|---|---|
+| `codigo_criado` | Avaliador criou credencial no primeiro acesso. |
+| `login_ok` | Avaliador autenticou com credencial existente. |
+| `rascunho_salvo` | Rascunho salvo ou atualizado. |
+| `rascunho_limpo` | Rascunho removido manualmente pelo avaliador. |
+| `rascunho_restaurado` | Avaliador escolheu continuar rascunho existente. |
+| `inicio_do_zero` | Avaliador ignorou rascunho existente e começou do zero. |
+| `envio_finalizado` | Envio finalizado com todos os atletas esperados. |
+| `envio_incompleto_finalizado` | Envio finalizado com parte dos atletas avaliados. |
+
 ## 7. Processamento leve durante a votação
 
 Durante o envio individual, o Apps Script deve fazer apenas:
@@ -85,7 +112,8 @@ Durante o envio individual, o Apps Script deve fazer apenas:
 2. validação dos atletas contra a aba `Notas pelada` da planilha atual;
 3. gravação dos votos em `Respostas`;
 4. gravação do avaliador em `Controle`;
-5. remoção do rascunho.
+5. remoção do rascunho;
+6. gravação de evento auxiliar em `Eventos`.
 
 Não executar, durante o submit:
 
@@ -133,3 +161,4 @@ AvaliacaoAtletas_2026_2.xlsx
 5. Testar com um avaliador que votou na primeira rodada para confirmar defaults.
 6. Testar com um goleiro para confirmar rótulos específicos.
 7. Fazer um envio real controlado e verificar se a linha gravada contém `rodada = 2026_2`.
+8. Verificar a aba `Eventos` após login, rascunho e envio.
