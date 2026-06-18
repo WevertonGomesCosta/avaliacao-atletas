@@ -3,42 +3,1087 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Avaliação Coletiva de Atletas</title>
+  <title>Avaliação Coletiva de Atletas — 2026.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body {
-      background-color: #f3f4f6;
-      font-family: 'Inter', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .closed-banner {
-      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
-        url('fotos/churrasco-2025-07.jpg') center/cover no-repeat;
-    }
+    body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
+    html, body { overflow-x:hidden; scroll-behavior:smooth; }
+    select, input { font-size:16px!important; }
+    .hero { background:linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('fotos/churrasco-2025-07.jpg') center/cover no-repeat; }
+    .slider-custom { -webkit-appearance:none; width:100%; height:12px; background:#d1d5db; border-radius:10px; outline:none; margin:14px 0; }
+    .slider-custom::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; background:#2563eb; cursor:pointer; border-radius:50%; border:3px solid white; box-shadow:0 2px 4px rgba(0,0,0,.2); }
+    .athlete-photo { width:56px; height:56px; object-fit:cover; border-radius:50%; border:2px solid #e5e7eb; background:#fff; }
+    .athlete-photo-header { width:42px; height:42px; object-fit:cover; border-radius:50%; border:2px solid rgba(255,255,255,.8); background:#fff; }
+    .athlete-photo-large { width:112px; height:112px; object-fit:cover; border-radius:50%; border:4px solid #2563eb; background:#fff; margin:0 auto; }
+    .card-evaluated { border:2px solid #10b981!important; background-color:#f0fdf4!important; box-shadow:0 10px 15px -3px rgba(16,185,129,.1); }
+    .pos-btn { flex:1; padding:7px 4px; border:2px solid #e5e7eb; border-radius:10px; font-size:11px; font-weight:800; color:#6b7280; background:#f9fafb; cursor:pointer; text-align:center; transition:all .15s; user-select:none; }
+    .pos-btn:active { transform:scale(.95); }
+    .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
+    .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
+    .pos-btn.selected-A { border-color:#ef4444; background:#fef2f2; color:#b91c1c; }
+    .pos-btn.selected-G { border-color:#0f766e; background:#ecfdf5; color:#0f766e; }
+    .loader { border:3px solid #f3f3f3; border-top:3px solid #2563eb; border-radius:50%; width:20px; height:20px; animation:spin 1s linear infinite; display:inline-block; }
+    @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+    @keyframes flashRed { 0%,100%{border-color:transparent;background-color:#fff} 30%,70%{border-color:#ef4444!important;background-color:#fef2f2!important} }
+    .card-error { animation:flashRed .8s ease 2; }
+    #toastContainer { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; width:90%; max-width:380px; }
+    .toast { width:100%; padding:12px 18px; border-radius:14px; font-size:13px; font-weight:800; box-shadow:0 4px 16px rgba(0,0,0,.25); text-align:center; }
+    .toast-info{background:#1f2937;color:white}.toast-success{background:#059669;color:white}.toast-error{background:#dc2626;color:white}.toast-warning{background:#d97706;color:white}
+    .no-scrollbar::-webkit-scrollbar { display:none; }
+    .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
   </style>
 </head>
-<body class="p-4 md:p-8 pb-10">
-  <main class="max-w-4xl mx-auto">
-    <section class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden">
-      <div class="mb-4 text-5xl">⚽</div>
-      <h1 class="text-2xl md:text-3xl font-black text-white mb-3">Período de avaliação encerrado</h1>
-      <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
-        Obrigado a todos que participaram! O prazo para envio de notas foi finalizado e o formulário não está mais disponível.
-      </p>
+<body class="p-4 md:p-8 pb-28">
+  <div id="toastContainer"></div>
 
-      <div class="mt-8 grid gap-4 max-w-2xl mx-auto text-left">
-        <div class="rounded-2xl bg-emerald-500/20 border border-emerald-300/50 p-4">
-          <h2 class="font-extrabold text-emerald-100 mb-1">✅ Coleta concluída</h2>
-          <p class="text-sm text-gray-100">As avaliações recebidas já estão registradas para consolidação dos resultados.</p>
+  <main id="app" class="max-w-4xl mx-auto">
+    <section id="step1" class="hero rounded-2xl shadow-xl p-8 text-center border border-gray-100 overflow-hidden">
+      <div class="mb-4 text-5xl">🏟️</div>
+      <h1 class="text-2xl md:text-3xl font-black text-white mb-2">Painel de Avaliação — 2026.2</h1>
+      <p class="text-gray-200 mb-6 text-sm md:text-base">Atualização coletiva das notas dos atletas</p>
+
+      <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
+        Configure a constante <strong>APPS_SCRIPT_URL</strong> no <code>index.html</code> com a URL do Web App da rodada 2026.2.
+      </div>
+
+      <div class="max-w-sm mx-auto mb-4">
+        <select id="evaluatorName" class="w-full rounded-2xl border-2 border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow">
+          <option value="">Carregando atletas...</option>
+        </select>
+      </div>
+
+      <button id="enterBtn" onclick="confirmIdentity()" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
+        <span>⚽</span><span id="enterBtnText">ENTRAR EM CAMPO</span>
+      </button>
+
+      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100"></p>
+    </section>
+
+    <section id="step2" class="hidden">
+      <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
+        <div class="max-w-4xl mx-auto p-3 md:p-4">
+          <div class="flex justify-between items-center text-white mb-3 gap-3">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(currentEvaluator)">
+              <div class="overflow-hidden">
+                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-0.5">Avaliador</h2>
+                <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
+                <p id="voterCount" class="text-[9px] text-blue-200 font-bold mt-0.5 hidden"></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <a href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank" class="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black px-3 py-2 rounded-xl transition active:scale-90 flex items-center gap-1 border border-white/20">
+                📖 <span class="hidden sm:inline">Instruções</span>
+              </a>
+              <button onclick="preSubmitCheck()" id="submitBtnHeader" class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md">
+                ENVIAR AGORA
+              </button>
+            </div>
+          </div>
+          <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
+            <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold uppercase">
+            <span id="motivationalMessage">Aquecendo...</span>
+            <span id="progressText">0 / 0 CONCLUÍDOS</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="draftBar" class="fixed top-[106px] md:top-[116px] left-0 right-0 z-30 bg-amber-50 border-b-2 border-amber-200 hidden">
+        <div class="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
+          <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">Rascunho salvo</span>
+          <button onclick="clearDraft()" class="text-[10px] text-amber-600 hover:text-red-600 font-black uppercase">Limpar</button>
+        </div>
+      </div>
+
+      <div id="listWrapper" class="pt-36 md:pt-40">
+        <div id="defaultBanner" class="hidden mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          As notas que você registrou na primeira avaliação foram carregadas como ponto de partida.
         </div>
 
-        <div class="rounded-2xl bg-blue-500/20 border border-blue-300/50 p-4">
-          <h2 class="font-extrabold text-blue-100 mb-1">📊 Próxima etapa</h2>
-          <p class="text-sm text-gray-100">Em breve será divulgada a análise final com os rankings e comparativos.</p>
+        <div class="sticky top-[130px] md:top-[140px] z-20 mb-4 rounded-2xl bg-white p-3 shadow border border-gray-100">
+          <input id="searchAthlete" oninput="filterAthletes()" type="text" placeholder="Buscar atleta..." class="w-full rounded-xl border-2 border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500">
+          <div class="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <button class="filter-btn rounded-full bg-blue-600 text-white px-5 py-2 text-[10px] font-black whitespace-nowrap" data-filter="TODOS" onclick="setFilter('TODOS')">📋 TODOS</button>
+            <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="D" onclick="setFilter('D')">🛡️ DEFESA</button>
+            <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="M" onclick="setFilter('M')">🧠 MEIO</button>
+            <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="A" onclick="setFilter('A')">⚡ ATAQUE</button>
+            <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="G" onclick="setFilter('G')">🧤 GOLEIROS</button>
+          </div>
+          <p class="mt-2 text-[11px] text-gray-400 text-center">Os filtros por posição só exibem jogadores após a posição ser definida pelo avaliador.</p>
+        </div>
+
+        <section id="playersSection" class="mb-8">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-gray-800">Jogadores de linha</h2>
+              <p id="playersCount" class="text-[11px] text-gray-400 font-bold"></p>
+            </div>
+            <span class="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-black text-blue-700">DEF · MEIA · ATA</span>
+          </div>
+          <div id="playersList" class="grid gap-4"></div>
+        </section>
+
+        <section id="goalkeepersSection" class="mb-8">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-gray-800">Goleiros</h2>
+              <p id="goalkeepersCount" class="text-[11px] text-gray-400 font-bold"></p>
+            </div>
+            <span class="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-700">GOL</span>
+          </div>
+          <div id="goalkeepersList" class="grid gap-4"></div>
+        </section>
+
+        <div class="mt-10 mb-24 text-center space-y-3">
+          <button onclick="saveDraftManual()" id="saveDraftBtn" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-900 font-black py-4 rounded-2xl shadow-md transition active:scale-95 text-sm uppercase flex items-center justify-center gap-2">
+            💾 Salvar rascunho
+          </button>
+          <button onclick="preSubmitCheck()" id="submitBtnFooter" class="w-full bg-blue-600 text-white font-black py-6 rounded-3xl shadow-xl hover:bg-blue-700 transition active:scale-95 text-lg uppercase flex items-center justify-center gap-3">
+            <span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar avaliação</span>
+          </button>
+          <p class="text-gray-400 text-xs mt-2 uppercase font-bold tracking-widest">Verifique se avaliou todos antes de enviar</p>
         </div>
       </div>
     </section>
+
+    <section id="step3" class="hidden rounded-2xl bg-white shadow-xl p-8 text-center mt-8">
+      <div class="text-5xl mb-4">🏆</div>
+      <h1 class="text-2xl font-black text-gray-800 mb-2">Avaliação enviada</h1>
+      <p class="text-gray-600 text-sm">Suas notas foram registradas para a rodada 2026.2.</p>
+    </section>
   </main>
+
+  <button id="backToTop" onclick="window.scrollTo(0,0)" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl opacity-0 transition-opacity duration-300 z-30" aria-label="Voltar ao topo">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+    </svg>
+  </button>
+
+  <a id="instrBtn" href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank" class="hidden fixed bottom-6 left-5 z-30 rounded-full border-2 border-gray-200 bg-white/95 px-4 py-3 text-xs font-black text-gray-700 shadow-xl backdrop-blur transition active:scale-95">
+    📖 Instruções
+  </a>
+
+  <div id="identityModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
+      <div class="mb-5">
+        <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
+      </div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">Confirmar avaliador</h3>
+      <p class="text-gray-500 mb-4 text-sm leading-relaxed">
+        Você está entrando para votar como <span id="confirmName" class="font-black text-blue-600"></span>?
+      </p>
+
+      <div id="credentialBox" class="text-left mb-5">
+        <p id="credentialModeText" class="text-xs font-bold text-gray-600 mb-2 text-center"></p>
+        <input id="accessCode" type="password" class="w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Código de acesso">
+        <input id="accessCodeConfirm" type="password" class="hidden mt-3 w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Confirmar código de acesso">
+        <p id="accessCodeHint" class="text-[11px] text-gray-400 mt-2 text-center leading-relaxed"></p>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button id="btnConfirmIdentity" onclick="startConfirmedIdentity()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2">
+          <span id="btnConfirmIdentityText">Continuar</span>
+        </button>
+        <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
+          Escolher outro nome
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="draftChoiceModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">💾</div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">Rascunho encontrado</h3>
+      <p id="draftChoiceText" class="text-gray-500 mb-6 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="continueWithDraft()" class="w-full bg-amber-400 text-amber-900 font-black py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
+          Continuar rascunho
+        </button>
+        <button onclick="startWithoutDraft()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Começar do zero
+        </button>
+        <button onclick="cancelDraftChoice()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
+          Escolher outro nome
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">🚩</div>
+      <h3 class="text-xl font-black text-gray-800 mb-2">Avaliação incompleta</h3>
+      <p id="zeroWarningText" class="text-gray-500 mb-7 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Voltar para completar
+        </button>
+        <button onclick="sendIncompleteAnyway()" class="w-full bg-gray-100 text-gray-600 font-black py-4 rounded-2xl hover:bg-gray-200 transition active:scale-95">
+          Enviar incompleto mesmo assim
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
+      <div class="p-5 border-b">
+        <h2 class="font-black text-gray-800 text-lg">Revisar antes de enviar</h2>
+        <p id="summarySubtitle" class="text-xs text-gray-500 font-bold"></p>
+      </div>
+      <div id="summaryList" class="p-4 overflow-y-auto grid gap-2 text-sm"></div>
+      <div class="p-4 border-t grid grid-cols-2 gap-3">
+        <button onclick="closeSummaryModal()" class="rounded-2xl bg-gray-100 text-gray-700 py-3 font-black">Voltar</button>
+        <button onclick="executeSubmit()" class="rounded-2xl bg-green-500 text-white py-3 font-black">Confirmar e enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[60] items-center justify-center text-white text-center p-6">
+    <div>
+      <div class="loader mb-4" style="width:42px;height:42px;border-width:5px"></div>
+      <p class="font-black text-lg">Salvando avaliação...</p>
+    </div>
+  </div>
+
+<script>
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+  const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
+  const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
+  const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
+
+  let atletas = [];
+  let currentEvaluator = '';
+  let currentFilter = 'TODOS';
+  let draftSaveTimer = null;
+  let lastDraftHash = '';
+  let hasUnsavedChanges = false;
+  let sessionToken = '';
+  let credentialExists = false;
+  let pendingDraftState = null;
+  let pendingDraftSavedAt = null;
+  let pendingDraftEvaluator = '';
+
+  const sel = document.getElementById('evaluatorName');
+
+  function isConfigured() { return APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('COLE_AQUI'); }
+  function fallbackPhoto(nome) { return DEFAULT_FOTO + encodeURIComponent(nome || 'atleta'); }
+  function athletePhoto(nome) {
+    const a = atletas.find(x => x.nome === nome);
+    return (a && a.fotoUrl) ? a.fotoUrl : fallbackPhoto(nome);
+  }
+  function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G' || /goleir/i.test(a.nome || ''); }
+  function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
+  function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+  function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function createNonce() { return Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2); }
+  function tokenParam() { return `token=${encodeURIComponent(sessionToken)}`; }
+
+  function showToast(msg, type = 'info', duration = 3200) {
+    const wrap = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerText = msg;
+    wrap.appendChild(toast);
+    setTimeout(() => toast.remove(), duration);
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function apiGet(params) {
+    if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
+
+    return new Promise((resolve, reject) => {
+      const callbackName = '__avaliacaoAtletasJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const sep = params && params.length ? '&' : '';
+      const url = `${APPS_SCRIPT_URL}?${params || ''}${sep}callback=${callbackName}&_=${Date.now()}`;
+      const script = document.createElement('script');
+
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
+      }, 20000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[callbackName] = data => {
+        cleanup();
+        if (data && data.error) reject(new Error(data.error));
+        else resolve(data || {});
+      };
+
+      script.onerror = () => {
+        cleanup();
+        reject(new Error('Falha ao carregar dados via JSONP.'));
+      };
+
+      script.src = url;
+      document.body.appendChild(script);
+    });
+  }
+
+  async function apiPost(payload) {
+    if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
+
+    // POST por formulário/iframe. Esse método evita CORS e é mais confiável
+    // para Apps Script do que fetch(..., { mode:'no-cors' }) em alguns navegadores.
+    await postViaHiddenForm(payload);
+
+    if (payload.action === 'auth' || payload.action === 'saveDraft' || payload.action === 'clearDraft') {
+      return { status:'sucesso', formPost:true };
+    }
+
+    if (payload.avaliador && Array.isArray(payload.votos)) {
+      await wait(1800);
+      const check = await apiGet(`check=${encodeURIComponent(payload.avaliador)}&${tokenParam()}`);
+      if (check.exists) return { status:'sucesso', formPost:true };
+      throw new Error('O envio foi disparado, mas não foi possível confirmar a gravação. Verifique a aba Controle antes de reenviar.');
+    }
+
+    return { status:'sucesso', formPost:true };
+  }
+
+  function postViaHiddenForm(payload) {
+    return new Promise((resolve, reject) => {
+      const frameName = 'appsScriptPostFrame_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const iframe = document.createElement('iframe');
+      const form = document.createElement('form');
+      const input = document.createElement('input');
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          // Mesmo sem evento load, o POST costuma ter sido enviado.
+          // A confirmação real ocorre depois via authStatus/check.
+          resolve({ status:'sucesso', timeoutFallback:true });
+        }
+      }, 5000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        setTimeout(() => {
+          if (form.parentNode) form.parentNode.removeChild(form);
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 100);
+      }
+
+      iframe.name = frameName;
+      iframe.style.display = 'none';
+      iframe.onload = () => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          resolve({ status:'sucesso', loaded:true });
+        }
+      };
+
+      form.method = 'POST';
+      form.action = APPS_SCRIPT_URL;
+      form.target = frameName;
+      form.style.display = 'none';
+      form.enctype = 'application/x-www-form-urlencoded';
+
+      input.type = 'hidden';
+      input.name = 'payload';
+      input.value = JSON.stringify(payload);
+      form.appendChild(input);
+
+      document.body.appendChild(iframe);
+      document.body.appendChild(form);
+
+      try {
+        form.submit();
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(new Error('Falha ao enviar formulário ao Apps Script.'));
+        }
+      }
+    });
+  }
+
+  async function waitForAuthStatus(nonce) {
+    for (let i = 0; i < 24; i++) {
+      const result = await apiGet(`authStatus=${encodeURIComponent(nonce)}`);
+      if (result.status === 'ok') return result;
+      if (result.status === 'erro') throw new Error(result.message || 'Falha na autenticação.');
+      await wait(500);
+    }
+    throw new Error('Não foi possível confirmar o login. Tente novamente.');
+  }
+
+  async function authenticateEvaluator(nome, codigo, createIfMissing) {
+    const result = await apiGet(
+      `auth=1&avaliador=${encodeURIComponent(nome)}&codigo=${encodeURIComponent(codigo)}&createIfMissing=${createIfMissing ? 'true' : 'false'}`
+    );
+
+    if (result.status === 'ok') return result;
+    throw new Error(result.message || 'Falha na autenticação.');
+  }
+
+  async function loadAthletes() {
+    if (!isConfigured()) {
+      document.getElementById('configAlert').classList.remove('hidden');
+      sel.innerHTML = '<option value="">URL do Apps Script não configurada</option>';
+      return;
+    }
+    try {
+      const result = await apiGet('athletes=1');
+      atletas = Array.isArray(result.athletes) ? result.athletes : [];
+      if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
+      sel.innerHTML = '<option value="">-- QUEM ESTÁ AVALIANDO? --</option>';
+      [...atletas].sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(a => {
+        const o = document.createElement('option');
+        o.value = a.nome;
+        o.textContent = a.nome;
+        sel.appendChild(o);
+      });
+      document.getElementById('loadStatus').innerText = `${atletas.length} atletas disponíveis para avaliação.`;
+    } catch (e) {
+      sel.innerHTML = '<option value="">Erro ao carregar atletas</option>';
+      document.getElementById('loadStatus').innerText = e.message || 'Falha ao carregar dados.';
+      showToast(e.message || 'Erro ao carregar atletas.', 'error', 6000);
+    }
+  }
+
+  window.addEventListener('beforeunload', e => {
+    if (hasUnsavedChanges && currentEvaluator) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  window.addEventListener('scroll', () => {
+    const btn = document.getElementById('backToTop');
+    if (btn) btn.style.opacity = window.scrollY > 400 ? '1' : '0';
+  });
+
+  window.confirmIdentity = async () => {
+    const name = sel.value;
+    if (!name) { showToast('Selecione seu nome primeiro.', 'warning'); return; }
+
+    const enterBtn = document.getElementById('enterBtn');
+    const enterText = document.getElementById('enterBtnText');
+    enterBtn.disabled = true;
+    enterText.innerHTML = '<span class="loader"></span> Verificando...';
+
+    try {
+      const cred = await apiGet(`credentialStatus=${encodeURIComponent(name)}`);
+      credentialExists = !!cred.exists;
+
+      document.getElementById('confirmName').innerText = name;
+      const photo = document.getElementById('confirmPhoto');
+      photo.src = athletePhoto(name);
+      photo.onerror = () => { photo.onerror = null; photo.src = fallbackPhoto(name); };
+
+      const code = document.getElementById('accessCode');
+      const codeConfirm = document.getElementById('accessCodeConfirm');
+      code.value = '';
+      codeConfirm.value = '';
+      codeConfirm.classList.toggle('hidden', credentialExists);
+
+      document.getElementById('credentialModeText').innerText = credentialExists
+        ? 'Digite seu código de acesso para continuar.'
+        : 'Primeiro acesso: crie um código de acesso para proteger suas notas.';
+
+      document.getElementById('accessCodeHint').innerText = credentialExists
+        ? 'Use o código criado no primeiro acesso.'
+        : 'Guarde este código. Ele será necessário para acessar seus rascunhos e notas depois.';
+
+      document.getElementById('btnConfirmIdentityText').innerText = credentialExists
+        ? 'Entrar'
+        : 'Criar código e entrar';
+
+      const modal = document.getElementById('identityModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => code.focus(), 100);
+    } catch (e) {
+      showToast(e.message || 'Erro ao verificar credencial.', 'error', 6000);
+    } finally {
+      enterBtn.disabled = false;
+      enterText.innerText = 'ENTRAR EM CAMPO';
+    }
+  };
+
+  window.closeIdentityModal = () => {
+    const modal = document.getElementById('identityModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.closeDraftChoiceModal = () => {
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.cancelDraftChoice = () => {
+    closeDraftChoiceModal();
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+    sessionToken = '';
+  };
+
+  function countCompletedInState(state) {
+    if (!state || typeof state !== 'object') return 0;
+    return Object.values(state).filter(v =>
+      v &&
+      v.pos &&
+      v.notaTouched === 'true' && Number(v.nota) > 0 &&
+      v.velTouched === 'true' && Number(v.vel) > 0 &&
+      v.movTouched === 'true' && Number(v.mov) > 0
+    ).length;
+  }
+
+  function formatDraftSavedAt(savedAt) {
+    const d = savedAt ? new Date(savedAt) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  }
+
+  function openDraftChoiceModal(name, draft, savedAt) {
+    pendingDraftEvaluator = name;
+    pendingDraftState = draft;
+    pendingDraftSavedAt = savedAt || null;
+
+    const completed = countCompletedInState(draft);
+    const hm = formatDraftSavedAt(savedAt);
+    const savedText = hm ? ` salvo às ${hm}` : '';
+
+    document.getElementById('draftChoiceText').innerText =
+      `Existe um rascunho${savedText} com ${completed} atleta(s) já avaliado(s). Você pode continuar de onde parou ou ignorar esse rascunho e começar do zero.`;
+
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  window.continueWithDraft = () => {
+    if (!pendingDraftEvaluator || !pendingDraftState) {
+      closeDraftChoiceModal();
+      showToast('Rascunho não encontrado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    closeDraftChoiceModal();
+    beginSession(pendingDraftEvaluator, pendingDraftState, false);
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+  };
+
+  window.startWithoutDraft = async () => {
+    if (!pendingDraftEvaluator) {
+      closeDraftChoiceModal();
+      showToast('Avaliador não identificado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    const name = pendingDraftEvaluator;
+
+    try {
+      await apiPost({ action:'clearDraft', avaliador:name, sessionToken });
+      showToast('Rascunho anterior ignorado.', 'info');
+    } catch (e) {
+      showToast('Não foi possível limpar o rascunho anterior, mas a votação será iniciada do zero.', 'warning', 4500);
+    }
+
+    closeDraftChoiceModal();
+    beginSession(name, null, false);
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+  };
+
+  window.startConfirmedIdentity = async () => {
+    const name = sel.value;
+    const code = document.getElementById('accessCode').value;
+    const codeConfirm = document.getElementById('accessCodeConfirm').value;
+
+    if (!name) { closeIdentityModal(); showToast('Selecione seu nome primeiro.', 'warning'); return; }
+    if (!code || code.length < 4) { showToast('O código deve ter pelo menos 4 caracteres.', 'warning'); return; }
+    if (!credentialExists && code !== codeConfirm) { showToast('A confirmação do código não confere.', 'warning'); return; }
+
+    const btn = document.getElementById('btnConfirmIdentity');
+    const txt = document.getElementById('btnConfirmIdentityText');
+    btn.disabled = true;
+    txt.innerHTML = '<span class="loader"></span> Autenticando...';
+
+    try {
+      const auth = await authenticateEvaluator(name, code, !credentialExists);
+      sessionToken = auth.sessionToken || '';
+      if (!sessionToken) throw new Error('Token de sessão não recebido.');
+
+      const dup = await apiGet(`check=${encodeURIComponent(name)}&${tokenParam()}`);
+      if (dup.exists) {
+        showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
+        return;
+      }
+
+      const draft = await apiGet(`draft=${encodeURIComponent(name)}&${tokenParam()}`);
+
+      if (draft.draft) {
+        closeIdentityModal();
+        openDraftChoiceModal(name, draft.draft, draft.savedAt || null);
+        return;
+      }
+
+      let state = null;
+      let usedDefault = false;
+      const defaults = await apiGet(`defaults=${encodeURIComponent(name)}&${tokenParam()}`);
+      if (defaults.defaults && Object.keys(defaults.defaults).length) {
+        state = defaults.defaults;
+        usedDefault = true;
+      }
+
+      closeIdentityModal();
+      beginSession(name, state, usedDefault);
+    } catch (e) {
+      sessionToken = '';
+      showToast(e.message || 'Erro ao iniciar votação.', 'error', 6500);
+    } finally {
+      btn.disabled = false;
+      txt.innerText = credentialExists ? 'Entrar' : 'Criar código e entrar';
+    }
+  };
+
+  function beginSession(name, initialState = null, usedDefault = false) {
+    currentEvaluator = name;
+    lastDraftHash = '';
+    hasUnsavedChanges = false;
+    document.getElementById('displayEvaluator').textContent = name;
+    const hp = document.getElementById('headerEvaluatorPhoto');
+    hp.src = athletePhoto(name);
+    hp.onerror = () => { hp.onerror = null; hp.src = fallbackPhoto(name); };
+    document.getElementById('step1').classList.add('hidden');
+    document.getElementById('step2').classList.remove('hidden');
+    document.getElementById('defaultBanner').classList.toggle('hidden', !usedDefault);
+    renderAthletesList(name);
+    if (initialState) applyState(initialState, usedDefault ? 'default' : 'draft');
+    else hideDraftBar();
+    updateProgress();
+    fetchVoterCount();
+    const instr = document.getElementById('instrBtn');
+    if (instr) instr.classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function metricLabels(a) {
+    if (isGoalkeeper(a)) {
+      return {
+        nota: ['🧤 Técnica de Goleiro', 'Defesa, reposição, saída do gol e segurança técnica.'],
+        vel: ['⚡ Reflexo / Agilidade', 'Reflexo, tempo de reação e agilidade em defesas curtas.'],
+        mov: ['📍 Posicionamento', 'Colocação, leitura do lance e cobertura do espaço.']
+      };
+    }
+    return {
+      nota: ['⚽ Nota Técnica', 'Passe, domínio de bola, drible e finalização.'],
+      vel: ['🏃 Velocidade', 'Agilidade, arranque inicial e velocidade em tiros curtos.'],
+      mov: ['🔄 Movimentação', 'Leitura de jogo, ocupação de espaços e ajuda tática.']
+    };
+  }
+
+  function renderAthletesList(evaluator) {
+    const playersContainer = document.getElementById('playersList');
+    const goalkeepersContainer = document.getElementById('goalkeepersList');
+
+    const list = atletas.filter(a => a.nome !== evaluator);
+    const players = list
+      .filter(a => !isGoalkeeper(a))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const goalkeepers = list
+      .filter(a => isGoalkeeper(a))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    playersContainer.innerHTML = players.map(renderAthleteCard).join('');
+    goalkeepersContainer.innerHTML = goalkeepers.map(renderAthleteCard).join('');
+
+    document.getElementById('playersCount').innerText = `${players.length} jogadores para avaliar`;
+    document.getElementById('goalkeepersCount').innerText = `${goalkeepers.length} goleiros para avaliar`;
+    updateSectionVisibility();
+  }
+
+  function renderAthleteCard(a) {
+    const goalie = isGoalkeeper(a);
+    const labels = metricLabels(a);
+    const posButtons = goalie
+      ? `<button class="pos-btn selected-G" data-val="G" type="button">🧤 GOL</button>`
+      : ['D','M','A'].map(p => `<button class="pos-btn" data-val="${p}" onclick="selectPos(this)" type="button">${POS_ICON[p]} ${POS_LABEL[p]}</button>`).join('');
+    const initialPos = goalie ? 'G' : '';
+    const basePos = goalie ? 'G' : '';
+
+    return `
+      <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${escapeHtml(a.nome)}" data-pos="${initialPos}" data-base-pos="${basePos}" data-goalie="${goalie ? 'true' : 'false'}">
+        <div class="flex items-center gap-4 mb-5">
+          <img src="${escapeHtml(athletePhoto(a.nome))}" alt="" class="athlete-photo" onerror="this.onerror=null; this.src='${fallbackPhoto(a.nome)}'">
+          <div class="flex-1 min-w-0">
+            <h3 class="font-black text-gray-800 text-lg leading-tight mb-2 truncate">${escapeHtml(a.nome)}</h3>
+            <div class="flex gap-2">${posButtons}</div>
+          </div>
+          <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">🏆</div>
+        </div>
+        <div class="space-y-5">
+          <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+            <div class="flex justify-between items-center mb-1 gap-2">
+              <span class="text-[11px] uppercase font-black text-gray-500 tracking-wider" title="${escapeHtml(labels.nota[1])}">${labels.nota[0]}</span>
+              <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0</span>
+            </div>
+            <input type="range" class="slider-custom nota" min="0" max="10" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-nota')">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div class="flex justify-between items-center mb-1 gap-2">
+                <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeHtml(labels.vel[1])}">${labels.vel[0]}</span>
+                <span class="val-vel text-green-600 font-black text-xs">0</span>
+              </div>
+              <input type="range" class="slider-custom velocidade" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-vel')">
+            </div>
+            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div class="flex justify-between items-center mb-1 gap-2">
+                <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeHtml(labels.mov[1])}">${labels.mov[0]}</span>
+                <span class="val-mov text-purple-600 font-black text-xs">0</span>
+              </div>
+              <input type="range" class="slider-custom movimentacao" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-mov')">
+            </div>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function selectPos(btn) {
+    const card = btn.closest('.athlete-card');
+    card.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected-D','selected-M','selected-A','selected-G'));
+    btn.classList.add(`selected-${btn.dataset.val}`);
+    card.dataset.pos = btn.dataset.val;
+    checkCompletude(card);
+    filterAthletes();
+    scheduleDraftSave();
+  }
+
+  function syncValues(input, labelClass) {
+    input.parentElement.querySelector(labelClass).innerText = score(input.value);
+    input.dataset.touched = 'true';
+    checkCompletude(input.closest('.athlete-card'));
+    scheduleDraftSave();
+  }
+
+  function checkCompletude(card) {
+    const nEl = card.querySelector('.nota');
+    const vEl = card.querySelector('.velocidade');
+    const mEl = card.querySelector('.movimentacao');
+    const ok = card.dataset.pos !== '' && nEl.dataset.touched === 'true' && Number(nEl.value) > 0 && vEl.dataset.touched === 'true' && Number(vEl.value) > 0 && mEl.dataset.touched === 'true' && Number(mEl.value) > 0;
+    card.classList.toggle('card-evaluated', ok);
+    card.querySelector('.status-icon').classList.toggle('hidden', !ok);
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const cards = document.querySelectorAll('.athlete-card');
+    const total = cards.length;
+    const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
+    const pct = total ? (evaluated / total) * 100 : 0;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressText').innerText = `${evaluated} / ${total} CONCLUÍDOS`;
+    const msg = document.getElementById('motivationalMessage');
+    msg.innerText = pct === 100 ? 'LISTA COMPLETA' : pct >= 70 ? 'RETA FINAL' : pct >= 35 ? 'BOM RITMO' : 'COMECE A REVISÃO';
+    document.getElementById('submitBtnHeader').classList.toggle('hidden', pct !== 100 || total === 0);
+    const footerIcon = document.getElementById('footerBtnIcon');
+    const footerText = document.getElementById('footerBtnText');
+    if (footerIcon && footerText) {
+      footerIcon.innerText = pct === 100 ? '✅' : '📋';
+      footerText.innerText = pct === 100 ? 'Finalizar avaliação' : 'Finalizar avaliação';
+    }
+  }
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      const active = btn.dataset.filter === filter;
+      btn.classList.toggle('bg-blue-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('bg-white', !active);
+      btn.classList.toggle('text-gray-500', !active);
+    });
+    filterAthletes();
+  }
+
+  function filterAthletes() {
+    const q = document.getElementById('searchAthlete').value.toLowerCase();
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const matchName = card.dataset.name.toLowerCase().includes(q);
+      const matchFilter = currentFilter === 'TODOS' || card.dataset.pos === currentFilter || card.dataset.basePos === currentFilter;
+      card.classList.toggle('hidden', !(matchName && matchFilter));
+    });
+    updateSectionVisibility();
+  }
+
+  function updateSectionVisibility() {
+    ['players', 'goalkeepers'].forEach(prefix => {
+      const section = document.getElementById(`${prefix}Section`);
+      const list = document.getElementById(`${prefix}List`);
+      if (!section || !list) return;
+      const visibleCards = Array.from(list.querySelectorAll('.athlete-card')).filter(card => !card.classList.contains('hidden'));
+      section.classList.toggle('hidden', visibleCards.length === 0);
+    });
+  }
+
+  function collectState() {
+    const state = {};
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+      state[card.dataset.name] = {
+        pos: card.dataset.pos,
+        nota: nEl.value, notaTouched: nEl.dataset.touched,
+        vel: vEl.value, velTouched: vEl.dataset.touched,
+        mov: mEl.value, movTouched: mEl.dataset.touched
+      };
+    });
+    return state;
+  }
+
+  function applyState(state, source = 'draft') {
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const d = state[card.dataset.name];
+      if (!d) return;
+      const pos = String(d.pos || card.dataset.pos || '').toUpperCase();
+      if (pos) {
+        card.dataset.pos = pos;
+        card.querySelectorAll('.pos-btn').forEach(b => {
+          b.classList.remove('selected-D','selected-M','selected-A','selected-G');
+          if (b.dataset.val === pos) b.classList.add(`selected-${pos}`);
+        });
+      }
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+      nEl.value = clamp(d.nota, 0, 10); nEl.dataset.touched = d.notaTouched || 'true';
+      vEl.value = clamp(d.vel, 0, 5); vEl.dataset.touched = d.velTouched || 'true';
+      mEl.value = clamp(d.mov, 0, 5); mEl.dataset.touched = d.movTouched || 'true';
+      card.querySelector('.val-nota').innerText = score(nEl.value);
+      card.querySelector('.val-vel').innerText = score(vEl.value);
+      card.querySelector('.val-mov').innerText = score(mEl.value);
+      checkCompletude(card);
+    });
+    if (source === 'draft') showDraftBar();
+    else hideDraftBar();
+  }
+
+  function showDraftBar() {
+    document.getElementById('draftBar').classList.remove('hidden');
+    document.getElementById('draftStatus').innerText = `Rascunho salvo para ${currentEvaluator}`;
+  }
+  function hideDraftBar() { document.getElementById('draftBar').classList.add('hidden'); }
+
+  function scheduleDraftSave() {
+    if (!sessionToken) return;
+    hasUnsavedChanges = true;
+    const hash = JSON.stringify(collectState());
+    if (hash === lastDraftHash) return;
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraft, 1800);
+  }
+
+  async function saveDraft() {
+    if (!currentEvaluator || !sessionToken) return;
+    try {
+      const state = collectState();
+      await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
+      lastDraftHash = JSON.stringify(state);
+      hasUnsavedChanges = false;
+      showDraftBar();
+    } catch (e) {
+      showToast(`Rascunho não salvo: ${e.message}`, 'warning', 5000);
+    }
+  }
+
+  window.saveDraftManual = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    const btn = document.getElementById('saveDraftBtn');
+    const oldText = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
+    try {
+      await saveDraft();
+      showToast('Rascunho salvo com sucesso.', 'success');
+    } catch (e) {
+      showToast(e.message || 'Erro ao salvar rascunho.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = oldText || '💾 Salvar rascunho'; }
+    }
+  };
+
+  window.clearDraft = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    try {
+      await apiPost({ action:'clearDraft', avaliador:currentEvaluator, sessionToken });
+      hideDraftBar();
+      showToast('Rascunho removido.', 'success');
+    } catch (e) { showToast(e.message || 'Erro ao limpar rascunho.', 'error'); }
+  };
+
+  async function fetchVoterCount() {
+    try {
+      const result = await apiGet('count=1');
+      if (result.count !== undefined) {
+        const el = document.getElementById('voterCount');
+        el.innerText = `${result.count} já votaram em 2026.2`;
+        el.classList.remove('hidden');
+      }
+    } catch { }
+  }
+
+  function getIncompleteCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+  }
+
+  function getCompletedCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => c.classList.contains('card-evaluated'));
+  }
+
+  function highlightIncompleteCards() {
+    const incomplete = getIncompleteCards();
+    if (!incomplete.length) return false;
+    incomplete[0].scrollIntoView({ behavior:'smooth', block:'center' });
+    incomplete.forEach(card => {
+      card.classList.remove('card-error'); void card.offsetWidth; card.classList.add('card-error');
+      setTimeout(() => card.classList.remove('card-error'), 1800);
+    });
+    return true;
+  }
+
+  function openZeroModal(incompleteCount, completedCount) {
+    const modal = document.getElementById('zeroWarningModal');
+    const text = document.getElementById('zeroWarningText');
+    const total = document.querySelectorAll('.athlete-card').length;
+
+    text.innerHTML = `Você avaliou <strong>${completedCount}</strong> de <strong>${total}</strong> atletas. Ainda faltam <strong>${incompleteCount}</strong> avaliação(ões).<br><br>Você pode voltar para completar ou enviar apenas as avaliações preenchidas.`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    highlightIncompleteCards();
+  }
+
+  window.closeZeroModal = () => {
+    const modal = document.getElementById('zeroWarningModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.sendIncompleteAnyway = () => {
+    closeZeroModal();
+    showSummaryModal(true);
+  };
+
+  window.preSubmitCheck = () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+
+    const incompleteCount = getIncompleteCards().length;
+    const completedCount = getCompletedCards().length;
+
+    if (completedCount === 0) {
+      highlightIncompleteCards();
+      showToast('Nenhuma avaliação completa para enviar.', 'warning', 4500);
+      return;
+    }
+
+    if (incompleteCount > 0) {
+      openZeroModal(incompleteCount, completedCount);
+      return;
+    }
+
+    showSummaryModal(false);
+  };
+
+  function showSummaryModal(incompleteSubmission = false) {
+    const cards = getCompletedCards();
+    const total = document.querySelectorAll('.athlete-card').length;
+    const incompleteCount = total - cards.length;
+
+    document.getElementById('summarySubtitle').innerText = incompleteSubmission
+      ? `${cards.length} avaliações serão enviadas; ${incompleteCount} ficarão sem resposta`
+      : `${cards.length} atletas avaliados`;
+
+    document.getElementById('summaryList').innerHTML = cards.map(card => {
+      const pos = card.dataset.pos;
+      return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-green-50 border border-green-100 gap-3">
+        <div class="flex items-center gap-2 overflow-hidden">
+          <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">${POS_LABEL[pos] || '?'}</span>
+          <span class="font-semibold text-gray-800 text-xs truncate">${escapeHtml(card.dataset.name)}</span>
+        </div>
+        <div class="flex gap-2 text-[10px] font-black flex-shrink-0">
+          <span>T:${score(card.querySelector('.nota').value)}</span>
+          <span>V:${score(card.querySelector('.velocidade').value)}</span>
+          <span>M:${score(card.querySelector('.movimentacao').value)}</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    if (incompleteSubmission && incompleteCount > 0) {
+      document.getElementById('summaryList').insertAdjacentHTML('afterbegin',
+        `<div class="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-800 leading-relaxed">
+          Envio incompleto: somente os atletas com avaliação completa serão registrados. Os demais não serão enviados.
+        </div>`
+      );
+    }
+
+    const modal = document.getElementById('summaryModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  window.closeSummaryModal = () => {
+    const modal = document.getElementById('summaryModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.executeSubmit = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    closeSummaryModal();
+    const overlay = document.getElementById('sendingOverlay');
+    overlay.classList.remove('hidden'); overlay.classList.add('flex');
+    const votos = getCompletedCards().map(card => ({
+      atleta: card.dataset.name,
+      posicao: card.dataset.pos,
+      nota: score(card.querySelector('.nota').value),
+      velocidade: score(card.querySelector('.velocidade').value),
+      movimentacao: score(card.querySelector('.movimentacao').value)
+    }));
+    try {
+      clearTimeout(draftSaveTimer);
+      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });
+      hasUnsavedChanges = false;
+      overlay.classList.add('hidden'); overlay.classList.remove('flex');
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step3').classList.remove('hidden');
+      const instr = document.getElementById('instrBtn');
+      if (instr) instr.classList.add('hidden');
+      window.scrollTo(0,0);
+    } catch (e) {
+      overlay.classList.add('hidden'); overlay.classList.remove('flex');
+      showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);
+    }
+  };
+
+  loadAthletes();
+</script>
 </body>
 </html>
