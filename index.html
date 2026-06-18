@@ -300,6 +300,14 @@
   function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
   function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function stableStringify(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+  function draftStateHash(state) { return stableStringify(state || {}); }
   function createNonce() { return Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2); }
   function tokenParam() { return `token=${encodeURIComponent(sessionToken)}`; }
 
@@ -936,23 +944,61 @@
   function scheduleDraftSave() {
     if (!sessionToken) return;
     hasUnsavedChanges = true;
-    const hash = JSON.stringify(collectState());
+    const hash = draftStateHash(collectState());
     if (hash === lastDraftHash) return;
     clearTimeout(draftSaveTimer);
-    draftSaveTimer = setTimeout(saveDraft, 1800);
+    draftSaveTimer = setTimeout(() => saveDraftWithVerification(3), 1800);
+  }
+
+  async function verifyDraftSaved(expectedHash) {
+    await wait(700);
+    const result = await apiGet(`draft=${encodeURIComponent(currentEvaluator)}&${tokenParam()}`);
+    if (!result || !result.draft) return false;
+    return draftStateHash(result.draft) === expectedHash;
+  }
+
+  async function saveDraftWithVerification(retries = 3) {
+    if (!currentEvaluator || !sessionToken) return false;
+
+    let lastError = '';
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      const state = collectState();
+      const expectedHash = draftStateHash(state);
+
+      if (expectedHash === lastDraftHash) {
+        hasUnsavedChanges = false;
+        showDraftBar();
+        return true;
+      }
+
+      try {
+        await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
+
+        const confirmed = await verifyDraftSaved(expectedHash);
+        if (confirmed) {
+          lastDraftHash = expectedHash;
+          hasUnsavedChanges = false;
+          showDraftBar();
+          return true;
+        }
+
+        lastError = 'O rascunho foi enviado, mas a leitura de confirmação ainda não corresponde ao estado atual.';
+      } catch (e) {
+        lastError = e.message || 'Falha ao salvar rascunho.';
+      }
+
+      if (attempt < retries) {
+        await wait(900 * attempt);
+      }
+    }
+
+    hasUnsavedChanges = true;
+    showToast(`Rascunho não confirmado: ${lastError}`, 'warning', 6000);
+    return false;
   }
 
   async function saveDraft() {
-    if (!currentEvaluator || !sessionToken) return;
-    try {
-      const state = collectState();
-      await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
-      lastDraftHash = JSON.stringify(state);
-      hasUnsavedChanges = false;
-      showDraftBar();
-    } catch (e) {
-      showToast(`Rascunho não salvo: ${e.message}`, 'warning', 5000);
-    }
+    return saveDraftWithVerification(3);
   }
 
   window.saveDraftManual = async () => {
@@ -961,8 +1007,8 @@
     const oldText = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
     try {
-      await saveDraft();
-      showToast('Rascunho salvo com sucesso.', 'success');
+      const ok = await saveDraftWithVerification(3);
+      if (ok) showToast('Rascunho salvo e confirmado com sucesso.', 'success');
     } catch (e) {
       showToast(e.message || 'Erro ao salvar rascunho.', 'error');
     } finally {
