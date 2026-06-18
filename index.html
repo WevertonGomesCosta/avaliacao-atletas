@@ -62,7 +62,7 @@
         <div class="max-w-4xl mx-auto p-3 md:p-4">
           <div class="flex justify-between items-center text-white mb-3 gap-3">
             <div class="flex items-center gap-3 overflow-hidden">
-              <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.src=DEFAULT_FOTO + encodeURIComponent(currentEvaluator)">
+              <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(currentEvaluator)">
               <div class="overflow-hidden">
                 <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-0.5">Avaliador</h2>
                 <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
@@ -92,7 +92,7 @@
 
       <div id="listWrapper" class="pt-36 md:pt-40">
         <div id="defaultBanner" class="hidden mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-          As notas que você registrou na primeira avaliação foram carregadas como ponto de partida. Confira cada atleta e atualize somente o que mudou para esta nova rodada.
+          As notas que você registrou na primeira avaliação foram carregadas como ponto de partida.
         </div>
 
         <div class="sticky top-[130px] md:top-[140px] z-20 mb-4 rounded-2xl bg-white p-3 shadow border border-gray-100">
@@ -120,7 +120,7 @@
   <div id="identityModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
       <div class="mb-5">
-        <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
+        <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
       </div>
       <h3 class="text-2xl font-black text-gray-800 mb-2">Confirmar avaliador</h3>
       <p class="text-gray-500 mb-6 text-sm leading-relaxed">
@@ -174,7 +174,11 @@
   const sel = document.getElementById('evaluatorName');
 
   function isConfigured() { return APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('COLE_AQUI'); }
-  function athletePhoto(nome) { return `fotos/${nome}.jpeg`; }
+  function fallbackPhoto(nome) { return DEFAULT_FOTO + encodeURIComponent(nome || 'atleta'); }
+  function athletePhoto(nome) {
+    const a = atletas.find(x => x.nome === nome);
+    return (a && a.fotoUrl) ? a.fotoUrl : fallbackPhoto(nome);
+  }
   function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G' || /goleir/i.test(a.nome || ''); }
   function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
   function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
@@ -292,7 +296,7 @@
     document.getElementById('confirmName').innerText = name;
     const photo = document.getElementById('confirmPhoto');
     photo.src = athletePhoto(name);
-    photo.onerror = () => { photo.src = DEFAULT_FOTO + encodeURIComponent(name); };
+    photo.onerror = () => { photo.onerror = null; photo.src = fallbackPhoto(name); };
 
     const modal = document.getElementById('identityModal');
     modal.classList.remove('hidden');
@@ -350,7 +354,7 @@
     document.getElementById('displayEvaluator').textContent = name;
     const hp = document.getElementById('headerEvaluatorPhoto');
     hp.src = athletePhoto(name);
-    hp.onerror = () => { hp.src = DEFAULT_FOTO + encodeURIComponent(name); };
+    hp.onerror = () => { hp.onerror = null; hp.src = fallbackPhoto(name); };
     document.getElementById('step1').classList.add('hidden');
     document.getElementById('step2').classList.remove('hidden');
     document.getElementById('defaultBanner').classList.toggle('hidden', !usedDefault);
@@ -379,19 +383,27 @@
 
   function renderAthletesList(evaluator) {
     const container = document.getElementById('athletesList');
-    const list = atletas.filter(a => a.nome !== evaluator);
+    const list = atletas
+      .filter(a => a.nome !== evaluator)
+      .sort((a, b) => {
+        const ga = isGoalkeeper(a);
+        const gb = isGoalkeeper(b);
+        if (ga !== gb) return ga ? -1 : 1;
+        return a.nome.localeCompare(b.nome, 'pt-BR');
+      });
+
     container.innerHTML = list.map(a => {
-      const pos = String(a.posicao || '').toUpperCase();
       const goalie = isGoalkeeper(a);
       const labels = metricLabels(a);
       const posButtons = goalie
         ? `<button class="pos-btn selected-G" data-val="G" type="button">🧤 GOL</button>`
-        : ['D','M','A'].map(p => `<button class="pos-btn ${pos === p ? `selected-${p}` : ''}" data-val="${p}" onclick="selectPos(this)" type="button">${POS_ICON[p]} ${POS_LABEL[p]}</button>`).join('');
-      const initialPos = goalie ? 'G' : (['D','M','A'].includes(pos) ? pos : '');
+        : ['D','M','A'].map(p => `<button class="pos-btn" data-val="${p}" onclick="selectPos(this)" type="button">${POS_ICON[p]} ${POS_LABEL[p]}</button>`).join('');
+      const initialPos = goalie ? 'G' : '';
+      const basePos = goalie ? 'G' : '';
       return `
-        <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${escapeHtml(a.nome)}" data-pos="${initialPos}" data-base-pos="${initialPos}" data-goalie="${goalie ? 'true' : 'false'}">
+        <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${escapeHtml(a.nome)}" data-pos="${initialPos}" data-base-pos="${basePos}" data-goalie="${goalie ? 'true' : 'false'}">
           <div class="flex items-center gap-4 mb-5">
-            <img src="${escapeHtml(athletePhoto(a.nome))}" alt="" class="athlete-photo" onerror="this.src='${DEFAULT_FOTO + encodeURIComponent(a.nome)}'">
+            <img src="${escapeHtml(athletePhoto(a.nome))}" alt="" class="athlete-photo" onerror="this.onerror=null; this.src='${fallbackPhoto(a.nome)}'">
             <div class="flex-1 min-w-0">
               <h3 class="font-black text-gray-800 text-lg leading-tight mb-2 truncate">${escapeHtml(a.nome)}</h3>
               <div class="flex gap-2">${posButtons}</div>
