@@ -636,10 +636,29 @@ function countCurrentRoundVotes_() {
 // ─────────────────────────────────────────────────────────────
 
 function parsePostData_(e) {
-  if (e && e.postData && e.postData.contents) {
-    try { return JSON.parse(e.postData.contents); }
-    catch (err) { throw new Error('JSON inválido no corpo da requisição.'); }
+  if (e && e.parameter && e.parameter.payload) {
+    try { return JSON.parse(e.parameter.payload); }
+    catch (err) { throw new Error('JSON inválido no campo payload.'); }
   }
+
+  if (e && e.postData && e.postData.contents) {
+    var contents = String(e.postData.contents || '');
+
+    try { return JSON.parse(contents); }
+    catch (errJson) {
+      // Compatibilidade com POST enviado como application/x-www-form-urlencoded.
+      if (contents.indexOf('payload=') === 0) {
+        try {
+          var encoded = contents.replace(/^payload=/, '').replace(/\+/g, ' ');
+          return JSON.parse(decodeURIComponent(encoded));
+        } catch (errForm) {
+          throw new Error('JSON inválido no corpo form-urlencoded.');
+        }
+      }
+      throw new Error('JSON inválido no corpo da requisição.');
+    }
+  }
+
   return (e && e.parameter) ? e.parameter : {};
 }
 
