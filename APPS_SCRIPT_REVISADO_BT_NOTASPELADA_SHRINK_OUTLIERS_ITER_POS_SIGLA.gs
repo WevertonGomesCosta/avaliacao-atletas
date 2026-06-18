@@ -11,11 +11,149 @@
 var MAX_VOTOS_POR_ENVIO = 200;
 var POSICOES_VALIDAS    = { D: true, M: true, A: true };
 
+/** Normaliza posição para sigla: A, M ou D (aceita texto e variações). */
+function normalizarPosicao_(pos) {
+  if (pos === null || pos === undefined) return "";
+  var s = String(pos).trim();
+  if (!s) return "";
+  s = s.toLowerCase();
+  // remove acentos básicos
+  s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+
+  // aceita já sigla
+  if (s === 'a' || s === 'atacante' || s === 'ata' || s === 'forward') return 'A';
+  if (s === 'm' || s === 'meia' || s === 'meio' || s === 'mid' || s === 'meio-campo' || s === 'meiocampo') return 'M';
+  if (s === 'd' || s === 'defensor' || s === 'defesa' || s === 'zagueiro' || s === 'def') return 'D';
+
+  // fallback: primeira letra se for válida
+  var c = s.charAt(0).toUpperCase();
+  return POSICOES_VALIDAS[c] ? c : "";
+}
+
+
 // ─── Estatísticas (escopo global) ─────────────────────────────────
 
 function round2_(n) {
   if (typeof n !== 'number' || isNaN(n)) return 0;
   return Math.round(n * 100) / 100;
+}
+
+/** Converte número respeitando vírgula decimal (pt-BR). */
+function parseNumber_(v) {
+  if (v === null || v === undefined) return NaN;
+  if (typeof v === 'number') return v;
+  var s = String(v).trim();
+  if (!s) return NaN;
+  // troca "4,5" -> "4.5"
+  s = s.replace(/\./g, '').replace(',', '.'); // remove separador de milhar e ajusta decimal
+  var n = Number(s);
+  return isNaN(n) ? NaN : n;
+}
+
+function quantile_(arr, q) {
+  var a = arr.slice().sort(function(x, y) { return x - y; });
+  var pos = (a.length - 1) * q;
+  var base = Math.floor(pos);
+  var rest = pos - base;
+  if (a[base + 1] !== undefined) return a[base] + rest * (a[base + 1] - a[base]);
+  return a[base];
+}
+
+function iqrBounds_(vals, k) {
+  var q1 = quantile_(vals, 0.25);
+  var q3 = quantile_(vals, 0.75);
+  var iqr = q3 - q1;
+  return {
+    q1: q1,
+    q3: q3,
+    iqr: iqr,
+    low: q1 - k * iqr,
+    high: q3 + k * iqr
+  };
+}
+
+/**
+ * Remove outliers por IQR, iterando até estabilizar.
+ * Retorna removidos com os limites usados em cada iteração (diagnóstico).
+ */
+function removerOutliersIQRIterativoDetalhado_(rows, key, k, maxIter, minN) {
+  k = (k === undefined ? 1.5 : k);
+  maxIter = (maxIter === undefined ? 5 : maxIter);
+  minN = (minN === undefined ? 6 : minN);
+
+  var kept = rows.slice();
+  var removed = [];
+
+  for (var it = 0; it < maxIter; it++) {
+    var vals = kept
+      .map(function(r) { return parseNumber_(r[key]); })
+      .filter(function(x) { return isFinite(x); });
+
+    if (vals.length < minN) break;
+
+    var b = iqrBounds_(vals, k);
+
+    var newKept = [];
+    var removedThisIter = [];
+
+    for (var i = 0; i < kept.length; i++) {
+      var v = parseNumber_(kept[i][key]);
+      if (!isFinite(v)) {
+        newKept.push(kept[i]);
+        continue;
+      }
+      if (v < b.low || v > b.high) {
+        removedThisIter.push({
+          row: kept[i],
+          low: b.low,
+          high: b.high,
+          q1: b.q1,
+          q3: b.q3,
+          iqr: b.iqr,
+          iter: it + 1
+        });
+      } else {
+        newKept.push(kept[i]);
+      }
+    }
+
+    if (removedThisIter.length === 0) break;
+
+    removed = removed.concat(removedThisIter);
+    kept = newKept;
+  }
+
+  return { kept: kept, removed: removed };
+}
+
+/**
+ * Remove outliers por IQR iterativo agrupando por atleta.
+ * rows devem ter campo "atleta" e campo numérico em "key".
+ */
+function removerOutliersPorJogadorDetalhado_(rows, key, k, maxIter, minN) {
+  var grupos = {};
+  for (var i = 0; i < rows.length; i++) {
+    var at = String(rows[i].atleta || "");
+    if (!grupos[at]) grupos[at] = [];
+    grupos[at].push(rows[i]);
+  }
+
+  var keptAll = [];
+  var removedAll = [];
+
+  var nomes = Object.keys(grupos);
+  for (var g = 0; g < nomes.length; g++) {
+    var nome = nomes[g];
+    var res = removerOutliersIQRIterativoDetalhado_(grupos[nome], key, k, maxIter, minN);
+    keptAll = keptAll.concat(res.kept);
+    // anexar atleta no diagnóstico (segurança)
+    for (var r = 0; r < res.removed.length; r++) {
+      res.removed[r].atleta = nome;
+    }
+    removedAll = removedAll.concat(res.removed);
+  }
+
+  return { kept: keptAll, removed: removedAll };
 }
 
 function avg_(arr) {
@@ -58,10 +196,12 @@ function modePos_(arr) {
   if (!arr.length) return "";
   var freq = {};
   for (var i = 0; i < arr.length; i++) {
-    var p = arr[i];
+    var p = normalizarPosicao_(arr[i]);
+    if (!p) continue;
     freq[p] = (freq[p] !== undefined ? freq[p] : 0) + 1;
   }
   var keys = Object.keys(freq);
+  if (!keys.length) return "";
   var maxFreq = 0;
   for (var j = 0; j < keys.length; j++) {
     if (freq[keys[j]] > maxFreq) maxFreq = freq[keys[j]];
@@ -70,9 +210,8 @@ function modePos_(arr) {
   for (var k = 0; k < keys.length; k++) {
     if (freq[keys[k]] === maxFreq) winners.push(keys[k]);
   }
-  winners.sort();
-  var label = { D: "Defensor", M: "Meia", A: "Atacante" };
-  return label[winners[0]] || winners[0];
+  winners.sort(); // determinístico
+  return winners[0]; // sempre D/M/A
 }
 
 function stddev_(arr) {
@@ -705,97 +844,70 @@ function gerarDadosFinaisCompletos() {
     Logger.log("Avaliações após exclusão de avaliadores: " + avaliacoesPosExclusao.length);
 
     // -----------------------------------------------------------------
-    // 6. Sobre essas avaliações, aplicar filtro de outliers por IQR
-    // -----------------------------------------------------------------
-    var atletasRestantes = {};
-    for (var v = 0; v < avaliacoesPosExclusao.length; v++) {
-      var av = avaliacoesPosExclusao[v];
-      var at = av.atleta;
-      if (!atletasRestantes[at]) {
-        atletasRestantes[at] = { tecnica: [], velocidade: [], movimentacao: [] };
-      }
-      if (av.nota !== null) atletasRestantes[at].tecnica.push(av.nota);
-      if (av.velocidade !== null) atletasRestantes[at].velocidade.push(av.velocidade);
-      if (av.movimentacao !== null) atletasRestantes[at].movimentacao.push(av.movimentacao);
-    }
+// 6. Sobre essas avaliações, aplicar filtro de outliers por IQR (ITERATIVO)
+//    Importante: após remover outliers, recalcula IQR e verifica novamente,
+//    pois a distribuição muda (especialmente com poucos votos).
+//    Estratégia: remove por atleta e por critério, em sequência (Técnica -> Vel -> Mov).
+// -----------------------------------------------------------------
+var avaliacoesTratadas = avaliacoesPosExclusao.slice();
+var outliers = [];
 
-    function calcularLimitesIQR(arr) {
-      if (arr.length < 4) return { min: -Infinity, max: Infinity };
-      var sorted = arr.slice().sort(function(a, b) { return a - b; });
-      var q1 = sorted[Math.floor(sorted.length * 0.25)];
-      var q3 = sorted[Math.floor(sorted.length * 0.75)];
-      var iqr = q3 - q1;
-      return { min: q1 - 1.5 * iqr, max: q3 + 1.5 * iqr };
-    }
+// 6.1 Técnica (nota)
+var rTec = removerOutliersPorJogadorDetalhado_(avaliacoesTratadas, "nota", 1.5, 5, 6);
+avaliacoesTratadas = rTec.kept;
+for (var o1 = 0; o1 < rTec.removed.length; o1++) {
+  var item1 = rTec.removed[o1];
+  outliers.push({
+    timestamp: item1.row.timestamp,
+    avaliador: item1.row.avaliador,
+    atleta: item1.row.atleta,
+    criterio: "Técnica",
+    valor: item1.row.nota,
+    limiteInf: item1.low,
+    limiteSup: item1.high,
+    iteracao: item1.iter
+  });
+}
 
-    var limites = {};
-    var nomesRestantes = Object.keys(atletasRestantes);
-    for (var ar = 0; ar < nomesRestantes.length; ar++) {
-      var nome = nomesRestantes[ar];
-      var atl = atletasRestantes[nome];
-      limites[nome] = {
-        tecnica: calcularLimitesIQR(atl.tecnica),
-        velocidade: calcularLimitesIQR(atl.velocidade),
-        movimentacao: calcularLimitesIQR(atl.movimentacao)
-      };
-    }
+// 6.2 Velocidade
+var rVel = removerOutliersPorJogadorDetalhado_(avaliacoesTratadas, "velocidade", 1.5, 5, 6);
+avaliacoesTratadas = rVel.kept;
+for (var o2 = 0; o2 < rVel.removed.length; o2++) {
+  var item2 = rVel.removed[o2];
+  outliers.push({
+    timestamp: item2.row.timestamp,
+    avaliador: item2.row.avaliador,
+    atleta: item2.row.atleta,
+    criterio: "Velocidade",
+    valor: item2.row.velocidade,
+    limiteInf: item2.low,
+    limiteSup: item2.high,
+    iteracao: item2.iter
+  });
+}
 
-    var avaliacoesFinais = [];
-    var outliers = [];
+// 6.3 Movimentação
+var rMov = removerOutliersPorJogadorDetalhado_(avaliacoesTratadas, "movimentacao", 1.5, 5, 6);
+avaliacoesTratadas = rMov.kept;
+for (var o3 = 0; o3 < rMov.removed.length; o3++) {
+  var item3 = rMov.removed[o3];
+  outliers.push({
+    timestamp: item3.row.timestamp,
+    avaliador: item3.row.avaliador,
+    atleta: item3.row.atleta,
+    criterio: "Movimentação",
+    valor: item3.row.movimentacao,
+    limiteInf: item3.low,
+    limiteSup: item3.high,
+    iteracao: item3.iter
+  });
+}
 
-    for (var v = 0; v < avaliacoesPosExclusao.length; v++) {
-      var av = avaliacoesPosExclusao[v];
-      var lim = limites[av.atleta];
-      if (!lim) {
-        avaliacoesFinais.push(av);
-        continue;
-      }
+// Resultado final tratado
+var avaliacoesFinais = avaliacoesTratadas;
 
-      var notaOk = av.nota === null || (av.nota >= lim.tecnica.min && av.nota <= lim.tecnica.max);
-      var velOk  = av.velocidade === null || (av.velocidade >= lim.velocidade.min && av.velocidade <= lim.velocidade.max);
-      var movOk  = av.movimentacao === null || (av.movimentacao >= lim.movimentacao.min && av.movimentacao <= lim.movimentacao.max);
-
-      if (notaOk && velOk && movOk) {
-        avaliacoesFinais.push(av);
-      } else {
-        if (!notaOk) {
-          outliers.push({
-            timestamp: av.timestamp,
-            avaliador: av.avaliador,
-            atleta: av.atleta,
-            criterio: "Técnica",
-            valor: av.nota,
-            limiteInf: lim.tecnica.min,
-            limiteSup: lim.tecnica.max
-          });
-        }
-        if (!velOk) {
-          outliers.push({
-            timestamp: av.timestamp,
-            avaliador: av.avaliador,
-            atleta: av.atleta,
-            criterio: "Velocidade",
-            valor: av.velocidade,
-            limiteInf: lim.velocidade.min,
-            limiteSup: lim.velocidade.max
-          });
-        }
-        if (!movOk) {
-          outliers.push({
-            timestamp: av.timestamp,
-            avaliador: av.avaliador,
-            atleta: av.atleta,
-            criterio: "Movimentação",
-            valor: av.movimentacao,
-            limiteInf: lim.movimentacao.min,
-            limiteSup: lim.movimentacao.max
-          });
-        }
-      }
-    }
-
-    Logger.log("Avaliações finais (após outliers): " + avaliacoesFinais.length);
-    Logger.log("Outliers removidos: " + outliers.length);
+Logger.log("Avaliações finais (após outliers iterativos): " + avaliacoesFinais.length);
+Logger.log("Outliers removidos (iterativo): " + outliers.length);
 
     // -----------------------------------------------------------------
     // 7. Gerar abas de saída
@@ -913,14 +1025,30 @@ function gerarDadosFinaisCompletos() {
     } else {
       sheetOut.clearContents();
     }
-    var cabOut = ["timestamp", "avaliador", "atleta", "critério", "valor", "limite inferior", "limite superior"];
+    var cabOut = ["timestamp", "avaliador", "atleta", "critério", "valor", "limite inferior", "limite superior", "iteracao"];
     var linhasOut = outliers.map(function(o) {
-      return [o.timestamp, o.avaliador, o.atleta, o.criterio, o.valor, o.limiteInf, o.limiteSup];
+      return [o.timestamp, o.avaliador, o.atleta, o.criterio, o.valor, o.limiteInf, o.limiteSup, (o.iteracao || "")];
     });
     linhasOut.unshift(cabOut);
-    sheetOut.getRange(1, 1, linhasOut.length, 7).setValues(linhasOut);
+    sheetOut.getRange(1, 1, linhasOut.length, 8).setValues(linhasOut);
 
-    Logger.log("Processo concluído. Abas geradas: Dados Finais, Médias Finais, Avaliadores Removidos, Outliers Removidos (pós-exclusão)");
+    
+    // 7.5 Aba "Ratings (Bradley-Terry)" — ratings por comparação par-a-par (robusto a enviesamento)
+    try {
+      gerarRatingsBradleyTerryFromAvaliacoes_(ss, avaliacoesFinais);
+    } catch (btErr) {
+      Logger.log("gerarRatingsBradleyTerryFromAvaliacoes_ erro: " + (btErr && btErr.message ? btErr.message : btErr));
+    }
+
+    // 7.6 Aba "Notas pelada" (BT) — formato plug-and-play para o app Streamlit
+    // Colunas: Nome | Nota | Posição | Velocidade | Movimentação
+    try {
+      gerarAbaNotasPeladaBT_(ss);
+    } catch (npErr) {
+      Logger.log("gerarAbaNotasPeladaBT_ erro: " + (npErr && npErr.message ? npErr.message : npErr));
+    }
+
+Logger.log("Processo concluído. Abas geradas: Dados Finais, Médias Finais, Avaliadores Removidos, Outliers Removidos (pós-exclusão), Ratings (Bradley-Terry), Notas pelada");
     Logger.log("========== FIM ==========");
   } catch (e) {
     Logger.log("ERRO: " + e.message);
@@ -1218,10 +1346,7 @@ function compararBrutoComPlanilhaNotas() {
     var idxModaMov = 11;
 
     // 5. Função para converter posição de texto para sigla (caso necessário)
-    function posToSigla(posTexto) {
-      var mapa = { "Defensor": "D", "Meia": "M", "Atacante": "A" };
-      return mapa[posTexto] || posTexto;
-    }
+    function posToSigla(posTexto) { return normalizarPosicao_(posTexto) || String(posTexto || "").trim(); }
 
     // 6. Função para arredondar para uma casa decimal mantendo número
     function round1(num) {
@@ -1374,10 +1499,7 @@ function compararBrutoVsTratado() {
     var idxCVMov = 14;
 
     // Função para converter posição de texto para sigla
-    function posToSigla(posTexto) {
-      var mapa = { "Defensor": "D", "Meia": "M", "Atacante": "A" };
-      return mapa[posTexto] || posTexto;
-    }
+    function posToSigla(posTexto) { return normalizarPosicao_(posTexto) || String(posTexto || "").trim(); }
 
     // Função para arredondar para uma casa decimal mantendo número
     function round1(num) {
@@ -1548,4 +1670,633 @@ function getOrCreateSheet(ss, name) {
     ]);
   }
   return sheet;
+}
+
+// ────────────────────────────────────────────────────────────────
+// Bradley–Terry ratings (par-a-par) a partir das avaliações tratadas
+// ────────────────────────────────────────────────────────────────
+
+/**
+ * Gera a aba "Ratings (Bradley-Terry)" com:
+ * - Posição = Moda (código D/M/A) a partir das avaliações tratadas
+ * - Técnica/Vel/Mov estimados via Bradley–Terry (comparações por avaliador)
+ * - Escalas finais já prontas para o sorteador:
+ *    Técnica: 1–10 | Velocidade: 1–5 | Movimentação: 1–5
+ *
+ * Entrada: lista de objetos {timestamp, avaliador, atleta, posicao, nota, velocidade, movimentacao}
+ */
+function gerarRatingsBradleyTerryFromAvaliacoes_(ss, avaliacoesFinais) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error("Planilha ativa não encontrada.");
+
+  if (!Array.isArray(avaliacoesFinais) || avaliacoesFinais.length === 0) {
+    throw new Error("Avaliações finais vazias. Execute gerarDadosFinaisCompletos() antes.");
+  }
+
+  // Agrupa por avaliador (para gerar comparações só dentro do mesmo avaliador)
+  var porAvaliador = {};
+  var posicoesPorAtleta = {};
+  var votosPorAtleta = {};
+
+  for (var i = 0; i < avaliacoesFinais.length; i++) {
+    var av = avaliacoesFinais[i];
+    var avaliador = String(av.avaliador || "").trim();
+    var atleta    = String(av.atleta || "").trim();
+    if (!avaliador || !atleta) continue;
+
+    if (!porAvaliador[avaliador]) porAvaliador[avaliador] = [];
+    porAvaliador[avaliador].push(av);
+
+    if (!posicoesPorAtleta[atleta]) posicoesPorAtleta[atleta] = [];
+    if (av.posicao) posicoesPorAtleta[atleta].push(String(av.posicao).trim());
+
+    votosPorAtleta[atleta] = (votosPorAtleta[atleta] || 0) + 1;
+  }
+
+  // Wins matrices: winsTec[winner][loser] = count
+  var winsTec = {};
+  var winsVel = {};
+  var winsMov = {};
+
+  function incWin_(wins, w, l) {
+    if (!wins[w]) wins[w] = {};
+    wins[w][l] = (wins[w][l] || 0) + 1;
+  }
+
+  function buildPairwise_(entries, key, wins) {
+    // entries: lista do mesmo avaliador
+    // key: 'nota'|'velocidade'|'movimentacao'
+    // ignora nulos e empates
+    var filtered = [];
+    for (var k = 0; k < entries.length; k++) {
+      var e = entries[k];
+      var val = e[key];
+      if (val === null || val === undefined) continue;
+      var num = parseNumber_(val);
+      if (isNaN(num)) continue;
+      filtered.push({ atleta: String(e.atleta || "").trim(), v: num });
+    }
+    if (filtered.length < 2) return;
+
+    for (var a = 0; a < filtered.length; a++) {
+      for (var b = a + 1; b < filtered.length; b++) {
+        var A = filtered[a], B = filtered[b];
+        if (!A.atleta || !B.atleta || A.atleta === B.atleta) continue;
+        if (A.v === B.v) continue; // empate: ignora (mais estável)
+        if (A.v > B.v) incWin_(wins, A.atleta, B.atleta);
+        else           incWin_(wins, B.atleta, A.atleta);
+      }
+    }
+  }
+
+  var avaliadores = Object.keys(porAvaliador);
+  for (var j = 0; j < avaliadores.length; j++) {
+    var list = porAvaliador[avaliadores[j]];
+    buildPairwise_(list, "nota", winsTec);
+    buildPairwise_(list, "velocidade", winsVel);
+    buildPairwise_(list, "movimentacao", winsMov);
+  }
+
+  // Jogadores universo (união entre todos os critérios + posições)
+  var atletasSet = {};
+  function addAllPlayers_(wins) {
+    var wKeys = Object.keys(wins);
+    for (var i1 = 0; i1 < wKeys.length; i1++) {
+      var w = wKeys[i1];
+      atletasSet[w] = true;
+      var losers = Object.keys(wins[w] || {});
+      for (var i2 = 0; i2 < losers.length; i2++) atletasSet[losers[i2]] = true;
+    }
+  }
+  addAllPlayers_(winsTec);
+  addAllPlayers_(winsVel);
+  addAllPlayers_(winsMov);
+  var posKeys = Object.keys(posicoesPorAtleta);
+  for (var p = 0; p < posKeys.length; p++) atletasSet[posKeys[p]] = true;
+
+  var atletas = Object.keys(atletasSet);
+  atletas.sort();
+
+  // Fit BT para cada critério
+  var fitTec = fitBradleyTerryMM_(atletas, winsTec);
+  var fitVel = fitBradleyTerryMM_(atletas, winsVel);
+  var fitMov = fitBradleyTerryMM_(atletas, winsMov);
+
+  // Escalas finais
+  var tecScaled = scaleFromLogAbilityRobust_(atletas, fitTec.logAbility, 1, 10, 5, 95);
+  var velScaled = scaleFromLogAbilityRobust_(atletas, fitVel.logAbility, 1, 5, 5, 95);
+  var movScaled = scaleFromLogAbilityRobust_(atletas, fitMov.logAbility, 1, 5, 5, 95);
+
+  // Monta saída
+  var header = [
+    "Atleta",
+    "Nº Votos",
+    "Posição (Moda - código)",
+    "BT Técnica (1-10)",
+    "BT Velocidade (1-5)",
+    "BT Movimentação (1-5)",
+    "H Técnica (log)",
+    "H Vel (log)",
+    "H Mov (log)",
+    "Comparações Técnica",
+    "Comparações Velocidade",
+    "Comparações Movimentação"
+  ];
+
+  var rows = [header];
+
+  for (var idx = 0; idx < atletas.length; idx++) {
+    var nome = atletas[idx];
+
+    var posModa = modePosCode_(posicoesPorAtleta[nome] || []);
+    var votos   = votosPorAtleta[nome] || 0;
+
+    rows.push([
+      nome,
+      votos,
+      posModa,
+
+      round2_(tecScaled[nome]),
+      round2_(velScaled[nome]),
+      round2_(movScaled[nome]),
+
+      round2_(fitTec.logAbility[nome]),
+      round2_(fitVel.logAbility[nome]),
+      round2_(fitMov.logAbility[nome]),
+
+      fitTec.comparisons[nome] || 0,
+      fitVel.comparisons[nome] || 0,
+      fitMov.comparisons[nome] || 0
+    ]);
+  }
+
+  // Ordena por BT Técnica desc
+  if (rows.length > 1) {
+    rows = [rows[0]].concat(rows.slice(1).sort(function(a, b) { return b[3] - a[3]; }));
+  }
+
+  var sheet = ss.getSheetByName("Ratings (Bradley-Terry)");
+  if (!sheet) sheet = ss.insertSheet("Ratings (Bradley-Terry)");
+  else sheet.clearContents();
+
+  sheet.getRange(1, 1, rows.length, header.length).setValues(rows);
+
+  // Formatação numérica
+  if (rows.length > 1) {
+    sheet.getRange(2, 4, rows.length - 1, 6).setNumberFormat("0.00"); // BT + log
+  }
+}
+
+/**
+ * Ajuste Bradley–Terry via algoritmo MM.
+ * players: array de nomes
+ * wins: { winner: { loser: count } }
+ *
+ * Retorna:
+ * - ability[nome] (w_i)
+ * - logAbility[nome] (log(w_i))
+ * - comparisons[nome] = Σ_j (n_ij + n_ji)
+ */
+
+/**
+ * Cria/atualiza a aba "Notas pelada" no formato plug-and-play para o app Streamlit.
+ * Fonte: aba "Ratings (Bradley-Terry)" (gerada por gerarRatingsBradleyTerryFromAvaliacoes_).
+ *
+ * Saída (colunas):
+ *   Nome | Nota | Posição | Velocidade | Movimentação
+ *
+ * Mapeamento:
+ *   Nota         = "BT Técnica (1-10)"
+ *   Velocidade   = "BT Velocidade (1-5)"
+ *   Movimentação = "BT Movimentação (1-5)"
+ *   Posição      = "Posição (Moda - código)"
+ */
+function gerarAbaNotasPeladaBT_(ss) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error("Planilha ativa não encontrada.");
+
+  // Fonte 1: ratings Bradley–Terry (habilidade relativa)
+  var shBT = ss.getSheetByName("Ratings (Bradley-Terry)");
+  if (!shBT) throw new Error('Aba "Ratings (Bradley-Terry)" não encontrada. Rode gerarDadosFinaisCompletos() primeiro.');
+  var btVals = shBT.getDataRange().getValues();
+  if (!btVals || btVals.length < 2) throw new Error('Aba "Ratings (Bradley-Terry)" vazia.');
+
+  // Fonte 2: estatísticas de referência (medianas e CV dos dados tratados)
+  var shRef = ss.getSheetByName("Médias Finais");
+  if (!shRef) throw new Error('Aba "Médias Finais" não encontrada. Rode gerarDadosFinaisCompletos() primeiro.');
+  var refVals = shRef.getDataRange().getValues();
+  if (!refVals || refVals.length < 2) throw new Error('Aba "Médias Finais" vazia.');
+
+  // ── helpers de colunas
+  function hdrMap_(hdrRow) {
+    var m = {};
+    for (var i = 0; i < hdrRow.length; i++) {
+      var k = String(hdrRow[i] || "").trim();
+      if (k) m[k] = i;
+    }
+    return m;
+  }
+
+  var btHdr = hdrMap_(btVals[0]);
+  var rfHdr = hdrMap_(refVals[0]);
+
+  function colReq_(map, name, sheetLabel) {
+    if (!(name in map)) throw new Error('Coluna "' + name + '" não encontrada em ' + sheetLabel + '.');
+    return map[name];
+  }
+
+  // BT
+  var ixBTNome = colReq_(btHdr, "Atleta", 'Ratings (Bradley-Terry)');
+  var ixBTPos  = colReq_(btHdr, "Posição (Moda - código)", 'Ratings (Bradley-Terry)');
+  var ixBTNota = colReq_(btHdr, "BT Técnica (1-10)", 'Ratings (Bradley-Terry)');
+  var ixBTVel  = colReq_(btHdr, "BT Velocidade (1-5)", 'Ratings (Bradley-Terry)');
+  var ixBTMov  = colReq_(btHdr, "BT Movimentação (1-5)", 'Ratings (Bradley-Terry)');
+
+  // Referência (tratado)
+  var ixRFNome = colReq_(rfHdr, "Atleta", "Médias Finais");
+  var ixRFVotos = colReq_(rfHdr, "Nº Votos", "Médias Finais");
+  var ixRFPos  = colReq_(rfHdr, "Posição (Moda)", "Médias Finais");
+  var ixRFMedNota = colReq_(rfHdr, "Mediana Técnica", "Médias Finais");
+  var ixRFMedVel  = colReq_(rfHdr, "Mediana Velocidade", "Médias Finais");
+  var ixRFMedMov  = colReq_(rfHdr, "Mediana Movimentação", "Médias Finais");
+  var ixRFCVNota  = colReq_(rfHdr, "CV Técnica (%)", "Médias Finais");
+  var ixRFCVVel   = colReq_(rfHdr, "CV Velocidade (%)", "Médias Finais");
+  var ixRFCVMov   = colReq_(rfHdr, "CV Movimentação (%)", "Médias Finais");
+
+  // ── indexa referência por atleta (nome normalizado)
+  var refByKey = {};
+  for (var r = 1; r < refVals.length; r++) {
+    var row = refVals[r];
+    var nome = row[ixRFNome];
+    if (!nome) continue;
+    var key = normalizeName(nome);
+
+    refByKey[key] = {
+      nome: nome,
+      votos: parseNumber_(row[ixRFVotos]),
+      pos: String(row[ixRFPos] || "").trim().toUpperCase(),
+      medNota: parseNumber_(row[ixRFMedNota]),
+      medVel:  parseNumber_(row[ixRFMedVel]),
+      medMov:  parseNumber_(row[ixRFMedMov]),
+      cvNota:  parseNumber_(row[ixRFCVNota]),
+      cvVel:   parseNumber_(row[ixRFCVVel]),
+      cvMov:   parseNumber_(row[ixRFCVMov])
+    };
+  }
+
+  // ── funções de confiança / shrinkage
+  // Objetivo: BT ajusta a referência, mas não pode "explodir" a escala.
+  function clamp_(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  function confFromVotesCv_(votos, cvPercent) {
+    // votos: mais votos => mais confiança
+    // cv: mais discordância => menos confiança
+    var v = isFinite(votos) ? votos : 0;
+    var c = isFinite(cvPercent) ? cvPercent : 25; // se não tem, assume moderada incerteza
+    // votos: 0..8+ → 0..1 (raiz pra crescer rápido no começo)
+    var confV = clamp_(Math.sqrt(v / 8), 0, 1);
+    // cv: 0..25+ → 1..0
+    var confC = clamp_(1 - (c / 25), 0, 1);
+    return confV * confC;
+  }
+
+  // Pesos-base: técnica mais influenciada por BT; vel/mov menos (escala curta)
+  var BASE_BT_NOTA = 0.30;
+  var BASE_BT_VEL  = 0.20;
+  var BASE_BT_MOV  = 0.20;
+
+  // Limites de desvio permitido vs referência (anti-“fuga”)
+  var DELTA_MAX_NOTA = 1.5; // em escala 1–10
+  var DELTA_MAX_VEL  = 1.0; // em escala 1–5
+  var DELTA_MAX_MOV  = 1.0;
+
+  function blend_(refVal, btVal, wBt, minV, maxV, deltaMax) {
+    var hasRef = isFinite(refVal);
+    var hasBt  = isFinite(btVal);
+    if (!hasRef && !hasBt) return "";
+    if (!hasRef) return round2_(clamp_(btVal, minV, maxV));
+    if (!hasBt)  return round2_(clamp_(refVal, minV, maxV));
+
+    var v = (1 - wBt) * refVal + wBt * btVal;
+
+    // trava desvio máximo em relação à referência
+    var lo = refVal - deltaMax;
+    var hi = refVal + deltaMax;
+    v = clamp_(v, lo, hi);
+
+    // clamp final à escala
+    v = clamp_(v, minV, maxV);
+    return round2_(v);
+  }
+
+  // ── gera output no formato do app
+  var out = [["Nome", "Nota", "Posição", "Velocidade", "Movimentação"]];
+
+  for (var i = 1; i < btVals.length; i++) {
+    var row = btVals[i];
+    var nomeBT = row[ixBTNome];
+    if (!nomeBT) continue;
+
+    var key = normalizeName(nomeBT);
+    var ref = refByKey[key] || null;
+
+    // posição: preferir moda da referência; fallback para BT
+    var pos = ref ? String(ref.pos || "").trim().toUpperCase() : "";
+    if (!POSICOES_VALIDAS[pos]) {
+      pos = String(row[ixBTPos] || "").trim().toUpperCase();
+      if (!POSICOES_VALIDAS[pos]) pos = "";
+    }
+
+    // valores
+    var btNota = parseNumber_(row[ixBTNota]);
+    var btVel  = parseNumber_(row[ixBTVel]);
+    var btMov  = parseNumber_(row[ixBTMov]);
+
+    var medNota = ref ? ref.medNota : NaN;
+    var medVel  = ref ? ref.medVel  : NaN;
+    var medMov  = ref ? ref.medMov  : NaN;
+
+    var votos = ref ? ref.votos : 0;
+
+    var wNota = BASE_BT_NOTA * (ref ? confFromVotesCv_(votos, ref.cvNota) : 0.5);
+    var wVel  = BASE_BT_VEL  * (ref ? confFromVotesCv_(votos, ref.cvVel)  : 0.5);
+    var wMov  = BASE_BT_MOV  * (ref ? confFromVotesCv_(votos, ref.cvMov)  : 0.5);
+
+    // Garantia: BT nunca domina (mesmo com alta confiança)
+    wNota = clamp_(wNota, 0, 0.35);
+    wVel  = clamp_(wVel,  0, 0.25);
+    wMov  = clamp_(wMov,  0, 0.25);
+
+    var nota = blend_(medNota, btNota, wNota, 1, 10, DELTA_MAX_NOTA);
+    var vel  = blend_(medVel,  btVel,  wVel,  1, 5,  DELTA_MAX_VEL);
+    var mov  = blend_(medMov,  btMov,  wMov,  1, 5,  DELTA_MAX_MOV);
+
+    out.push([nomeBT, nota, pos, vel, mov]);
+  }
+
+  // Ordena por Nota desc, depois Nome
+  if (out.length > 2) {
+    var header = out[0];
+    var body = out.slice(1);
+    body.sort(function(a, b) {
+      var na = parseNumber_(a[1]);
+      var nb = parseNumber_(b[1]);
+      if (!isFinite(na)) na = -Infinity;
+      if (!isFinite(nb)) nb = -Infinity;
+      if (nb !== na) return nb - na;
+      return String(a[0]).localeCompare(String(b[0]));
+    });
+    out = [header].concat(body);
+  }
+
+  var dst = ss.getSheetByName("Notas pelada");
+  if (!dst) dst = ss.insertSheet("Notas pelada");
+  else dst.clearContents();
+
+  dst.getRange(1, 1, out.length, out[0].length).setValues(out);
+
+  // Formatação numérica (mantém 1 casa)
+  if (out.length > 1) {
+    dst.getRange(2, 2, out.length - 1, 1).setNumberFormat("0.0"); // Nota
+    dst.getRange(2, 4, out.length - 1, 2).setNumberFormat("0.0"); // Vel/Mov
+  }
+
+  // Tenta colocar como primeira aba (facilita upload pelo pd.read_excel sem sheet_name)
+  try {
+    ss.setActiveSheet(dst);
+    ss.moveActiveSheet(1);
+  } catch (e) {
+    Logger.log("Aviso: não foi possível mover a aba 'Notas pelada' para a primeira posição: " + e);
+  }
+}
+
+
+function fitBradleyTerryMM_(players, wins) {
+  var n = players.length;
+  var idx = {};
+  for (var i = 0; i < n; i++) idx[players[i]] = i;
+
+  // Matriz de comparações e vitórias por jogador
+  var winsOut = {};
+  var comps   = {};
+  for (var i2 = 0; i2 < n; i2++) { winsOut[players[i2]] = 0; comps[players[i2]] = 0; }
+
+  // Função para obter n_ij
+  function n_ij_(iName, jName) {
+    return (wins[iName] && wins[iName][jName]) ? wins[iName][jName] : 0;
+  }
+
+  // Pré-calcula total de vitórias e comparações por jogador
+  for (var a = 0; a < n; a++) {
+    var iName = players[a];
+    var totalW = 0;
+    var totalC = 0;
+    for (var b = 0; b < n; b++) {
+      if (a === b) continue;
+      var jName = players[b];
+      var nij = n_ij_(iName, jName);
+      var nji = n_ij_(jName, iName);
+      totalW += nij;
+      totalC += (nij + nji);
+    }
+    winsOut[iName] = totalW;
+    comps[iName]   = totalC;
+  }
+
+  // Inicialização das habilidades
+  var w = {};
+  for (var k = 0; k < n; k++) w[players[k]] = 1.0;
+
+  var MAX_IT = 200;
+  var EPS = 1e-12;
+  var TOL = 1e-7;
+  var ALPHA = 0.5; // suavização (evita colapso de jogadores com poucas comparações)
+
+  for (var it = 0; it < MAX_IT; it++) {
+    var maxRelChange = 0;
+
+    var wNew = {};
+    for (var a2 = 0; a2 < n; a2++) {
+      var iN = players[a2];
+
+      // se não teve comparações, mantém 1
+      if ((comps[iN] || 0) === 0) {
+        wNew[iN] = 1.0;
+        continue;
+      }
+
+      var denom = 0;
+      for (var b2 = 0; b2 < n; b2++) {
+        if (a2 === b2) continue;
+        var jN = players[b2];
+        var nij2 = n_ij_(iN, jN);
+        var nji2 = n_ij_(jN, iN);
+        var nijTot = nij2 + nji2;
+        if (nijTot === 0) continue;
+        denom += (nijTot) / (w[iN] + w[jN] + EPS);
+      }
+
+      var num = winsOut[iN] || 0;
+      var denomReg = denom + (ALPHA * (n - 1) / 2);
+      var numReg   = (num + ALPHA);
+      wNew[iN] = denomReg > 0 ? (numReg / denomReg) : w[iN];
+      if (wNew[iN] < EPS) wNew[iN] = EPS;
+    }
+
+    // Normaliza para evitar explosão numérica (produto/escala irrelevante no BT)
+    var mean = 0;
+    for (var t = 0; t < n; t++) mean += wNew[players[t]];
+    mean = mean / Math.max(1, n);
+    if (mean > 0) {
+      for (var t2 = 0; t2 < n; t2++) wNew[players[t2]] = wNew[players[t2]] / mean;
+    }
+
+    for (var u = 0; u < n; u++) {
+      var nameU = players[u];
+      var rel = Math.abs(wNew[nameU] - w[nameU]) / (w[nameU] + EPS);
+      if (rel > maxRelChange) maxRelChange = rel;
+      w[nameU] = wNew[nameU];
+    }
+
+    if (maxRelChange < TOL) break;
+  }
+
+  var logW = {};
+  for (var i3 = 0; i3 < n; i3++) {
+    var nm = players[i3];
+    logW[nm] = Math.log(w[nm] + EPS);
+  }
+
+  return {
+    ability: w,
+    logAbility: logW,
+    comparisons: comps
+  };
+}
+
+
+/**
+ * Converte habilidades em escala final de forma ROBUSTA.
+ * Usa log(habilidade) + corte por percentis para evitar colapso no mínimo/máximo.
+ * - Se não houver variação, devolve o ponto médio.
+ * - Se algum atleta não tiver valor finito, assume 0 (neutro).
+ */
+function scaleFromLogAbilityRobust_(players, logAbility, outMin, outMax, pLow, pHigh) {
+  if (pLow === undefined) pLow = 5;
+  if (pHigh === undefined) pHigh = 95;
+
+  // coleta valores finitos
+  var vals = [];
+  for (var i = 0; i < players.length; i++) {
+    var nm = players[i];
+    var v = logAbility[nm];
+    if (isFinite(v)) vals.push(v);
+  }
+
+  var mid = (outMin + outMax) / 2;
+  if (vals.length < 2) {
+    var scaled0 = {};
+    for (var k = 0; k < players.length; k++) scaled0[players[k]] = mid;
+    return scaled0;
+  }
+
+  vals.sort(function(a,b){ return a-b; });
+
+  function percentile_(arr, p) {
+    if (!arr.length) return 0;
+    var pos = (p/100) * (arr.length - 1);
+    var lo = Math.floor(pos);
+    var hi = Math.ceil(pos);
+    if (lo === hi) return arr[lo];
+    var w = pos - lo;
+    return arr[lo] * (1-w) + arr[hi] * w;
+  }
+
+  var loV = percentile_(vals, pLow);
+  var hiV = percentile_(vals, pHigh);
+  var denom = (hiV - loV);
+
+  var scaled = {};
+  for (var j = 0; j < players.length; j++) {
+    var name = players[j];
+    var x = logAbility[name];
+    if (!isFinite(x)) x = 0; // neutro
+    // clamp por percentil
+    if (x < loV) x = loV;
+    if (x > hiV) x = hiV;
+
+    if (!isFinite(loV) || !isFinite(hiV) || denom === 0) {
+      scaled[name] = mid;
+    } else {
+      var t = (x - loV) / denom; // 0..1
+      scaled[name] = outMin + t * (outMax - outMin);
+    }
+  }
+  return scaled;
+}
+
+/**
+ * (LEGADO) Converte habilidades (w_i) em escala final.
+ * Mantido por compatibilidade, mas a recomendação é usar scaleFromLogAbilityRobust_.
+ */
+function scaleFromAbility_(players, ability, outMin, outMax) {
+  var logA = {};
+  for (var i = 0; i < players.length; i++) {
+    var nm = players[i];
+    var v = ability[nm];
+    logA[nm] = isFinite(v) && v > 0 ? Math.log(v) : 0;
+  }
+  return scaleFromLogAbilityRobust_(players, logA, outMin, outMax, 5, 95);
+}
+
+/** Moda para posição, devolvendo o código D/M/A (não o label). */
+function modePosCode_(arr) {
+  if (!arr || !arr.length) return "";
+  var freq = {};
+  for (var i = 0; i < arr.length; i++) {
+    var p = String(arr[i] || "").trim().toUpperCase();
+    if (!p) continue;
+    if (!POSICOES_VALIDAS[p]) continue;
+    freq[p] = (freq[p] !== undefined ? freq[p] : 0) + 1;
+  }
+  var keys = Object.keys(freq);
+  if (!keys.length) return "";
+  var maxFreq = 0;
+  for (var j = 0; j < keys.length; j++) if (freq[keys[j]] > maxFreq) maxFreq = freq[keys[j]];
+  var winners = [];
+  for (var k = 0; k < keys.length; k++) if (freq[keys[k]] === maxFreq) winners.push(keys[k]);
+  winners.sort(); // desempate determinístico: A < D < M? Aqui alfabético.
+  return winners[0];
+}
+
+/** Função manual: recalcula/gera a aba de ratings BT a partir da aba "Dados Finais". */
+function gerarRatingsBradleyTerry() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Dados Finais");
+  if (!sheet) throw new Error("Aba 'Dados Finais' não encontrada. Execute gerarDadosFinaisCompletos() primeiro.");
+
+  var data = sheet.getDataRange().getValues();
+  if (data.length < 2) throw new Error("Aba 'Dados Finais' está vazia.");
+
+  // Cabeçalho esperado: timestamp, avaliador, atleta, posicao, nota, velocidade, movimentacao
+  var avaliacoes = [];
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i];
+    var av = {
+      timestamp: r[0],
+      avaliador: String(r[1] || "").trim(),
+      atleta: String(r[2] || "").trim(),
+      posicao: String(r[3] || "").trim(),
+      nota: (r[4] === "" || r[4] === null || r[4] === undefined) ? null : Number(r[4]),
+      velocidade: (r[5] === "" || r[5] === null || r[5] === undefined) ? null : Number(r[5]),
+      movimentacao: (r[6] === "" || r[6] === null || r[6] === undefined) ? null : Number(r[6])
+    };
+    if (!av.avaliador || !av.atleta) continue;
+    if (isNaN(av.nota)) av.nota = null;
+    if (isNaN(av.velocidade)) av.velocidade = null;
+    if (isNaN(av.movimentacao)) av.movimentacao = null;
+    avaliacoes.push(av);
+  }
+
+  gerarRatingsBradleyTerryFromAvaliacoes_(ss, avaliacoes);
 }
