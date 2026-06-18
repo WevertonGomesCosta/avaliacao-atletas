@@ -193,6 +193,23 @@
     </div>
   </div>
 
+
+  <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">🚩</div>
+      <h3 class="text-xl font-black text-gray-800 mb-2">Avaliação incompleta</h3>
+      <p id="zeroWarningText" class="text-gray-500 mb-7 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Voltar para completar
+        </button>
+        <button onclick="sendIncompleteAnyway()" class="w-full bg-gray-100 text-gray-600 font-black py-4 rounded-2xl hover:bg-gray-200 transition active:scale-95">
+          Enviar incompleto mesmo assim
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
       <div class="p-5 border-b">
@@ -202,7 +219,7 @@
       <div id="summaryList" class="p-4 overflow-y-auto grid gap-2 text-sm"></div>
       <div class="p-4 border-t grid grid-cols-2 gap-3">
         <button onclick="closeSummaryModal()" class="rounded-2xl bg-gray-100 text-gray-700 py-3 font-black">Voltar</button>
-        <button onclick="executeSubmit()" class="rounded-2xl bg-green-500 text-white py-3 font-black">Confirmar envio</button>
+        <button onclick="executeSubmit()" class="rounded-2xl bg-green-500 text-white py-3 font-black">Confirmar e enviar</button>
       </div>
     </div>
   </div>
@@ -824,23 +841,76 @@
     } catch { }
   }
 
+  function getIncompleteCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+  }
+
+  function getCompletedCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => c.classList.contains('card-evaluated'));
+  }
+
   function highlightIncompleteCards() {
-    const incomplete = Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+    const incomplete = getIncompleteCards();
     if (!incomplete.length) return false;
     incomplete[0].scrollIntoView({ behavior:'smooth', block:'center' });
     incomplete.forEach(card => {
       card.classList.remove('card-error'); void card.offsetWidth; card.classList.add('card-error');
       setTimeout(() => card.classList.remove('card-error'), 1800);
     });
-    showToast(`${incomplete.length} atleta(s) ainda sem avaliação completa.`, 'warning', 4000);
     return true;
   }
 
+  function openZeroModal(incompleteCount, completedCount) {
+    const modal = document.getElementById('zeroWarningModal');
+    const text = document.getElementById('zeroWarningText');
+    const total = document.querySelectorAll('.athlete-card').length;
+
+    text.innerHTML = `Você avaliou <strong>${completedCount}</strong> de <strong>${total}</strong> atletas. Ainda faltam <strong>${incompleteCount}</strong> avaliação(ões).<br><br>Você pode voltar para completar ou enviar apenas as avaliações preenchidas.`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    highlightIncompleteCards();
+  }
+
+  window.closeZeroModal = () => {
+    const modal = document.getElementById('zeroWarningModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.sendIncompleteAnyway = () => {
+    closeZeroModal();
+    showSummaryModal(true);
+  };
+
   window.preSubmitCheck = () => {
     if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
-    if (highlightIncompleteCards()) return;
-    const cards = Array.from(document.querySelectorAll('.athlete-card'));
-    document.getElementById('summarySubtitle').innerText = `${cards.length} atletas avaliados`;
+
+    const incompleteCount = getIncompleteCards().length;
+    const completedCount = getCompletedCards().length;
+
+    if (completedCount === 0) {
+      highlightIncompleteCards();
+      showToast('Nenhuma avaliação completa para enviar.', 'warning', 4500);
+      return;
+    }
+
+    if (incompleteCount > 0) {
+      openZeroModal(incompleteCount, completedCount);
+      return;
+    }
+
+    showSummaryModal(false);
+  };
+
+  function showSummaryModal(incompleteSubmission = false) {
+    const cards = getCompletedCards();
+    const total = document.querySelectorAll('.athlete-card').length;
+    const incompleteCount = total - cards.length;
+
+    document.getElementById('summarySubtitle').innerText = incompleteSubmission
+      ? `${cards.length} avaliações serão enviadas; ${incompleteCount} ficarão sem resposta`
+      : `${cards.length} atletas avaliados`;
+
     document.getElementById('summaryList').innerHTML = cards.map(card => {
       const pos = card.dataset.pos;
       return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-green-50 border border-green-100 gap-3">
@@ -855,10 +925,19 @@
         </div>
       </div>`;
     }).join('');
+
+    if (incompleteSubmission && incompleteCount > 0) {
+      document.getElementById('summaryList').insertAdjacentHTML('afterbegin',
+        `<div class="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-800 leading-relaxed">
+          Envio incompleto: somente os atletas com avaliação completa serão registrados. Os demais não serão enviados.
+        </div>`
+      );
+    }
+
     const modal = document.getElementById('summaryModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-  };
+  }
 
   window.closeSummaryModal = () => {
     const modal = document.getElementById('summaryModal');
@@ -871,7 +950,7 @@
     closeSummaryModal();
     const overlay = document.getElementById('sendingOverlay');
     overlay.classList.remove('hidden'); overlay.classList.add('flex');
-    const votos = Array.from(document.querySelectorAll('.athlete-card')).map(card => ({
+    const votos = getCompletedCards().map(card => ({
       atleta: card.dataset.name,
       posicao: card.dataset.pos,
       nota: score(card.querySelector('.nota').value),
