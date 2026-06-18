@@ -26,7 +26,21 @@ Colunas esperadas na aba `Notas pelada`:
 
 A ordem das colunas pode variar, desde que os cabeçalhos sejam preservados.
 
-## 4. Goleiros
+## 4. Fotos dos atletas
+
+As fotos devem ser lidas dinamicamente da pasta Google Drive configurada em `DRIVE_FOTOS_FOLDER_ID`.
+
+Regras:
+
+1. o nome do arquivo da foto, sem extensão, deve corresponder ao nome do atleta após normalização;
+2. somente atletas presentes na aba `Notas pelada` são expostos para votação;
+3. fotos de arquivos que não correspondem a atletas da aba `Notas pelada` podem existir na pasta, mas não criam atletas na votação;
+4. novas fotos adicionadas à pasta devem aparecer no próximo carregamento da página;
+5. se houver mais de uma imagem com o mesmo nome normalizado, o arquivo mais recentemente atualizado é usado;
+6. a URL de thumbnail inclui um parâmetro de versão baseado na última atualização do arquivo para reduzir cache visual antigo no navegador.
+
+
+## 5. Goleiros
 
 Goleiros entram normalmente na votação. A posição `G` passa a ser válida.
 
@@ -40,7 +54,7 @@ Na tela, os goleiros usam rótulos próprios para facilitar a avaliação:
 
 Os nomes das colunas da planilha não mudam.
 
-## 5. Defaults da primeira avaliação
+## 6. Defaults da primeira avaliação
 
 Para cada avaliador:
 
@@ -56,7 +70,7 @@ Ordem de carregamento:
 2. defaults da primeira avaliação, quando não há rascunho;
 3. valores zerados, quando não há rascunho/defaults ou quando o avaliador escolhe começar do zero.
 
-## 6. Controle de duplicidade
+## 7. Controle de duplicidade
 
 A aba `Controle` da planilha da segunda avaliação pode conter dados copiados da primeira avaliação. Para evitar bloqueio indevido, a nova lógica só considera linhas com a coluna `rodada = 2026_2`.
 
@@ -104,7 +118,7 @@ Eventos previstos:
 | `envio_finalizado` | Envio finalizado com todos os atletas esperados. |
 | `envio_incompleto_finalizado` | Envio finalizado com parte dos atletas avaliados. |
 
-## 7. Processamento leve durante a votação
+## 8. Processamento leve durante a votação
 
 Durante o envio individual, o Apps Script deve fazer apenas:
 
@@ -124,7 +138,7 @@ Não executar, durante o submit:
 - comparativos;
 - exportação XLSX.
 
-## 8. Encerramento da votação
+## 9. Encerramento da votação
 
 Ao encerrar a coleta, deve-se executar manualmente no Apps Script:
 
@@ -143,7 +157,7 @@ Nome de saída esperado:
 AvaliacaoAtletas_2026_2.xlsx
 ```
 
-## 9. Estrutura de páginas
+## 10. Estrutura de páginas
 
 | Arquivo | Papel |
 |---|---|
@@ -152,7 +166,7 @@ AvaliacaoAtletas_2026_2.xlsx
 | `pagina_avaliacao.html` | Página legada mantida sem alteração imediata. |
 | `instrucoes.html` | Instruções gerais, a revisar depois para incluir goleiros e rodada 2026.2. |
 
-## 10. Pendências antes de publicar
+## 11. Pendências antes de publicar
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.

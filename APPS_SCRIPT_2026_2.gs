@@ -5,7 +5,7 @@
  * - Fonte única de nomes e notas-base: aba "Notas pelada" da planilha Controle Pelada - 2º Semestre - 2026.
  * - Defaults individuais: aba "Respostas" da planilha AvaliacaoAtletas_2026_1.
  * - Escrita operacional: planilha AvaliacaoAtletas_2026_2.
- * - Fotos: pasta do Google Drive informada no contrato operacional.
+ * - Fotos: pasta do Google Drive informada no contrato operacional, lida dinamicamente a cada carregamento de atletas.
  * - Credenciais: código criado no primeiro acesso, armazenado como salt + SHA-256 na aba Credenciais.
  * - Sessão: token temporário em cache; endpoints sensíveis exigem token válido.
  * - Reset manual: apagar a linha do avaliador na aba Credenciais.
@@ -365,18 +365,16 @@ function readCurrentAthletes_() {
 }
 
 function getDrivePhotoMap_() {
-  var cache = CacheService.getScriptCache();
-  var cacheKey = 'drivePhotoMap_' + CONFIG_2026_2.RODADA;
-  var cached = cache.get(cacheKey);
-  if (cached) {
-    try { return JSON.parse(cached); }
-    catch (err) { Logger.log('Cache de fotos inválido: ' + err.message); }
-  }
-
+  // Intencionalmente sem CacheService:
+  // novas fotos adicionadas ou substituídas na pasta precisam aparecer no próximo carregamento da página.
+  // Em caso de mais de um arquivo normalizando para o mesmo nome, usa o mais recentemente atualizado.
   var map = {};
+  var updatedByKey = {};
+
   try {
     var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
     var files = folder.getFiles();
+
     while (files.hasNext()) {
       var file = files.next();
       var mime = String(file.getMimeType() || '');
@@ -386,12 +384,21 @@ function getDrivePhotoMap_() {
       var key = nameKey_(baseName);
       if (!key) continue;
 
-      map[key] = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(file.getId()) + '&sz=w240';
+      var updated = file.getLastUpdated ? file.getLastUpdated() : null;
+      var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
+
+      if (map[key] && updatedByKey[key] > updatedMs) continue;
+
+      updatedByKey[key] = updatedMs;
+      map[key] = 'https://drive.google.com/thumbnail?id=' +
+        encodeURIComponent(file.getId()) +
+        '&sz=w240&v=' +
+        encodeURIComponent(String(updatedMs));
     }
-    cache.put(cacheKey, JSON.stringify(map), 21600);
   } catch (err) {
     Logger.log('Falha ao mapear fotos do Drive: ' + err.message);
   }
+
   return map;
 }
 
