@@ -5,6 +5,7 @@
  * - Fonte única de nomes e notas-base: aba "Notas pelada" da planilha Controle Pelada - 2º Semestre - 2026.
  * - Defaults individuais: aba "Respostas" da planilha AvaliacaoAtletas_2026_1.
  * - Escrita operacional: planilha AvaliacaoAtletas_2026_2.
+ * - Fotos: pasta do Google Drive informada no contrato operacional.
  * - O envio final salva apenas votos, controle e rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
  * - GET aceita JSONP via parâmetro callback para evitar bloqueio CORS em páginas HTML externas ao domínio do Apps Script.
  */
@@ -14,6 +15,7 @@ var CONFIG_2026_2 = {
   URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing',
+  DRIVE_FOTOS_FOLDER_ID: '1uzeq_dGaWvE-KaUhy67QQD8uzASVB0m_',
   ABA_NOTAS: 'Notas pelada',
   ABA_RESPOSTAS: 'Respostas',
   ABA_CONTROLE: 'Controle',
@@ -97,6 +99,8 @@ function doPost(e) {
 
 function publicAthletes_() {
   var athletes = readCurrentAthletes_();
+  var photoMap = getDrivePhotoMap_();
+
   return athletes.map(function(a) {
     return {
       nome: a.nome,
@@ -104,7 +108,8 @@ function publicAthletes_() {
       nota: a.nota,
       velocidade: a.velocidade,
       movimentacao: a.movimentacao,
-      isGoleiro: a.posicao === 'G'
+      isGoleiro: a.posicao === 'G',
+      fotoUrl: photoMap[a.key] || ''
     };
   });
 }
@@ -148,6 +153,37 @@ function readCurrentAthletes_() {
     });
   }
   return out;
+}
+
+function getDrivePhotoMap_() {
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'drivePhotoMap_' + CONFIG_2026_2.RODADA;
+  var cached = cache.get(cacheKey);
+  if (cached) {
+    try { return JSON.parse(cached); }
+    catch (err) { Logger.log('Cache de fotos inválido: ' + err.message); }
+  }
+
+  var map = {};
+  try {
+    var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
+    var files = folder.getFiles();
+    while (files.hasNext()) {
+      var file = files.next();
+      var mime = String(file.getMimeType() || '');
+      if (mime.indexOf('image/') !== 0) continue;
+
+      var baseName = String(file.getName() || '').replace(/\.[^.]+$/, '').trim();
+      var key = nameKey_(baseName);
+      if (!key) continue;
+
+      map[key] = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(file.getId()) + '&sz=w240';
+    }
+    cache.put(cacheKey, JSON.stringify(map), 21600);
+  } catch (err) {
+    Logger.log('Falha ao mapear fotos do Drive: ' + err.message);
+  }
+  return map;
 }
 
 function getDefaultsFromFirstRound_(avaliadorRaw) {
