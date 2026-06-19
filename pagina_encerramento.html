@@ -43,21 +43,23 @@
       --wc26-black:#05070b;
       --wc26-deep:#0b1220;
       --wc26-white:#f8fafc;
-      --wc26-gold:#d6a229;
-      --wc26-gold-soft:#f7d66f;
+      --wc26-gold:#e4c04d;
       --wc26-red:#c8102e;
       --wc26-green:#00843d;
       --wc26-blue:#005eb8;
       --br-green:#009b3a;
       --br-yellow:#ffdf00;
       --br-blue:#002776;
+      --panel-glass:rgba(255,255,255,.80);
     }
     body {
       background:
         radial-gradient(circle at 8% 6%, rgba(0,155,58,.14), transparent 24%),
-        radial-gradient(circle at 90% 8%, rgba(0,39,118,.13), transparent 26%),
-        radial-gradient(circle at 50% 100%, rgba(255,223,0,.18), transparent 32%),
-        linear-gradient(180deg,#f8fafc 0%,#edf2f7 48%,#f6fbff 100%);
+        radial-gradient(circle at 92% 10%, rgba(0,39,118,.14), transparent 24%),
+        radial-gradient(circle at 50% 100%, rgba(255,223,0,.18), transparent 34%),
+        linear-gradient(135deg, rgba(0,155,58,.045) 0 22%, transparent 22% 35%, rgba(0,39,118,.04) 35% 55%, transparent 55% 68%, rgba(200,16,46,.035) 68% 100%),
+        linear-gradient(180deg,#f8fafc 0%,#edf3f8 48%,#f8fbff 100%);
+      font-family:'Inter',sans-serif;
     }
     body::before {
       content:"26";
@@ -77,16 +79,17 @@
     .closed-banner,
     .world-cup-hero {
       background:
-        linear-gradient(rgba(5,7,11,.58), rgba(5,7,11,.66)),
-        radial-gradient(circle at 16% 18%, rgba(255,223,0,.26), transparent 22%),
-        radial-gradient(circle at 84% 16%, rgba(0,39,118,.25), transparent 25%),
-        linear-gradient(135deg,#05070b,#102036 50%,#07111f);
+        linear-gradient(rgba(5,7,11,.50), rgba(5,7,11,.62)),
+        radial-gradient(circle at 18% 18%, rgba(255,223,0,.18), transparent 22%),
+        radial-gradient(circle at 84% 18%, rgba(0,39,118,.20), transparent 24%),
+        linear-gradient(135deg,#06101e,#102036 52%,#081321);
       background-position:center;
       background-size:cover;
       background-repeat:no-repeat;
       position:relative;
-      border:1px solid rgba(255,223,0,.34)!important;
+      border:1px solid rgba(255,223,0,.34);
       box-shadow:0 24px 70px rgba(5,7,11,.18);
+      overflow:hidden;
     }
     .hero::before,
     .closed-banner::before,
@@ -95,12 +98,13 @@
       position:absolute;
       inset:0;
       pointer-events:none;
-      opacity:.23;
+      opacity:.24;
       background:
-        linear-gradient(90deg, transparent 49.65%, rgba(255,255,255,.58) 50%, transparent 50.35%),
-        radial-gradient(circle at 50% 50%, transparent 0 16%, rgba(255,255,255,.42) 16.4% 16.9%, transparent 17.3%),
-        linear-gradient(0deg, transparent 12%, rgba(255,255,255,.22) 12.3% 12.8%, transparent 13.1% 87%, rgba(255,255,255,.22) 87.3% 87.8%, transparent 88.1%),
-        radial-gradient(circle at 10% 10%, rgba(255,255,255,.25), transparent 15%),
+        linear-gradient(90deg, transparent 49.65%, rgba(255,255,255,.48) 50%, transparent 50.35%),
+        radial-gradient(circle at 50% 50%, transparent 0 13%, rgba(255,255,255,.36) 13.4% 13.9%, transparent 14.3%),
+        linear-gradient(0deg, transparent 10.5%, rgba(255,255,255,.18) 10.8% 11.2%, transparent 11.5% 88.5%, rgba(255,255,255,.18) 88.8% 89.2%, transparent 89.5%),
+        linear-gradient(90deg, transparent 6%, rgba(255,255,255,.14) 6.2% 6.5%, transparent 6.8% 93.2%, rgba(255,255,255,.14) 93.5% 93.8%, transparent 94%),
+        radial-gradient(circle at 10% 10%, rgba(255,255,255,.22), transparent 15%),
         radial-gradient(circle at 90% 18%, rgba(255,255,255,.15), transparent 16%);
       mix-blend-mode:screen;
     }
@@ -109,27 +113,20 @@
     .world-cup-hero::after {
       content:"";
       position:absolute;
-      left:0;
-      right:0;
-      top:0;
+      left:0; right:0; top:0;
       height:8px;
       pointer-events:none;
-      background:
-        linear-gradient(90deg,
-          var(--br-green) 0 24%,
-          var(--br-yellow) 24% 34%,
-          var(--br-blue) 34% 50%,
-          var(--wc26-red) 50% 66%,
-          var(--wc26-green) 66% 83%,
-          var(--wc26-blue) 83% 100%);
+      background:linear-gradient(90deg,
+        var(--br-green) 0 22%,
+        var(--br-yellow) 22% 34%,
+        var(--br-blue) 34% 50%,
+        var(--wc26-red) 50% 66%,
+        var(--wc26-green) 66% 83%,
+        var(--wc26-blue) 83% 100%);
       border-radius:1rem 1rem 0 0;
     }
-    .hero > *,
-    .closed-banner > *,
-    .world-cup-hero > * {
-      position:relative;
-      z-index:1;
-    }
+    .hero > *, .closed-banner > *, .world-cup-hero > * { position:relative; z-index:1; }
+
     .wc26-hero-title {
       display:flex;
       flex-direction:column;
@@ -185,19 +182,12 @@
       box-shadow:0 18px 44px rgba(0,0,0,.32);
       transform:translateY(.1rem);
     }
-    .wc26-crest strong {
-      font-size:1.55rem;
-      line-height:1;
-      font-weight:1000;
-      letter-spacing:-.08em;
-    }
-    .wc26-crest span {
-      font-size:1.15rem;
-      line-height:1;
-      margin-top:.18rem;
-    }
+    .wc26-crest strong { font-size:1.55rem; line-height:1; font-weight:1000; letter-spacing:-.08em; }
+    .wc26-crest span { font-size:1.15rem; line-height:1; margin-top:.18rem; }
+
     .world-cup-badge,
-    .brasil-badge {
+    .brasil-badge,
+    .hexa-badge {
       display:inline-flex;
       align-items:center;
       justify-content:center;
@@ -221,37 +211,24 @@
       background:linear-gradient(135deg, rgba(0,155,58,.88), rgba(0,39,118,.88));
       color:#fff;
     }
-    .wc26-host-row,
-    .brasil-row {
+    .hexa-badge {
+      border:1px solid rgba(255,223,0,.72);
+      background:rgba(255,223,0,.92);
+      color:#102036;
+    }
+    .badge-row,
+    .hero-badge-row {
       display:flex;
       align-items:center;
       justify-content:center;
       flex-wrap:wrap;
-      gap:.5rem;
-      margin:.85rem auto 1.1rem;
+      gap:.55rem;
+      margin:.2rem auto .35rem;
     }
-    .wc26-host-chip,
-    .brasil-chip {
-      display:inline-flex;
-      align-items:center;
-      gap:.36rem;
-      padding:.44rem .72rem;
-      border-radius:999px;
-      color:white;
-      font-size:.68rem;
-      font-weight:1000;
-      letter-spacing:.05em;
-      text-transform:uppercase;
-      box-shadow:0 8px 20px rgba(0,0,0,.22);
-    }
-    .wc26-host-chip.canada { background:linear-gradient(135deg,#9f1239,var(--wc26-red)); }
-    .wc26-host-chip.mexico { background:linear-gradient(135deg,#065f46,var(--wc26-green)); }
-    .wc26-host-chip.usa { background:linear-gradient(135deg,#1d4ed8,var(--wc26-blue)); }
-    .brasil-chip { background:linear-gradient(135deg,var(--br-green),var(--br-blue)); border:1px solid rgba(255,223,0,.55); }
     .wc26-wave {
       width:min(420px, 88%);
       height:12px;
-      margin:.15rem auto 1rem;
+      margin:.2rem auto 1rem;
       border-radius:999px;
       overflow:hidden;
       display:flex;
@@ -271,10 +248,74 @@
     .wc26-wave .red { background:var(--wc26-red); }
     .wc26-wave .green { background:var(--wc26-green); }
     .wc26-wave .blue { background:var(--wc26-blue); }
+
+    /* Fundo da etapa de votação */
+    #listWrapper {
+      position:relative;
+      margin-top:.25rem;
+      padding:1rem;
+      border-radius:1.75rem;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.54), rgba(255,255,255,.72)),
+        radial-gradient(circle at 12% 12%, rgba(0,155,58,.11), transparent 18%),
+        radial-gradient(circle at 86% 12%, rgba(0,39,118,.10), transparent 20%),
+        radial-gradient(circle at 50% 90%, rgba(255,223,0,.12), transparent 22%),
+        linear-gradient(135deg, rgba(0,155,58,.05), transparent 32%, rgba(0,39,118,.04) 60%, transparent 80%);
+      box-shadow:0 16px 40px rgba(15,23,42,.08);
+      overflow:hidden;
+    }
+    #listWrapper::before {
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:.32;
+      background:
+        linear-gradient(90deg, transparent 49.75%, rgba(255,255,255,.95) 50%, transparent 50.25%),
+        radial-gradient(circle at 50% 50%, transparent 0 9.5%, rgba(255,255,255,.92) 9.8% 10.15%, transparent 10.45%),
+        linear-gradient(0deg, transparent 4%, rgba(255,255,255,.75) 4.2% 4.45%, transparent 4.7% 95.3%, rgba(255,255,255,.75) 95.55% 95.8%, transparent 96%);
+      border-radius:inherit;
+      mix-blend-mode:screen;
+    }
+    #listWrapper > * { position:relative; z-index:1; }
+    #playersSection,
+    #goalkeepersSection {
+      background:var(--panel-glass);
+      border:1px solid rgba(255,255,255,.78);
+      border-radius:1.5rem;
+      padding:1rem;
+      box-shadow:0 10px 25px rgba(15,23,42,.06);
+      backdrop-filter:blur(6px);
+    }
     .wc26-card-accent {
       border-top:4px solid transparent!important;
       border-image:linear-gradient(90deg,var(--br-green),var(--br-yellow),var(--br-blue)) 1!important;
     }
+    .wc26-voting-panel {
+      background:rgba(255,255,255,.88);
+      backdrop-filter:blur(8px);
+      box-shadow:0 14px 28px rgba(15,23,42,.08);
+    }
+    .athlete-card {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.96)),
+        radial-gradient(circle at top right, rgba(255,223,0,.10), transparent 24%);
+      box-shadow:0 10px 24px rgba(15,23,42,.06);
+      transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .athlete-card:hover {
+      transform:translateY(-2px);
+      box-shadow:0 18px 34px rgba(15,23,42,.10);
+      border-color:rgba(255,223,0,.38);
+    }
+    .card-evaluated {
+      border:2px solid #10b981!important;
+      background:
+        linear-gradient(180deg, rgba(236,253,245,.98), rgba(240,253,250,.98)),
+        radial-gradient(circle at top right, rgba(255,223,0,.14), transparent 24%)!important;
+      box-shadow:0 12px 26px rgba(16,185,129,.10);
+    }
+
     .bg-blue-600 { background-color:var(--wc26-blue)!important; }
     .hover\:bg-blue-700:hover { background-color:#004b93!important; }
     .bg-blue-700 { background-color:#004b93!important; }
@@ -298,7 +339,7 @@
     <section class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden">
       <div class="mb-4 text-5xl">⚽</div>
       <h1 class="text-2xl md:text-3xl font-black text-white mb-3">⚽ ⚽ Período de avaliação encerrado</h1>
-      <div class="mb-4"><span class="world-cup-badge">⚽ Copa 2026</span> <span class="brasil-badge">🇧🇷 Brasil em campo</span><div class="brasil-row" aria-hidden="true"><span class="brasil-chip">⭐ rumo ao hexa</span><span class="brasil-chip">💛 verde · amarelo · azul</span></div><div class="wc26-wave" aria-hidden="true"><span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span></div></div>
+      <div class="mb-4"><span class="world-cup-badge">⚽ Copa 2026</span> <span class="brasil-badge">🇧🇷 Brasil</span><div class="brasil-row" aria-hidden="true"><span class="brasil-chip">⭐ Rumo ao hexa</span><span class="brasil-chip"></span></div><div class="wc26-wave" aria-hidden="true"><span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span></div></div>
       <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
         Obrigado a todos que participaram! O prazo para envio de notas foi finalizado e o formulário não está mais disponível.
       </p>
@@ -382,7 +423,7 @@
 
         document.querySelectorAll('.closed-banner').forEach(el => {
           el.style.backgroundImage =
-            `linear-gradient(rgba(5,7,11,.50),rgba(5,7,11,.60)), url('${result.backgroundUrl}')`;
+            `linear-gradient(rgba(5,7,11,.46),rgba(5,7,11,.58)), url('${result.backgroundUrl}')`;
           el.style.backgroundPosition = 'center';
           el.style.backgroundSize = 'cover';
           el.style.backgroundRepeat = 'no-repeat';
