@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Avaliação Coletiva de Atletas</title>
+  <title>Avaliação Coletiva de Atletas — Encerrada</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -13,8 +13,27 @@
     }
 
     .closed-banner {
-      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
-        url('fotos/churrasco-2025-07.jpg') center/cover no-repeat;
+      background:
+        linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
+        linear-gradient(135deg, #1d4ed8, #111827);
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+    }
+
+    .loader {
+      border: 3px solid rgba(255, 255, 255, .35);
+      border-top: 3px solid #ffffff;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
     }
   </style>
 </head>
@@ -38,7 +57,75 @@
           <p class="text-sm text-gray-100">Em breve será divulgada a análise final com os rankings e comparativos.</p>
         </div>
       </div>
+
+      <p id="backgroundStatus" class="mt-6 text-[11px] font-bold text-blue-100/80">
+        <span class="loader align-middle mr-2"></span>Carregando imagem de fundo...
+      </p>
     </section>
   </main>
+
+  <script>
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+
+    function apiGet(params) {
+      return new Promise((resolve, reject) => {
+        const callbackName = 'jsonpEncerramento_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const separator = params && params.length ? '&' : '';
+        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName);
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        }
+
+        window[callbackName] = data => {
+          cleanup();
+          resolve(data || {});
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('Falha ao consultar o Apps Script.'));
+        };
+
+        script.src = url;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function loadClosedBannerBackground() {
+      const status = document.getElementById('backgroundStatus');
+
+      try {
+        const result = await apiGet('background=churrasco-2025-07');
+        if (!result || !result.backgroundUrl) {
+          if (status) status.textContent = '';
+          console.warn('Imagem de fundo não retornada pelo Apps Script.');
+          return;
+        }
+
+        document.querySelectorAll('.closed-banner').forEach(el => {
+          el.style.backgroundImage =
+            `linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)), url('${result.backgroundUrl}')`;
+          el.style.backgroundPosition = 'center';
+          el.style.backgroundSize = 'cover';
+          el.style.backgroundRepeat = 'no-repeat';
+        });
+
+        if (status) status.textContent = '';
+      } catch (err) {
+        if (status) status.textContent = '';
+        console.warn('Falha ao carregar imagem de fundo do Drive:', err);
+      }
+    }
+
+    loadClosedBannerBackground();
+  </script>
 </body>
 </html>
