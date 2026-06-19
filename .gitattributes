@@ -1,0 +1,33 @@
+# Normalização de quebras de linha
+# Mantém arquivos textuais com LF no repositório.
+* text=auto
+
+# Código e documentação
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.gs text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.txt text eol=lf
+
+# Scripts Windows, quando existirem
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binários
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.xlsx binary
+*.xls binary
+*.docx binary
+*.pptx binary
