@@ -237,16 +237,37 @@ diagnostico2026_2()
 
 Falha em qualquer item deve ser tratada antes da publicação ou encerramento.
 
-## 14. Estrutura de páginas
+## 14. Página de status operacional
+
+A página `status.html` deve funcionar como diagnóstico público e somente leitura.
+
+Ela pode consultar apenas endpoints públicos:
+
+1. `ping=1`;
+2. `background=churrasco-2025-07`;
+3. `athletes=1`.
+
+Ela não deve executar gravações, criar credenciais, salvar rascunhos, enviar votos ou alterar permissões no Drive.
+
+A página deve ser usada após publicar nova versão do Apps Script e antes de liberar a votação para confirmar:
+
+- versão operacional do backend;
+- rodada ativa;
+- imagem de fundo;
+- carregamento dos atletas;
+- resumo por posição e fotos.
+
+## 15. Estrutura de páginas
 
 | Arquivo | Papel |
 |---|---|
 | `index.html` | Página ativa da votação 2026.2. |
 | `pagina_encerramento.html` | Página de encerramento preservada para substituir `index.html` após o fim da votação. |
+| `status.html` | Página auxiliar de diagnóstico público dos endpoints `ping`, `background` e `athletes`. |
 | `pagina_avaliacao.html` | Página legada mantida sem alteração imediata. |
 | `instrucoes.html` | Instruções gerais da votação 2026.2. |
 
-## 15. Pendências antes de publicar
+## 16. Pendências antes de publicar
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.

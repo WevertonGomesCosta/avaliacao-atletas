@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Status operacional — Avaliação de Atletas 2026.2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .status-dot { width:12px; height:12px; border-radius:999px; display:inline-block; }
+    .ok { background:#10b981; }
+    .warn { background:#f59e0b; }
+    .err { background:#ef4444; }
+    .loader {
+      border:3px solid #e5e7eb;
+      border-top:3px solid #2563eb;
+      border-radius:50%;
+      width:18px;
+      height:18px;
+      animation:spin 1s linear infinite;
+      display:inline-block;
+    }
+    @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+  </style>
+</head>
+<body class="p-4 md:p-8 pb-12">
+  <main class="max-w-5xl mx-auto">
+    <section class="rounded-2xl bg-gray-900 text-white p-6 md:p-8 shadow-xl mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-blue-300 font-black mb-2">Avaliação de Atletas — 2026.2</p>
+          <h1 class="text-2xl md:text-3xl font-black">Status operacional</h1>
+          <p class="text-gray-300 text-sm mt-2">Página auxiliar para validar publicação, versão do Web App, atletas e imagem de fundo.</p>
+        </div>
+        <button onclick="runChecks()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 transition rounded-2xl px-5 py-4 font-black shadow-lg">
+          Atualizar diagnóstico
+        </button>
+      </div>
+    </section>
+
+    <section class="grid md:grid-cols-2 gap-4 mb-6">
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+        <h2 class="font-black text-gray-800 mb-3">Configuração esperada</h2>
+        <div class="space-y-2 text-sm">
+          <p><strong>Rodada:</strong> <span class="mono">2026_2</span></p>
+          <p><strong>Versão esperada:</strong> <span class="mono break-all">2026_2-2026-06-19-versionamento</span></p>
+          <p><strong>Backend:</strong> <span class="mono break-all">APPS_SCRIPT_2026_2.gs</span></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+        <h2 class="font-black text-gray-800 mb-3">Web App configurado</h2>
+        <p class="mono text-xs break-all text-gray-600">https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec</p>
+      </div>
+    </section>
+
+    <section id="summaryCard" class="bg-white rounded-2xl p-5 shadow border border-gray-100 mb-6">
+      <div class="flex items-center gap-3">
+        <span id="summaryDot" class="status-dot warn"></span>
+        <div>
+          <h2 id="summaryTitle" class="font-black text-gray-800">Diagnóstico ainda não executado</h2>
+          <p id="summaryText" class="text-sm text-gray-500">Clique em atualizar diagnóstico.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-black text-gray-800">1. Ping e versão</h2>
+          <span id="pingDot" class="status-dot warn"></span>
+        </div>
+        <pre id="pingResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-black text-gray-800">2. Imagem de fundo</h2>
+          <span id="backgroundDot" class="status-dot warn"></span>
+        </div>
+        <pre id="backgroundResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="backgroundPreview" class="hidden mt-4 rounded-2xl overflow-hidden border border-gray-200">
+          <img id="backgroundImage" alt="Prévia da imagem de fundo" class="w-full h-48 object-cover" />
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100 md:col-span-2">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-black text-gray-800">3. Atletas carregados</h2>
+          <span id="athletesDot" class="status-dot warn"></span>
+        </div>
+        <div id="athletesSummary" class="text-sm text-gray-600 mb-3">Aguardando...</div>
+        <pre id="athletesResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
+      </div>
+    </section>
+
+    <section class="mt-6 bg-gray-800 rounded-2xl p-5 shadow text-white">
+      <h2 class="font-black mb-3">Links úteis</h2>
+      <div class="grid md:grid-cols-3 gap-3 text-sm">
+        <a href="index.html" class="bg-white/10 hover:bg-white/20 rounded-xl p-3 transition">Abrir votação ativa</a>
+        <a href="pagina_encerramento.html" class="bg-white/10 hover:bg-white/20 rounded-xl p-3 transition">Abrir página de encerramento</a>
+        <a href="instrucoes.html" class="bg-white/10 hover:bg-white/20 rounded-xl p-3 transition">Abrir instruções</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+    const EXPECTED_ROUND = '2026_2';
+    const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+
+    function setStatus(id, status) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('ok', 'warn', 'err');
+      el.classList.add(status);
+    }
+
+    function apiGet(params) {
+      return new Promise((resolve, reject) => {
+        const callbackName = 'jsonpStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const separator = params && params.length ? '&' : '';
+        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName);
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        }
+
+        window[callbackName] = data => {
+          cleanup();
+          resolve(data || {});
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('Falha ao consultar o Apps Script.'));
+        };
+
+        script.src = url;
+        document.body.appendChild(script);
+      });
+    }
+
+    function printJson(id, data) {
+      document.getElementById(id).textContent = JSON.stringify(data, null, 2);
+    }
+
+    function summarizeAthletes(athletes) {
+      const pos = { D: 0, M: 0, A: 0, G: 0, outros: 0 };
+      let withPhoto = 0;
+
+      athletes.forEach(a => {
+        const p = String(a.posicao || '').toUpperCase();
+        if (pos[p] === undefined) pos.outros++;
+        else pos[p]++;
+        if (a.fotoUrl) withPhoto++;
+      });
+
+      return {
+        total: athletes.length,
+        comFoto: withPhoto,
+        semFoto: athletes.length - withPhoto,
+        posicoes: pos
+      };
+    }
+
+    async function runChecks() {
+      const results = { ping: false, background: false, athletes: false };
+      setStatus('summaryDot', 'warn');
+      document.getElementById('summaryTitle').textContent = 'Executando diagnóstico...';
+      document.getElementById('summaryText').innerHTML = '<span class="loader align-middle mr-2"></span>Aguarde a consulta aos endpoints públicos.';
+
+      try {
+        const ping = await apiGet('ping=1');
+        printJson('pingResult', ping);
+        results.ping = !!ping.ok && ping.rodada === EXPECTED_ROUND && ping.versao === EXPECTED_BACKEND_VERSION;
+        setStatus('pingDot', results.ping ? 'ok' : 'err');
+      } catch (err) {
+        printJson('pingResult', { error: err.message });
+        setStatus('pingDot', 'err');
+      }
+
+      try {
+        const background = await apiGet('background=churrasco-2025-07');
+        printJson('backgroundResult', background);
+        results.background = !!background.backgroundUrl;
+        setStatus('backgroundDot', results.background ? 'ok' : 'err');
+
+        if (background.backgroundUrl) {
+          document.getElementById('backgroundImage').src = background.backgroundUrl;
+          document.getElementById('backgroundPreview').classList.remove('hidden');
+        }
+      } catch (err) {
+        printJson('backgroundResult', { error: err.message });
+        setStatus('backgroundDot', 'err');
+      }
+
+      try {
+        const athletePayload = await apiGet('athletes=1');
+        const athletes = Array.isArray(athletePayload.athletes) ? athletePayload.athletes : [];
+        const summary = summarizeAthletes(athletes);
+        results.athletes = athletes.length > 0;
+        setStatus('athletesDot', results.athletes ? 'ok' : 'err');
+        document.getElementById('athletesSummary').textContent =
+          `Total: ${summary.total} | Com foto: ${summary.comFoto} | Sem foto: ${summary.semFoto} | D: ${summary.posicoes.D} | M: ${summary.posicoes.M} | A: ${summary.posicoes.A} | G: ${summary.posicoes.G}`;
+        printJson('athletesResult', {
+          summary,
+          sample: athletes.slice(0, 8)
+        });
+      } catch (err) {
+        document.getElementById('athletesSummary').textContent = 'Erro ao carregar atletas.';
+        printJson('athletesResult', { error: err.message });
+        setStatus('athletesDot', 'err');
+      }
+
+      const ok = results.ping && results.background && results.athletes;
+      setStatus('summaryDot', ok ? 'ok' : 'err');
+      document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
+      document.getElementById('summaryText').textContent = ok
+        ? 'Ping, versão, fundo e atletas foram validados nos endpoints públicos.'
+        : 'Revise os blocos com status vermelho antes de publicar ou usar a votação.';
+    }
+
+    runChecks();
+  </script>
+</body>
+</html>

@@ -12,6 +12,7 @@ A versão ativa do repositório é a rodada **2026.2**.
 | Backend | `APPS_SCRIPT_2026_2.gs` | Web App em Google Apps Script responsável por autenticação, leitura de atletas, rascunhos e votos. |
 | Contrato operacional | `CONTRATO_OPERACIONAL_2026_2.md` | Documento de referência para regras da rodada, planilhas, abas e fluxo de publicação. |
 | Página de encerramento | `pagina_encerramento.html` | Página preservada para substituir a votação ativa após encerramento da coleta. |
+| Status operacional | `status.html` | Página auxiliar para validar versão do Web App, imagem de fundo e atletas carregados. |
 | Página legada | `pagina_avaliacao.html` | Versão histórica mantida como referência, não usada como rota ativa. |
 
 ## Fonte oficial de atletas
@@ -256,6 +257,32 @@ O checklist operacional completo está em:
 CHECKLIST_PUBLICACAO_2026_2.md
 ```
 
+## Página de status operacional
+
+O arquivo `status.html` é uma página auxiliar de diagnóstico público. Ele não grava dados e não substitui o checklist manual.
+
+A página consulta:
+
+- `ping=1`;
+- `background=churrasco-2025-07`;
+- `athletes=1`.
+
+Ela valida:
+
+- se a rodada retornada é `2026_2`;
+- se a versão do backend é a esperada;
+- se a imagem de fundo retorna `backgroundUrl`;
+- se a lista de atletas é carregada;
+- quantidade de atletas por posição e presença de fotos.
+
+Uso recomendado:
+
+```text
+https://wevertongomescosta.github.io/avaliacao-atletas/status.html
+```
+
+Use essa página após publicar uma nova versão do Apps Script e antes de liberar a votação.
+
 ## Publicação
 
 Fluxo recomendado após mudanças no frontend:
@@ -289,6 +316,7 @@ Após cada atualização relevante, validar:
 1. carregamento da página;
 2. lista de atletas vinda da aba `Notas pelada`;
 3. fotos dinâmicas vindas da pasta do Drive;
+3.1. status público em `status.html`;
 4. criação/login por código;
 5. salvamento e restauração de rascunho;
 6. escolha entre continuar rascunho e começar do zero;

@@ -8,6 +8,7 @@ Use este checklist após qualquer alteração relevante no repositório, após a
 - [ ] `index.html` é a rota ativa da votação.
 - [ ] `pagina_encerramento.html` só será usada após encerramento.
 - [ ] `pagina_avaliacao.html` permanece apenas como legado.
+- [ ] `status.html` está disponível como página auxiliar de diagnóstico.
 - [ ] `README.md` e `CONTRATO_OPERACIONAL_2026_2.md` estão consistentes com a rodada `2026_2`.
 - [ ] Não existe dependência operacional da aba `Eventos`.
 
@@ -64,6 +65,23 @@ Resultado esperado:
 - [ ] a URL abre uma imagem do Drive;
 - [ ] `index.html` mostra a imagem no painel inicial;
 - [ ] `pagina_encerramento.html` mostra a imagem no banner de encerramento.
+
+## 3.4 Página de status operacional
+
+Abrir:
+
+```text
+https://wevertongomescosta.github.io/avaliacao-atletas/status.html
+```
+
+Resultado esperado:
+
+- [ ] bloco `Ping e versão` aprovado;
+- [ ] bloco `Imagem de fundo` aprovado;
+- [ ] bloco `Atletas carregados` aprovado;
+- [ ] versão retornada igual à versão esperada;
+- [ ] resumo de atletas por posição exibido;
+- [ ] prévia da imagem de fundo exibida.
 
 ## 4. Rotinas manuais no Apps Script
 
