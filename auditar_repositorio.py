@@ -4,18 +4,21 @@
 Auditoria local — Avaliação de Atletas 2026.2
 
 Uso:
-    python scripts/auditar_repositorio.py
+    python auditar_repositorio.py
 
 Retorno:
     0 = auditoria aprovada
     1 = auditoria com falhas
+
+Notas:
+    - pagina_avaliacao.html é legado e não é rota ativa.
+    - A string COLE_AQUI é permitida apenas como guarda defensiva em isConfigured().
 """
 
 from __future__ import annotations
 
 import argparse
 import re
-import sys
 from pathlib import Path
 from typing import Iterable
 
@@ -23,6 +26,7 @@ from typing import Iterable
 EXPECTED_VERSION = "2026_2-2026-06-19-versionamento"
 EXPECTED_ROUND = "2026_2"
 EXPECTED_BACKGROUND_PARAM = "background=churrasco-2025-07"
+EXPECTED_BACKGROUND_LOCAL_OLD = "fotos/churrasco-2025-07.jpg"
 
 REQUIRED_FILES = [
     "index.html",
@@ -37,11 +41,22 @@ REQUIRED_FILES = [
     ".editorconfig",
 ]
 
-FORBIDDEN_PATTERNS = [
+ACTIVE_OPERATIONAL_FILES = {
+    "index.html",
+    "APPS_SCRIPT_2026_2.gs",
+    "status.html",
+    "pagina_encerramento.html",
+    "README.md",
+    "CONTRATO_OPERACIONAL_2026_2.md",
+    "CHECKLIST_PUBLICACAO_2026_2.md",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+}
+
+FORBIDDEN_GLOBAL_PATTERNS = [
     (r"ABA_EVENTOS", "Referência à constante antiga ABA_EVENTOS"),
     (r"logEvent", "Referência ao fluxo antigo logEvent"),
-    (r"fotos/churrasco-2025-07\.jpg", "Dependência local antiga da imagem de fundo"),
-    (r"COLE_AQUI", "Placeholder de configuração não substituído"),
 ]
 
 ALLOWED_STATUS_PARAMS = {
@@ -68,6 +83,7 @@ EXCLUDED_DIRS = {
     "repo_update_versionamento_2026_2",
     "repo_update_auditoria_local_2026_2",
     "repo_update_auditoria_python_2026_2",
+    "repo_update_auditoria_python_v2_2026_2",
 }
 
 TEXT_SUFFIXES = {
@@ -117,11 +133,10 @@ class Audit:
 
 
 def repo_root() -> Path:
-    # Esperado: repo/scripts/auditar_repositorio.py
     current = Path(__file__).resolve()
     if current.parent.name.lower() == "scripts":
         return current.parent.parent
-    return Path.cwd().resolve()
+    return current.parent
 
 
 def read_text(path: Path) -> str:
@@ -147,12 +162,12 @@ def repository_text_files(root: Path) -> Iterable[Path]:
         if not path.is_file():
             continue
 
-        parts = set(path.relative_to(root).parts)
-        if parts & EXCLUDED_DIRS:
+        relative_parts = set(path.relative_to(root).parts)
+        if relative_parts & EXCLUDED_DIRS:
             continue
 
         if path.resolve() == script_path:
-            # O script contém os termos proibidos na própria lista de auditoria.
+            # O script contém os padrões auditados nas próprias regras.
             continue
 
         if path.suffix.lower() in TEXT_SUFFIXES or path.name in TEXT_FILENAMES:
@@ -213,21 +228,55 @@ def audit_required_files(audit: Audit, root: Path) -> None:
 
 
 def audit_forbidden_terms(audit: Audit, root: Path) -> None:
-    audit.section("2. Termos proibidos")
+    audit.section("2. Termos proibidos e resíduos operacionais")
 
-    found_any = False
+    found_failure = False
 
     for path in repository_text_files(root):
         content = read_text(path)
         relative = rel(path, root)
 
-        for pattern, description in FORBIDDEN_PATTERNS:
+        for pattern, description in FORBIDDEN_GLOBAL_PATTERNS:
             if re.search(pattern, content):
                 audit.fail(f"{description} encontrado em {relative}")
-                found_any = True
+                found_failure = True
 
-    if not found_any:
-        audit.ok("Nenhum termo proibido encontrado nos arquivos textuais auditados.")
+    # COLE_AQUI: permitido apenas como guarda defensiva do tipo includes('COLE_AQUI').
+    for path in repository_text_files(root):
+        content = read_text(path)
+        relative = rel(path, root)
+        for line_no, line in enumerate(content.splitlines(), start=1):
+            if "COLE_AQUI" not in line:
+                continue
+            allowed_guard = "includes('COLE_AQUI')" in line or 'includes("COLE_AQUI")' in line
+            if allowed_guard:
+                audit.ok(f"COLE_AQUI aparece apenas como guarda defensiva em {relative}:{line_no}")
+            else:
+                audit.fail(f"Placeholder COLE_AQUI não substituído em {relative}:{line_no}")
+                found_failure = True
+
+    # Dependência local antiga da imagem: falha em rotas ativas; aviso em legado.
+    for path in repository_text_files(root):
+        content = read_text(path)
+        relative = rel(path, root)
+
+        if EXPECTED_BACKGROUND_LOCAL_OLD not in content:
+            continue
+
+        if relative == "pagina_avaliacao.html":
+            audit.warn(
+                "Dependência local antiga encontrada em pagina_avaliacao.html, mas o arquivo está classificado como legado e não rota ativa."
+            )
+            continue
+
+        if relative in ACTIVE_OPERATIONAL_FILES:
+            audit.fail(f"Dependência local antiga da imagem de fundo encontrada em arquivo operacional: {relative}")
+            found_failure = True
+        else:
+            audit.warn(f"Dependência local antiga da imagem de fundo encontrada em arquivo não operacional: {relative}")
+
+    if not found_failure:
+        audit.ok("Nenhum termo proibido operacional encontrado.")
 
 
 def audit_versions(audit: Audit, root: Path) -> None:
