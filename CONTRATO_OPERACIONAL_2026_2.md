@@ -191,7 +191,30 @@ Nome de saída esperado:
 AvaliacaoAtletas_2026_2.xlsx
 ```
 
-## 12. Diagnóstico operacional
+## 12. Versionamento operacional
+
+O backend deve expor a versão operacional pelo endpoint `ping`.
+
+Versão esperada desta rodada:
+
+```text
+2026_2-2026-06-19-versionamento
+```
+
+Contrato do `ping`:
+
+```js
+{
+  ok: true,
+  rodada: "2026_2",
+  versao: "2026_2-2026-06-19-versionamento",
+  backend: "APPS_SCRIPT_2026_2.gs"
+}
+```
+
+O frontend ativo deve manter a constante `EXPECTED_BACKEND_VERSION` com o mesmo valor. Se a versão publicada do Web App divergir, a interface deve emitir aviso operacional.
+
+## 13. Diagnóstico operacional
 
 Antes de abrir a votação, depois de republicar o Web App e antes do encerramento, recomenda-se executar manualmente:
 
@@ -202,18 +225,19 @@ diagnostico2026_2()
 
 `prepararImagemFundo2026_2()` prepara a permissão da imagem de fundo. `diagnostico2026_2()` deve registrar no `Logger` e retornar um objeto com verificações sobre:
 
-1. abas operacionais;
-2. ausência operacional da aba `Eventos`;
-3. carregamento de atletas;
-4. goleiros por posição `G`;
-5. fotos dinâmicas;
-6. imagem de fundo `churrasco-2025-07`;
-7. contagem de finalizados;
-8. acesso à aba `Rascunho`.
+1. versão operacional do backend;
+2. abas operacionais;
+3. ausência operacional da aba `Eventos`;
+4. carregamento de atletas;
+5. goleiros por posição `G`;
+6. fotos dinâmicas;
+7. imagem de fundo `churrasco-2025-07`;
+8. contagem de finalizados;
+9. acesso à aba `Rascunho`.
 
 Falha em qualquer item deve ser tratada antes da publicação ou encerramento.
 
-## 13. Estrutura de páginas
+## 14. Estrutura de páginas
 
 | Arquivo | Papel |
 |---|---|
@@ -222,7 +246,7 @@ Falha em qualquer item deve ser tratada antes da publicação ou encerramento.
 | `pagina_avaliacao.html` | Página legada mantida sem alteração imediata. |
 | `instrucoes.html` | Instruções gerais da votação 2026.2. |
 
-## 14. Pendências antes de publicar
+## 15. Pendências antes de publicar
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.

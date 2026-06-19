@@ -15,6 +15,7 @@
 
 var CONFIG_2026_2 = {
   RODADA: '2026_2',
+  VERSAO_OPERACIONAL: '2026_2-2026-06-19-versionamento',
   URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing',
@@ -40,7 +41,7 @@ function doGet(e) {
     var p = e.parameter;
     JSONP_CALLBACK_ = p.callback || '';
 
-    if (p.ping !== undefined) return json_({ ok: true, rodada: CONFIG_2026_2.RODADA });
+    if (p.ping !== undefined) return json_(versaoOperacional2026_2());
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.background !== undefined) {
       return json_({ backgroundUrl: getDriveImageUrlByBaseName_(p.background || 'churrasco-2025-07', 'w1600') });
@@ -622,6 +623,18 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
 // Rotinas manuais de encerramento
 // ─────────────────────────────────────────────────────────────
 
+function versaoOperacional2026_2() {
+  var info = {
+    ok: true,
+    rodada: CONFIG_2026_2.RODADA,
+    versao: CONFIG_2026_2.VERSAO_OPERACIONAL,
+    backend: 'APPS_SCRIPT_2026_2.gs'
+  };
+
+  Logger.log(JSON.stringify(info, null, 2));
+  return info;
+}
+
 function diagnostico2026_2() {
   var report = {
     rodada: CONFIG_2026_2.RODADA,
@@ -640,6 +653,8 @@ function diagnostico2026_2() {
   }
 
   try {
+    addCheck('Versão operacional', !!CONFIG_2026_2.VERSAO_OPERACIONAL, CONFIG_2026_2.VERSAO_OPERACIONAL || 'Versão ausente.');
+
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
 

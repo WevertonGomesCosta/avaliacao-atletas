@@ -66,6 +66,7 @@
 
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+    const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
 
     function apiGet(params) {
       return new Promise((resolve, reject) => {
@@ -99,6 +100,18 @@
       });
     }
 
+
+    async function checkBackendVersion() {
+      try {
+        const result = await apiGet('ping=1');
+        if (!result || !result.ok || result.rodada !== '2026_2' || result.versao !== EXPECTED_BACKEND_VERSION) {
+          console.warn('Versão do Web App não confirmada ou divergente:', result);
+        }
+      } catch (err) {
+        console.warn('Falha ao verificar versão do Web App:', err);
+      }
+    }
+
     async function loadClosedBannerBackground() {
       const status = document.getElementById('backgroundStatus');
 
@@ -125,6 +138,7 @@
       }
     }
 
+    checkBackendVersion();
     loadClosedBannerBackground();
   </script>
 </body>

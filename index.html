@@ -271,6 +271,7 @@
 
 <script>
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
   const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
   const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
   const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
@@ -1191,6 +1192,37 @@
     }
   });
 
+
+  async function checkBackendVersion() {
+    if (!isConfigured()) return;
+
+    try {
+      const result = await apiGet('ping=1');
+
+      if (!result || !result.ok) {
+        showToast('Não foi possível confirmar a versão do Web App publicado.', 'warning', 6000);
+        return;
+      }
+
+      if (result.rodada !== '2026_2') {
+        showToast(`Atenção: Web App retornou rodada ${result.rodada || 'desconhecida'}. Esperado: 2026_2.`, 'warning', 7000);
+        return;
+      }
+
+      if (!result.versao) {
+        showToast('Atenção: Web App publicado não informa versão operacional. Pode estar desatualizado.', 'warning', 7000);
+        return;
+      }
+
+      if (result.versao !== EXPECTED_BACKEND_VERSION) {
+        showToast(`Atenção: versão do Web App (${result.versao}) difere da esperada (${EXPECTED_BACKEND_VERSION}).`, 'warning', 8000);
+      }
+    } catch (err) {
+      console.warn('Falha ao verificar versão do backend:', err);
+      showToast('Não foi possível verificar a versão do Web App.', 'warning', 6000);
+    }
+  }
+
   async function loadHeroBackground() {
     try {
       const result = await apiGet('background=churrasco-2025-07');
@@ -1211,6 +1243,7 @@
     }
   }
 
+  checkBackendVersion();
   loadHeroBackground();
   loadAthletes();
 </script>

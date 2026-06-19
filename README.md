@@ -202,6 +202,34 @@ Essa rotina deve:
 2. gerar/exportar o arquivo XLSX final;
 3. preservar os dados operacionais necessários para conferência.
 
+## Versionamento operacional
+
+O backend publica a versão operacional pelo endpoint `ping`.
+
+Versão esperada desta rodada:
+
+```text
+2026_2-2026-06-19-versionamento
+```
+
+Teste direto:
+
+```text
+https://script.google.com/macros/s/SEU_WEB_APP/exec?ping=1&callback=teste
+```
+
+Retorno esperado:
+
+```js
+teste({
+  ok: true,
+  rodada: "2026_2",
+  versao: "2026_2-2026-06-19-versionamento"
+})
+```
+
+O `index.html` também verifica essa versão ao carregar. Se o Web App publicado estiver desatualizado ou sem versão, a interface exibe aviso operacional ao avaliador.
+
 ## Diagnóstico operacional
 
 O Apps Script contém as funções manuais:
@@ -213,6 +241,7 @@ diagnostico2026_2()
 
 `prepararImagemFundo2026_2()` prepara a permissão pública por link da imagem de fundo. `diagnostico2026_2()` deve ser usada antes de abrir a votação, após republicar o Web App e antes do encerramento. Ela verifica:
 
+- versão operacional do backend;
 - abas operacionais esperadas;
 - ausência operacional da aba `Eventos`;
 - carregamento de atletas da fonte;
