@@ -42,6 +42,9 @@ function doGet(e) {
 
     if (p.ping !== undefined) return json_({ ok: true, rodada: CONFIG_2026_2.RODADA });
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
+    if (p.background !== undefined) {
+      return json_({ backgroundUrl: getDriveImageUrlByBaseName_(p.background || 'churrasco-2025-07', 'w1600') });
+    }
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
     if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
     if (p.auth !== undefined) {
@@ -391,6 +394,53 @@ function getDrivePhotoMap_() {
   }
 
   return map;
+}
+
+
+function getDriveImageUrlByBaseName_(baseName, size) {
+  var targetKey = nameKey_(String(baseName || '').replace(/\.[^.]+$/, '').trim());
+  if (!targetKey) return '';
+
+  try {
+    var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
+    var files = folder.getFiles();
+    var bestFile = null;
+    var bestUpdatedMs = -1;
+
+    while (files.hasNext()) {
+      var file = files.next();
+      var mime = String(file.getMimeType() || '');
+      if (mime.indexOf('image/') !== 0) continue;
+
+      var fileBaseName = String(file.getName() || '').replace(/\.[^.]+$/, '').trim();
+      var fileKey = nameKey_(fileBaseName);
+      if (fileKey !== targetKey) continue;
+
+      var updated = file.getLastUpdated ? file.getLastUpdated() : null;
+      var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
+
+      if (!bestFile || updatedMs > bestUpdatedMs) {
+        bestFile = file;
+        bestUpdatedMs = updatedMs;
+      }
+    }
+
+    if (!bestFile) return '';
+
+    try {
+      bestFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (shareErr) {
+      Logger.log('Não foi possível tornar a imagem de fundo pública: ' + shareErr.message);
+    }
+
+    return 'https://drive.google.com/thumbnail?id=' +
+      encodeURIComponent(bestFile.getId()) +
+      '&sz=' + encodeURIComponent(size || 'w1600') +
+      '&v=' + encodeURIComponent(String(bestUpdatedMs));
+  } catch (err) {
+    Logger.log('Falha ao buscar imagem de fundo no Drive: ' + err.message);
+    return '';
+  }
 }
 
 function getDefaultsFromFirstRound_(avaliadorRaw) {

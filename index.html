@@ -465,23 +465,6 @@
     throw new Error(result.message || 'Falha na autenticação.');
   }
 
-
-  async function loadHeroBackground() {
-    try {
-      const result = await apiGet('background=churrasco-2025-07');
-      if (!result || !result.backgroundUrl) return;
-
-      document.querySelectorAll('.hero, .closed-banner').forEach(el => {
-        el.style.backgroundImage = `linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('${result.backgroundUrl}')`;
-        el.style.backgroundPosition = 'center';
-        el.style.backgroundSize = 'cover';
-        el.style.backgroundRepeat = 'no-repeat';
-      });
-    } catch (_) {
-      // Mantém fallback visual se a imagem do Drive não estiver disponível.
-    }
-  }
-
   async function loadAthletes() {
     if (!isConfigured()) {
       document.getElementById('configAlert').classList.remove('hidden');
@@ -1207,6 +1190,26 @@
       if (photoModal && !photoModal.classList.contains('hidden')) closePhotoModal();
     }
   });
+
+  async function loadHeroBackground() {
+    try {
+      const result = await apiGet('background=churrasco-2025-07');
+      if (!result || !result.backgroundUrl) {
+        console.warn('Imagem de fundo não retornada pelo Apps Script.');
+        return;
+      }
+
+      document.querySelectorAll('.hero, .closed-banner').forEach(el => {
+        el.style.backgroundImage =
+          `linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('${result.backgroundUrl}')`;
+        el.style.backgroundPosition = 'center';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundRepeat = 'no-repeat';
+      });
+    } catch (err) {
+      console.warn('Falha ao carregar imagem de fundo do Drive:', err);
+    }
+  }
 
   loadHeroBackground();
   loadAthletes();
