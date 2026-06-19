@@ -25,7 +25,6 @@ var CONFIG_2026_2 = {
   ABA_RASCUNHO: 'Rascunho',
   ABA_RANKING: 'Ranking',
   ABA_CREDENCIAIS: 'Credenciais',
-  ABA_EVENTOS: 'Eventos',
   MAX_VOTOS_POR_ENVIO: 300,
   SESSION_TTL_SECONDS: 21600,
   AUTH_RESULT_TTL_SECONDS: 300,
@@ -105,15 +104,9 @@ function doPost(e) {
 
     validateSessionOrThrow_(avaliadorRaw, data.sessionToken || data.token || '');
 
-    if (data.action === 'logEvent') {
-      logEvent_(ss, avaliadorRaw, String(data.evento || 'evento_cliente'), data.detalhe || '', data.meta || null);
-      return json_({ status: 'sucesso' });
-    }
-
     if (data.action === 'saveDraft') return saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
     if (data.action === 'clearDraft') {
       deleteDraftRow_(ss, avaliadorKey);
-      logEvent_(ss, avaliadorRaw, data.evento || 'rascunho_limpo', data.detalhe || '', data.meta || null);
       return json_({ status: 'sucesso' });
     }
 
@@ -178,7 +171,6 @@ function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
       sessionToken: sessionToken,
       expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
     };
-    logEvent_(ss, avaliadorRaw, created ? 'codigo_criado' : 'login_ok', created ? 'Credencial criada no primeiro acesso.' : 'Login validado com credencial existente.', { created: created });
     storeAuthResult_(nonce, result);
     return json_(result);
   } catch (err) {
@@ -224,7 +216,6 @@ function handleAuthDirect_(ss, avaliadorRaw, avaliadorKey, data) {
       sessionToken: createSession_(avaliadorRaw, avaliadorKey),
       expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
     };
-    logEvent_(ss, avaliadorRaw, created ? 'codigo_criado' : 'login_ok', created ? 'Credencial criada no primeiro acesso.' : 'Login validado com credencial existente.', { created: created });
     return result;
   } catch (err) {
     return { status: 'erro', message: err.message || String(err) };
@@ -486,11 +477,6 @@ function saveDraft_(ss, avaliadorRaw, avaliadorKey, state) {
   if (row > 0) sheet.getRange(row, 1, 1, 4).setValues(values);
   else sheet.appendRow(values[0]);
 
-  logEvent_(ss, avaliadorRaw, 'rascunho_salvo', 'Rascunho salvo ou atualizado.', {
-    atletasNoRascunho: Object.keys(state || {}).length,
-    completosNoRascunho: countCompleteDraftItems_(state || {})
-  });
-
   return json_({ status: 'sucesso', savedAt: toIsoString_(ts) });
 }
 
@@ -541,15 +527,6 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
   sheetRespostas.getRange(start, 1, rows.length, 8).setValues(rows);
   sheetControle.appendRow([ts, avaliadorLabel, 'Finalizado', CONFIG_2026_2.RODADA]);
   deleteDraftRow_(ss, avaliadorKey);
-
-  var totalEsperado = 0;
-  for (var e = 0; e < athletes.length; e++) if (athletes[e].key !== avaliadorKey) totalEsperado++;
-  var envioIncompleto = rows.length < totalEsperado;
-  logEvent_(ss, avaliadorRaw, envioIncompleto ? 'envio_incompleto_finalizado' : 'envio_finalizado', envioIncompleto ? 'Envio finalizado com parte dos atletas avaliados.' : 'Envio finalizado com todos os atletas esperados.', {
-    votosValidos: rows.length,
-    totalEsperado: totalEsperado,
-    incompleto: envioIncompleto
-  });
 
   // Intencionalmente não executa ranking/outliers/BT/comparativos no submit.
   // Essas rotinas ficam para o encerramento da votação.
@@ -654,7 +631,6 @@ function ensureOperationalStructure_(ss) {
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
-  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_EVENTOS);
 }
 
 function ensureOperationalSheet_(ss, name) {
@@ -672,8 +648,6 @@ function ensureOperationalSheet_(ss, name) {
     headers = ['Atleta', 'Nº Votos', 'Posição (Moda)', 'Média Técnica', 'Média Velocidade', 'Média Movimentação', 'Mediana Técnica', 'Mediana Velocidade', 'Mediana Movimentação', 'Moda Técnica', 'Moda Velocidade', 'Moda Movimentação', 'CV Técnica (%)', 'CV Velocidade (%)', 'CV Movimentação (%)'];
   } else if (name === CONFIG_2026_2.ABA_CREDENCIAIS) {
     headers = ['timestamp', 'avaliador', 'avaliador_key', 'salt', 'codigo_hash', 'status', 'ultimo_login'];
-  } else if (name === CONFIG_2026_2.ABA_EVENTOS) {
-    headers = ['timestamp', 'avaliador', 'evento', 'detalhe', 'rodada', 'meta_json'];
   }
 
   if (headers) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
@@ -685,9 +659,13 @@ function findControleRow_(sheet, evaluatorKey) {
   if (last < 2) return -1;
   var values = sheet.getRange(2, 1, last - 1, 4).getValues();
   for (var i = 0; i < values.length; i++) {
-    if (nameKey_(values[i][1]) === evaluatorKey && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
+    if (nameKey_(values[i][1]) === evaluatorKey && isFinalizado_(values[i][2]) && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
   }
   return -1;
+}
+
+function isFinalizado_(status) {
+  return String(status || '').trim().toLowerCase() === 'finalizado';
 }
 
 function findDraftRow_(sheet, evaluatorKey) {
@@ -695,7 +673,7 @@ function findDraftRow_(sheet, evaluatorKey) {
   if (last < 2) return -1;
   var values = sheet.getRange(2, 1, last - 1, 4).getValues();
   for (var i = 0; i < values.length; i++) {
-    if (nameKey_(values[i][1]) === evaluatorKey && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
+    if (nameKey_(values[i][1]) === evaluatorKey && isFinalizado_(values[i][2]) && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
   }
   return -1;
 }
@@ -713,45 +691,10 @@ function countCurrentRoundVotes_() {
   if (last < 2) return 0;
   var values = sheet.getRange(2, 1, last - 1, 4).getValues();
   var count = 0;
-  for (var i = 0; i < values.length; i++) if (String(values[i][3] || '') === CONFIG_2026_2.RODADA) count++;
+  for (var i = 0; i < values.length; i++) if (isFinalizado_(values[i][2]) && String(values[i][3] || '') === CONFIG_2026_2.RODADA) count++;
   return count;
 }
 
-
-// ─────────────────────────────────────────────────────────────
-// Eventos operacionais não decisórios
-// ─────────────────────────────────────────────────────────────
-
-function logEvent_(ss, avaliadorRaw, evento, detalhe, meta) {
-  try {
-    var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_EVENTOS);
-    var safeEvento = String(evento || 'evento').trim();
-    var safeDetalhe = String(detalhe || '').trim();
-    var metaJson = '';
-    if (meta !== null && meta !== undefined) {
-      try { metaJson = JSON.stringify(meta); }
-      catch (errMeta) { metaJson = String(meta); }
-    }
-    sheet.appendRow([new Date(), String(avaliadorRaw || '').trim(), safeEvento, safeDetalhe, CONFIG_2026_2.RODADA, metaJson]);
-  } catch (err) {
-    Logger.log('logEvent_ erro: ' + (err.message || String(err)));
-  }
-}
-
-function countCompleteDraftItems_(state) {
-  var count = 0;
-  if (!state || typeof state !== 'object') return 0;
-  var names = Object.keys(state);
-  for (var i = 0; i < names.length; i++) {
-    var d = state[names[i]] || {};
-    var pos = String(d.pos || '').trim();
-    var nota = clampInt_(d.nota, 0, 10);
-    var vel = clampInt_(d.vel, 0, 5);
-    var mov = clampInt_(d.mov, 0, 5);
-    if (pos && d.notaTouched === 'true' && nota > 0 && d.velTouched === 'true' && vel > 0 && d.movTouched === 'true' && mov > 0) count++;
-  }
-  return count;
-}
 
 // ─────────────────────────────────────────────────────────────
 // Utilitários

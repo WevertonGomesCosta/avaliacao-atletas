@@ -9,7 +9,7 @@
     body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
     html, body { overflow-x:hidden; scroll-behavior:smooth; }
     select, input { font-size:16px!important; }
-    .hero { background:linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('fotos/churrasco-2025-07.jpg') center/cover no-repeat; }
+    .hero { background:linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), linear-gradient(135deg,#1d4ed8,#111827); background-position:center; background-size:cover; background-repeat:no-repeat; }
     .slider-custom { -webkit-appearance:none; width:100%; height:12px; background:#d1d5db; border-radius:10px; outline:none; margin:14px 0; }
     .slider-custom::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; background:#2563eb; cursor:pointer; border-radius:50%; border:3px solid white; box-shadow:0 2px 4px rgba(0,0,0,.2); }
     .athlete-photo { width:56px; height:56px; object-fit:cover; border-radius:50%; border:2px solid #e5e7eb; background:#fff; cursor:pointer; transition:transform .15s ease, box-shadow .15s ease; }
@@ -246,14 +246,14 @@
   </div>
 
 
-  <div id="photoModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80" onclick="closePhotoModal()">
+  <div id="photoModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80" onclick="closePhotoModal()" role="dialog" aria-modal="true" aria-labelledby="photoModalName">
     <div class="w-full max-w-xl rounded-3xl bg-white p-4 shadow-2xl" onclick="event.stopPropagation()">
       <div class="mb-3 flex items-center justify-between gap-3">
         <div>
           <p class="text-[10px] font-black uppercase tracking-widest text-gray-400">Foto do atleta</p>
           <h3 id="photoModalName" class="text-lg font-black text-gray-800"></h3>
         </div>
-        <button onclick="closePhotoModal()" class="rounded-full bg-gray-100 px-4 py-2 text-xs font-black text-gray-600 hover:bg-gray-200" type="button">Fechar</button>
+        <button id="photoModalCloseBtn" onclick="closePhotoModal()" class="rounded-full bg-gray-100 px-4 py-2 text-xs font-black text-gray-600 hover:bg-gray-200" type="button">Fechar</button>
       </div>
       <div class="flex justify-center rounded-2xl bg-gray-900 p-3">
         <img id="photoModalImg" src="" alt="" class="athlete-photo-expanded" onerror="this.onerror=null; this.src=fallbackPhoto(document.getElementById('photoModalName').innerText || 'atleta')">
@@ -295,7 +295,7 @@
     const a = atletas.find(x => x.nome === nome);
     return (a && a.fotoUrl) ? a.fotoUrl : fallbackPhoto(nome);
   }
-  function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G' || /goleir/i.test(a.nome || ''); }
+  function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G'; }
   function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
   function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
   function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
@@ -384,13 +384,6 @@
     return { status:'sucesso', formPost:true };
   }
 
-  async function logClientEvent(evento, detalhe = '', meta = null, avaliador = currentEvaluator) {
-    if (!sessionToken || !avaliador) return;
-    try {
-      await apiPost({ action:'logEvent', avaliador, sessionToken, evento, detalhe, meta });
-    } catch (_) { }
-  }
-
   function postViaHiddenForm(payload) {
     return new Promise((resolve, reject) => {
       const frameName = 'appsScriptPostFrame_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -470,6 +463,23 @@
 
     if (result.status === 'ok') return result;
     throw new Error(result.message || 'Falha na autenticação.');
+  }
+
+
+  async function loadHeroBackground() {
+    try {
+      const result = await apiGet('background=churrasco-2025-07');
+      if (!result || !result.backgroundUrl) return;
+
+      document.querySelectorAll('.hero, .closed-banner').forEach(el => {
+        el.style.backgroundImage = `linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)), url('${result.backgroundUrl}')`;
+        el.style.backgroundPosition = 'center';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundRepeat = 'no-repeat';
+      });
+    } catch (_) {
+      // Mantém fallback visual se a imagem do Drive não estiver disponível.
+    }
   }
 
   async function loadAthletes() {
@@ -615,10 +625,7 @@
       sessionToken = '';
       return;
     }
-
     const evaluator = pendingDraftEvaluator;
-    const completed = countCompletedInState(pendingDraftState);
-    await logClientEvent('rascunho_restaurado', 'Avaliador optou por continuar rascunho existente.', { completosNoRascunho: completed }, evaluator);
 
     closeDraftChoiceModal();
     beginSession(evaluator, pendingDraftState, false);
@@ -638,14 +645,7 @@
     const name = pendingDraftEvaluator;
 
     try {
-      await apiPost({
-        action:'clearDraft',
-        avaliador:name,
-        sessionToken,
-        evento:'inicio_do_zero',
-        detalhe:'Avaliador optou por ignorar rascunho existente e começar do zero.',
-        meta:{ tinhaRascunho:true, completosNoRascunho:countCompletedInState(pendingDraftState) }
-      });
+      await apiPost({ action:'clearDraft', avaliador:name, sessionToken });
       showToast('Rascunho anterior ignorado.', 'info');
     } catch (e) {
       showToast('Não foi possível limpar o rascunho anterior, mas a votação será iniciada do zero.', 'warning', 4500);
@@ -778,8 +778,9 @@
     return `
       <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${escapeHtml(a.nome)}" data-pos="${initialPos}" data-base-pos="${basePos}" data-goalie="${goalie ? 'true' : 'false'}">
         <div class="flex items-center gap-4 mb-5">
-          <button type="button" class="flex-shrink-0" onclick="openPhotoModal('${escapeHtml(a.nome)}', '${escapeHtml(athletePhoto(a.nome))}')" title="Ampliar foto de ${escapeHtml(a.nome)}">
+          <button type="button" class="flex-shrink-0 text-center" onclick="openPhotoModal('${escapeHtml(a.nome)}', '${escapeHtml(athletePhoto(a.nome))}')" title="Ampliar foto de ${escapeHtml(a.nome)}" aria-label="Ampliar foto de ${escapeHtml(a.nome)}">
             <img src="${escapeHtml(athletePhoto(a.nome))}" alt="Foto de ${escapeHtml(a.nome)}" class="athlete-photo" onerror="this.onerror=null; this.src='${fallbackPhoto(a.nome)}'">
+            <span class="mt-1 block text-[8px] font-black uppercase text-gray-400">Ampliar</span>
           </button>
           <div class="flex-1 min-w-0">
             <h3 class="font-black text-gray-800 text-lg leading-tight mb-2 truncate">${escapeHtml(a.nome)}</h3>
@@ -935,9 +936,13 @@
     else hideDraftBar();
   }
 
-  function showDraftBar() {
+  function showDraftBar(savedAt = null) {
     document.getElementById('draftBar').classList.remove('hidden');
-    document.getElementById('draftStatus').innerText = `Rascunho salvo para ${currentEvaluator}`;
+    const d = savedAt ? new Date(savedAt) : new Date();
+    const hm = d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) : '';
+    document.getElementById('draftStatus').innerText = hm
+      ? `Rascunho salvo e confirmado às ${hm} para ${currentEvaluator}`
+      : `Rascunho salvo e confirmado para ${currentEvaluator}`;
   }
   function hideDraftBar() { document.getElementById('draftBar').classList.add('hidden'); }
 
@@ -953,8 +958,8 @@
   async function verifyDraftSaved(expectedHash) {
     await wait(700);
     const result = await apiGet(`draft=${encodeURIComponent(currentEvaluator)}&${tokenParam()}`);
-    if (!result || !result.draft) return false;
-    return draftStateHash(result.draft) === expectedHash;
+    if (!result || !result.draft) return { confirmed:false, savedAt:null };
+    return { confirmed:draftStateHash(result.draft) === expectedHash, savedAt:result.savedAt || null };
   }
 
   async function saveDraftWithVerification(retries = 3) {
@@ -974,11 +979,11 @@
       try {
         await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
 
-        const confirmed = await verifyDraftSaved(expectedHash);
-        if (confirmed) {
+        const verification = await verifyDraftSaved(expectedHash);
+        if (verification.confirmed) {
           lastDraftHash = expectedHash;
           hasUnsavedChanges = false;
-          showDraftBar();
+          showDraftBar(verification.savedAt);
           return true;
         }
 
@@ -1019,14 +1024,7 @@
   window.clearDraft = async () => {
     if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
     try {
-      await apiPost({
-        action:'clearDraft',
-        avaliador:currentEvaluator,
-        sessionToken,
-        evento:'rascunho_limpo',
-        detalhe:'Rascunho removido manualmente pelo avaliador.',
-        meta:null
-      });
+      await apiPost({ action:'clearDraft', avaliador:currentEvaluator, sessionToken });
       hideDraftBar();
       showToast('Rascunho removido.', 'success');
     } catch (e) { showToast(e.message || 'Erro ao limpar rascunho.', 'error'); }
@@ -1187,6 +1185,9 @@
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+    const closeBtn = document.getElementById('photoModalCloseBtn');
+    if (closeBtn) setTimeout(() => closeBtn.focus(), 0);
   };
 
   window.closePhotoModal = () => {
@@ -1196,9 +1197,18 @@
 
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    document.body.style.overflow = '';
     if (img) img.src = '';
   };
 
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      const photoModal = document.getElementById('photoModal');
+      if (photoModal && !photoModal.classList.contains('hidden')) closePhotoModal();
+    }
+  });
+
+  loadHeroBackground();
   loadAthletes();
 </script>
 </body>
