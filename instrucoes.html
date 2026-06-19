@@ -9,7 +9,86 @@
     <style>
         body { background-color:#f3f4f6; font-family:'Inter',sans-serif; }
         html,body { overflow-x:hidden; scroll-behavior:smooth; }
-    </style>
+  
+    /* Tema Copa do Mundo — visual apenas; não altera regras de votação */
+    :root {
+      --wc-green:#047857;
+      --wc-green-dark:#064e3b;
+      --wc-gold:#facc15;
+      --wc-gold-dark:#ca8a04;
+      --wc-blue:#1d4ed8;
+      --wc-red:#dc2626;
+      --wc-ink:#0f172a;
+    }
+    body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(250,204,21,.20), transparent 26%),
+        radial-gradient(circle at 88% 12%, rgba(29,78,216,.12), transparent 28%),
+        linear-gradient(180deg,#ecfdf5 0%,#f8fafc 45%,#eff6ff 100%) !important;
+    }
+    .hero,
+    .world-cup-hero {
+      background:
+        linear-gradient(rgba(4,78,55,.78),rgba(15,23,42,.72)),
+        radial-gradient(circle at 20% 20%, rgba(250,204,21,.38), transparent 24%),
+        radial-gradient(circle at 84% 18%, rgba(29,78,216,.28), transparent 22%),
+        linear-gradient(135deg,var(--wc-green-dark),var(--wc-green) 52%,var(--wc-blue)) !important;
+      background-position:center !important;
+      background-size:cover !important;
+      background-repeat:no-repeat !important;
+      position:relative;
+    }
+    .hero::after,
+    .world-cup-hero::after {
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:.16;
+      background-image:
+        linear-gradient(90deg, rgba(255,255,255,.18) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,.18) 1px, transparent 1px);
+      background-size:32px 32px;
+      mix-blend-mode:screen;
+    }
+    .hero > *,
+    .world-cup-hero > * {
+      position:relative;
+      z-index:1;
+    }
+    .world-cup-badge {
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:.45rem;
+      border:1px solid rgba(250,204,21,.55);
+      background:rgba(15,23,42,.36);
+      color:#fefce8;
+      border-radius:999px;
+      padding:.38rem .75rem;
+      font-size:.72rem;
+      font-weight:900;
+      letter-spacing:.04em;
+      text-transform:uppercase;
+      box-shadow:0 6px 18px rgba(0,0,0,.18);
+    }
+    .bg-blue-600 { background-color:var(--wc-green)!important; }
+    .hover\:bg-blue-700:hover { background-color:var(--wc-green-dark)!important; }
+    .bg-blue-700 { background-color:var(--wc-green-dark)!important; }
+    .bg-blue-800 { background-color:#052e2b!important; }
+    .text-blue-700 { color:var(--wc-green-dark)!important; }
+    .text-blue-600 { color:var(--wc-green)!important; }
+    .text-blue-100 { color:#dcfce7!important; }
+    .text-blue-200 { color:#bbf7d0!important; }
+    .bg-blue-50 { background-color:#ecfdf5!important; }
+    .border-blue-700 { border-color:#065f46!important; }
+    .focus\:border-blue-500:focus { border-color:var(--wc-gold)!important; box-shadow:0 0 0 3px rgba(250,204,21,.22)!important; }
+    .bg-green-400 { background-color:var(--wc-gold)!important; }
+    .hover\:bg-green-300:hover { background-color:#fde047!important; }
+    .text-blue-900 { color:#052e2b!important; }
+    .slider-custom::-webkit-slider-thumb { background:var(--wc-green)!important; }
+    .athlete-photo-large { border-color:var(--wc-green)!important; }
+  </style>
 </head>
 <body class="p-4 md:p-8 pb-12">
 <div class="max-w-2xl mx-auto">
