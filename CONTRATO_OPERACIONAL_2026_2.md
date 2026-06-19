@@ -47,7 +47,23 @@ Regras:
 6. a URL de thumbnail inclui parâmetro de versão baseado na última atualização do arquivo para reduzir cache visual antigo no navegador;
 7. a interface deve permitir ampliar a foto na própria página para facilitar identificação visual.
 
-## 5. Goleiros
+## 5. Imagem de fundo dinâmica
+
+A imagem de fundo do painel principal e da página de encerramento deve ser lida da mesma pasta Google Drive usada para as fotos.
+
+Contrato da imagem:
+
+- nome base esperado: `churrasco-2025-07`;
+- extensões permitidas: qualquer extensão de imagem suportada pelo Drive, pois a busca remove a extensão antes de normalizar;
+- endpoint Apps Script: `background=churrasco-2025-07`;
+- retorno esperado: `backgroundUrl`;
+- tamanho de thumbnail: `w1600`;
+- páginas consumidoras: `index.html` e `pagina_encerramento.html`;
+- se a imagem não for encontrada, a interface deve permanecer funcional com fallback visual em gradiente.
+
+O endpoint deve apenas retornar a URL de thumbnail da imagem de fundo. A busca deve usar o arquivo mais recentemente atualizado quando houver duplicidade de nome normalizado.
+
+## 6. Goleiros
 
 Goleiros só entram na votação quando estiverem presentes na aba `Notas pelada` da planilha-fonte e identificados com posição `G`.
 
@@ -68,7 +84,7 @@ Na tela, os goleiros usam rótulos próprios para facilitar a avaliação:
 
 Os nomes das colunas da planilha não mudam.
 
-## 6. Defaults da primeira avaliação
+## 7. Defaults da primeira avaliação
 
 Para cada avaliador:
 
@@ -84,7 +100,7 @@ Ordem de carregamento:
 2. defaults da primeira avaliação, quando não há rascunho;
 3. valores zerados, quando não há rascunho/defaults ou quando o avaliador escolhe começar do zero.
 
-## 7. Controle de duplicidade
+## 8. Controle de duplicidade
 
 A aba `Controle` da planilha da segunda avaliação pode conter dados copiados da primeira avaliação. Para evitar bloqueio indevido, a nova lógica só considera linhas com:
 
@@ -117,7 +133,7 @@ Estrutura operacional esperada:
 | timestamp | avaliador | avaliador_key | salt | codigo_hash | status | ultimo_login |
 |---|---|---|---|---|---|---|
 
-## 8. Rascunho
+## 9. Rascunho
 
 O sistema deve salvar rascunhos automaticamente durante a votação.
 
@@ -129,7 +145,7 @@ Regras:
 - o sucesso só deve ser informado após confirmação do conteúdo salvo;
 - o botão manual `Salvar rascunho` usa a mesma rotina de verificação.
 
-## 9. Processamento leve durante a votação
+## 10. Processamento leve durante a votação
 
 Durante o envio individual, o Apps Script deve fazer apenas:
 
@@ -148,7 +164,7 @@ Não executar, durante o submit:
 - comparativos;
 - exportação XLSX.
 
-## 10. Encerramento da votação
+## 11. Encerramento da votação
 
 Ao encerrar a coleta, deve-se executar manualmente no Apps Script:
 
@@ -167,7 +183,28 @@ Nome de saída esperado:
 AvaliacaoAtletas_2026_2.xlsx
 ```
 
-## 11. Estrutura de páginas
+## 12. Diagnóstico operacional
+
+Antes de abrir a votação, depois de republicar o Web App e antes do encerramento, recomenda-se executar manualmente:
+
+```js
+diagnostico2026_2()
+```
+
+A rotina deve registrar no `Logger` e retornar um objeto com verificações sobre:
+
+1. abas operacionais;
+2. ausência operacional da aba `Eventos`;
+3. carregamento de atletas;
+4. goleiros por posição `G`;
+5. fotos dinâmicas;
+6. imagem de fundo `churrasco-2025-07`;
+7. contagem de finalizados;
+8. acesso à aba `Rascunho`.
+
+Falha em qualquer item deve ser tratada antes da publicação ou encerramento.
+
+## 13. Estrutura de páginas
 
 | Arquivo | Papel |
 |---|---|
@@ -176,7 +213,7 @@ AvaliacaoAtletas_2026_2.xlsx
 | `pagina_avaliacao.html` | Página legada mantida sem alteração imediata. |
 | `instrucoes.html` | Instruções gerais da votação 2026.2. |
 
-## 12. Pendências antes de publicar
+## 14. Pendências antes de publicar
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.

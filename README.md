@@ -43,6 +43,32 @@ Regras:
 
 Na interface, a foto do atleta pode ser ampliada na própria página para facilitar identificação visual pelo avaliador.
 
+## Imagem de fundo dinâmica
+
+A imagem de fundo do painel principal e da página de encerramento também vem da pasta oficial do Google Drive.
+
+Contrato atual:
+
+- arquivo esperado na pasta de fotos: `churrasco-2025-07.*`;
+- endpoint público do Apps Script: `background=churrasco-2025-07`;
+- retorno esperado: `backgroundUrl`;
+- arquivos que usam esse endpoint: `index.html` e `pagina_encerramento.html`;
+- se o Drive falhar, as páginas mantêm fallback visual em gradiente.
+
+Teste direto:
+
+```text
+https://script.google.com/macros/s/SEU_WEB_APP/exec?background=churrasco-2025-07&callback=teste
+```
+
+O retorno deve conter:
+
+```js
+teste({
+  backgroundUrl: "https://drive.google.com/thumbnail?id=..."
+})
+```
+
 ## Goleiros
 
 Goleiros só aparecem como goleiros se estiverem presentes na aba `Notas pelada` da planilha-fonte e com posição `G`.
@@ -165,6 +191,30 @@ Essa rotina deve:
 1. recalcular ranking da rodada `2026_2`;
 2. gerar/exportar o arquivo XLSX final;
 3. preservar os dados operacionais necessários para conferência.
+
+## Diagnóstico operacional
+
+O Apps Script contém a função manual:
+
+```js
+diagnostico2026_2()
+```
+
+Use essa rotina antes de abrir a votação, após republicar o Web App e antes do encerramento. Ela verifica:
+
+- abas operacionais esperadas;
+- ausência operacional da aba `Eventos`;
+- carregamento de atletas da fonte;
+- identificação de goleiros por posição `G`;
+- mapeamento de fotos no Drive;
+- imagem de fundo `churrasco-2025-07`;
+- contagem de finalizados por `status = Finalizado` e `rodada = 2026_2`.
+
+O checklist operacional completo está em:
+
+```text
+CHECKLIST_PUBLICACAO_2026_2.md
+```
 
 ## Publicação
 
