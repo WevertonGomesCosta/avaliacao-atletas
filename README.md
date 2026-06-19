@@ -55,6 +55,16 @@ Contrato atual:
 - arquivos que usam esse endpoint: `index.html` e `pagina_encerramento.html`;
 - se o Drive falhar, as páginas mantêm fallback visual em gradiente.
 
+O endpoint `background` é somente leitura. Ele não deve alterar permissões no Drive.
+
+Antes de abrir a votação ou após trocar a imagem de fundo, execute manualmente no Apps Script:
+
+```js
+prepararImagemFundo2026_2()
+```
+
+Essa rotina localiza `churrasco-2025-07.*`, aplica permissão `ANYONE_WITH_LINK` e registra no `Logger` a URL da imagem.
+
 Teste direto:
 
 ```text
@@ -194,13 +204,14 @@ Essa rotina deve:
 
 ## Diagnóstico operacional
 
-O Apps Script contém a função manual:
+O Apps Script contém as funções manuais:
 
 ```js
+prepararImagemFundo2026_2()
 diagnostico2026_2()
 ```
 
-Use essa rotina antes de abrir a votação, após republicar o Web App e antes do encerramento. Ela verifica:
+`prepararImagemFundo2026_2()` prepara a permissão pública por link da imagem de fundo. `diagnostico2026_2()` deve ser usada antes de abrir a votação, após republicar o Web App e antes do encerramento. Ela verifica:
 
 - abas operacionais esperadas;
 - ausência operacional da aba `Eventos`;

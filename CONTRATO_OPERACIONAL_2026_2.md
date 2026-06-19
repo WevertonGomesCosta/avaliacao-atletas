@@ -61,7 +61,15 @@ Contrato da imagem:
 - páginas consumidoras: `index.html` e `pagina_encerramento.html`;
 - se a imagem não for encontrada, a interface deve permanecer funcional com fallback visual em gradiente.
 
-O endpoint deve apenas retornar a URL de thumbnail da imagem de fundo. A busca deve usar o arquivo mais recentemente atualizado quando houver duplicidade de nome normalizado.
+O endpoint `background` é somente leitura. Ele deve apenas retornar a URL de thumbnail da imagem de fundo e não deve alterar permissões no Drive.
+
+A permissão pública por link da imagem de fundo deve ser preparada por rotina administrativa manual:
+
+```js
+prepararImagemFundo2026_2()
+```
+
+Essa rotina deve localizar o arquivo mais recentemente atualizado com nome normalizado `churrasco-2025-07`, aplicar permissão `ANYONE_WITH_LINK` e retornar/logar a URL de thumbnail.
 
 ## 6. Goleiros
 
@@ -188,10 +196,11 @@ AvaliacaoAtletas_2026_2.xlsx
 Antes de abrir a votação, depois de republicar o Web App e antes do encerramento, recomenda-se executar manualmente:
 
 ```js
+prepararImagemFundo2026_2()
 diagnostico2026_2()
 ```
 
-A rotina deve registrar no `Logger` e retornar um objeto com verificações sobre:
+`prepararImagemFundo2026_2()` prepara a permissão da imagem de fundo. `diagnostico2026_2()` deve registrar no `Logger` e retornar um objeto com verificações sobre:
 
 1. abas operacionais;
 2. ausência operacional da aba `Eventos`;
@@ -217,9 +226,10 @@ Falha em qualquer item deve ser tratada antes da publicação ou encerramento.
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.
-3. Publicar o Apps Script como Web App.
-4. Substituir `APPS_SCRIPT_URL` no `index.html` pela URL real do Web App.
-5. Testar com um avaliador que votou na primeira rodada para confirmar defaults.
-6. Testar o fluxo de rascunho.
-7. Testar com goleiro se houver atleta com posição `G` na planilha-fonte.
-8. Fazer um envio real controlado e verificar se a linha gravada contém `status = Finalizado` e `rodada = 2026_2`.
+3. Executar `prepararImagemFundo2026_2()` uma vez, ou sempre que a imagem de fundo for trocada.
+4. Publicar o Apps Script como Web App.
+5. Substituir `APPS_SCRIPT_URL` no `index.html` pela URL real do Web App.
+6. Testar com um avaliador que votou na primeira rodada para confirmar defaults.
+7. Testar o fluxo de rascunho.
+8. Testar com goleiro se houver atleta com posição `G` na planilha-fonte.
+9. Fazer um envio real controlado e verificar se a linha gravada contém `status = Finalizado` e `rodada = 2026_2`.

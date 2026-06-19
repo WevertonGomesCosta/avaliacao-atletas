@@ -397,50 +397,85 @@ function getDrivePhotoMap_() {
 }
 
 
-function getDriveImageUrlByBaseName_(baseName, size) {
+function findDriveImageFileByBaseName_(baseName) {
   var targetKey = nameKey_(String(baseName || '').replace(/\.[^.]+$/, '').trim());
-  if (!targetKey) return '';
+  if (!targetKey) return null;
 
+  var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
+  var files = folder.getFiles();
+  var bestFile = null;
+  var bestUpdatedMs = -1;
+
+  while (files.hasNext()) {
+    var file = files.next();
+    var mime = String(file.getMimeType() || '');
+    if (mime.indexOf('image/') !== 0) continue;
+
+    var fileBaseName = String(file.getName() || '').replace(/\.[^.]+$/, '').trim();
+    var fileKey = nameKey_(fileBaseName);
+    if (fileKey !== targetKey) continue;
+
+    var updated = file.getLastUpdated ? file.getLastUpdated() : null;
+    var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
+
+    if (!bestFile || updatedMs > bestUpdatedMs) {
+      bestFile = file;
+      bestUpdatedMs = updatedMs;
+    }
+  }
+
+  if (!bestFile) return null;
+
+  return {
+    file: bestFile,
+    updatedMs: bestUpdatedMs
+  };
+}
+
+function buildDriveThumbnailUrl_(fileId, size, updatedMs) {
+  return 'https://drive.google.com/thumbnail?id=' +
+    encodeURIComponent(fileId) +
+    '&sz=' + encodeURIComponent(size || 'w1600') +
+    '&v=' + encodeURIComponent(String(updatedMs || 0));
+}
+
+function getDriveImageUrlByBaseName_(baseName, size) {
   try {
-    var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
-    var files = folder.getFiles();
-    var bestFile = null;
-    var bestUpdatedMs = -1;
+    var found = findDriveImageFileByBaseName_(baseName);
+    if (!found || !found.file) return '';
 
-    while (files.hasNext()) {
-      var file = files.next();
-      var mime = String(file.getMimeType() || '');
-      if (mime.indexOf('image/') !== 0) continue;
-
-      var fileBaseName = String(file.getName() || '').replace(/\.[^.]+$/, '').trim();
-      var fileKey = nameKey_(fileBaseName);
-      if (fileKey !== targetKey) continue;
-
-      var updated = file.getLastUpdated ? file.getLastUpdated() : null;
-      var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
-
-      if (!bestFile || updatedMs > bestUpdatedMs) {
-        bestFile = file;
-        bestUpdatedMs = updatedMs;
-      }
-    }
-
-    if (!bestFile) return '';
-
-    try {
-      bestFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (shareErr) {
-      Logger.log('Não foi possível tornar a imagem de fundo pública: ' + shareErr.message);
-    }
-
-    return 'https://drive.google.com/thumbnail?id=' +
-      encodeURIComponent(bestFile.getId()) +
-      '&sz=' + encodeURIComponent(size || 'w1600') +
-      '&v=' + encodeURIComponent(String(bestUpdatedMs));
+    return buildDriveThumbnailUrl_(
+      found.file.getId(),
+      size || 'w1600',
+      found.updatedMs
+    );
   } catch (err) {
     Logger.log('Falha ao buscar imagem de fundo no Drive: ' + err.message);
     return '';
   }
+}
+
+function prepararImagemFundo2026_2() {
+  var found = findDriveImageFileByBaseName_('churrasco-2025-07');
+  if (!found || !found.file) {
+    throw new Error('Imagem de fundo churrasco-2025-07 não encontrada na pasta oficial do Drive.');
+  }
+
+  found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
+  var result = {
+    status: 'sucesso',
+    rodada: CONFIG_2026_2.RODADA,
+    fileName: found.file.getName(),
+    fileId: found.file.getId(),
+    updatedAt: updated ? toIsoString_(updated) : '',
+    backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w1600', found.updatedMs),
+    message: 'Imagem de fundo preparada com permissão ANYONE_WITH_LINK.'
+  };
+
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
 }
 
 function getDefaultsFromFirstRound_(avaliadorRaw) {
@@ -636,7 +671,7 @@ function diagnostico2026_2() {
     addCheck('Fotos dinâmicas do Drive', nFotos >= 0, nFotos + ' foto(s) mapeada(s) por nome normalizado.');
 
     var backgroundUrl = getDriveImageUrlByBaseName_('churrasco-2025-07', 'w1600');
-    addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada.' : 'Arquivo churrasco-2025-07 não encontrado ou sem permissão.');
+    addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07 não encontrado na pasta oficial.');
 
     var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
     var totalFinalizados = countCurrentRoundVotes_();

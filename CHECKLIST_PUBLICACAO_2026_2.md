@@ -15,6 +15,8 @@ Use este checklist após qualquer alteração relevante no repositório, após a
 
 - [ ] Copiar o conteúdo atual de `APPS_SCRIPT_2026_2.gs` para o editor do Google Apps Script.
 - [ ] Salvar o projeto.
+- [ ] Executar `prepararImagemFundo2026_2()` para preparar a permissão pública por link da imagem de fundo.
+- [ ] Executar `diagnostico2026_2()` e confirmar `ok: true`.
 - [ ] Publicar nova versão do Web App.
 - [ ] Confirmar que a URL publicada é a mesma configurada em `index.html`.
 - [ ] Confirmar que a URL publicada é a mesma configurada em `pagina_encerramento.html`.
@@ -56,21 +58,26 @@ https://script.google.com/macros/s/SEU_WEB_APP/exec?background=churrasco-2025-07
 Resultado esperado:
 
 - [ ] retorno contém `backgroundUrl`;
+- [ ] o endpoint apenas retorna a URL e não altera permissões no Drive;
 - [ ] a URL abre uma imagem do Drive;
 - [ ] `index.html` mostra a imagem no painel inicial;
 - [ ] `pagina_encerramento.html` mostra a imagem no banner de encerramento.
 
-## 4. Diagnóstico no Apps Script
+## 4. Rotinas manuais no Apps Script
 
 Executar manualmente:
 
 ```js
+prepararImagemFundo2026_2()
 diagnostico2026_2()
 ```
 
 Resultado esperado:
 
-- [ ] `ok: true`;
+- [ ] `prepararImagemFundo2026_2()` retorna `status: "sucesso"`;
+- [ ] a rotina retorna `backgroundUrl`;
+- [ ] a URL da imagem de fundo abre no navegador;
+- [ ] `diagnostico2026_2()` retorna `ok: true`;
 - [ ] abas operacionais verificadas;
 - [ ] atletas carregados;
 - [ ] imagem de fundo encontrada;
