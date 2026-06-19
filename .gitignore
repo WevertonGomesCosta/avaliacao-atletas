@@ -1,4 +1,88 @@
+# ─────────────────────────────────────────────────────────────
+# Sistema operacional
+# ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─────────────────────────────────────────────────────────────
+# Editores e IDEs
+# ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.code-workspace
+
+# ─────────────────────────────────────────────────────────────
+# R / RStudio
+# ─────────────────────────────────────────────────────────────
 .Rproj.user
 .Rhistory
 .RData
 .Ruserdata
+*.Rproj
+
+# ─────────────────────────────────────────────────────────────
+# Logs, temporários e backups locais
+# ─────────────────────────────────────────────────────────────
+*.log
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+*.orig
+~$*
+*.swp
+*.swo
+
+# ─────────────────────────────────────────────────────────────
+# Pastas temporárias/cache
+# ─────────────────────────────────────────────────────────────
+.cache/
+tmp/
+temp/
+.cache_*/
+__pycache__/
+
+# ─────────────────────────────────────────────────────────────
+# Pacotes, exports e planilhas geradas localmente
+# ─────────────────────────────────────────────────────────────
+*.zip
+*.xlsx
+*.xls
+*.csv
+*.tsv
+
+# Exceção: permita CSVs versionáveis se forem colocados intencionalmente em data/
+# Remova estas exceções se nenhum CSV deve ser versionado.
+!data/
+!data/**/*.csv
+!data/**/*.tsv
+
+# ─────────────────────────────────────────────────────────────
+# Credenciais, chaves e arquivos sensíveis locais
+# ─────────────────────────────────────────────────────────────
+.env
+.env.*
+*.env
+*.secret
+*.secrets
+*.key
+*.pem
+*.p12
+*.json.key
+*credenciais*
+*credentials*
+*senha*
+*password*
+*token*
+
+# ─────────────────────────────────────────────────────────────
+# Saídas locais específicas do projeto
+# ─────────────────────────────────────────────────────────────
+avaliacao_atletas_*.zip
+repo_update_*/
+*_com_credenciais*
+*_rascunho*
+*_draft*
+*_backup*
