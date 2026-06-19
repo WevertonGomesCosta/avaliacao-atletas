@@ -723,7 +723,7 @@ function findDraftRow_(sheet, evaluatorKey) {
   if (last < 2) return -1;
   var values = sheet.getRange(2, 1, last - 1, 4).getValues();
   for (var i = 0; i < values.length; i++) {
-    if (nameKey_(values[i][1]) === evaluatorKey && isFinalizado_(values[i][2]) && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
+    if (nameKey_(values[i][1]) === evaluatorKey && String(values[i][3] || '') === CONFIG_2026_2.RODADA) return i + 2;
   }
   return -1;
 }

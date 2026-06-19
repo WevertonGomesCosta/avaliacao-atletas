@@ -2,7 +2,7 @@
 
 ## 1. Objetivo
 
-Preparar uma nova rodada de votação para atualização das notas dos atletas, usando a planilha `AvaliacaoAtletas_2026_2` como base operacional e preservando a primeira avaliação como fonte de defaults individuais.
+Preparar e manter a rodada de votação 2026.2 para atualização das notas dos atletas, usando a planilha `AvaliacaoAtletas_2026_2` como base operacional e preservando a primeira avaliação como fonte de defaults individuais.
 
 ## 2. Planilhas oficiais
 
@@ -10,11 +10,11 @@ Preparar uma nova rodada de votação para atualização das notas dos atletas, 
 |---|---|---|
 | Base atual de nomes e notas | `https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing` | Ler a aba `Notas pelada` para obter somente os atletas válidos da votação atual. |
 | Primeira avaliação | `https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing` | Ler a aba `Respostas` para preencher defaults de quem já votou na primeira rodada. |
-| Segunda avaliação | `https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing` | Receber `Respostas`, `Controle`, `Rascunho`, `Credenciais`, `Eventos`, `Ranking` e exportação final. |
+| Segunda avaliação | `https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing` | Receber `Respostas`, `Controle`, `Rascunho`, `Credenciais`, `Ranking` e exportação final. |
 
-## 3. Regra de nomes
+## 3. Regra de nomes e atletas disponíveis
 
-A votação deve seguir apenas os nomes existentes na aba `Notas pelada` da planilha de base atual. O frontend não deve manter lista fixa de atletas no código.
+A votação deve seguir apenas os nomes existentes na aba `Notas pelada` da planilha de base atual.
 
 Colunas esperadas na aba `Notas pelada`:
 
@@ -25,6 +25,13 @@ Colunas esperadas na aba `Notas pelada`:
 5. `Movimentação`
 
 A ordem das colunas pode variar, desde que os cabeçalhos sejam preservados.
+
+Regras obrigatórias:
+
+- somente atletas presentes na aba `Notas pelada` são expostos para votação;
+- o frontend não deve manter lista fixa de atletas no código;
+- atleta removido da planilha-fonte deixa de aparecer na votação;
+- foto na pasta do Drive não cria atleta novo.
 
 ## 4. Fotos dos atletas
 
@@ -37,12 +44,19 @@ Regras:
 3. fotos de arquivos que não correspondem a atletas da aba `Notas pelada` podem existir na pasta, mas não criam atletas na votação;
 4. novas fotos adicionadas à pasta devem aparecer no próximo carregamento da página;
 5. se houver mais de uma imagem com o mesmo nome normalizado, o arquivo mais recentemente atualizado é usado;
-6. a URL de thumbnail inclui um parâmetro de versão baseado na última atualização do arquivo para reduzir cache visual antigo no navegador.
-
+6. a URL de thumbnail inclui parâmetro de versão baseado na última atualização do arquivo para reduzir cache visual antigo no navegador;
+7. a interface deve permitir ampliar a foto na própria página para facilitar identificação visual.
 
 ## 5. Goleiros
 
-Goleiros entram normalmente na votação. A posição `G` passa a ser válida.
+Goleiros só entram na votação quando estiverem presentes na aba `Notas pelada` da planilha-fonte e identificados com posição `G`.
+
+Regras:
+
+- se não houver goleiros na planilha-fonte, a seção de goleiros não deve criar atletas artificialmente;
+- se houver goleiros na planilha-fonte, eles também podem ser avaliados;
+- a posição `G` é válida;
+- a classificação como goleiro deve depender da posição informada na fonte de dados, não apenas do nome do atleta.
 
 Na tela, os goleiros usam rótulos próprios para facilitar a avaliação:
 
@@ -72,9 +86,14 @@ Ordem de carregamento:
 
 ## 7. Controle de duplicidade
 
-A aba `Controle` da planilha da segunda avaliação pode conter dados copiados da primeira avaliação. Para evitar bloqueio indevido, a nova lógica só considera linhas com a coluna `rodada = 2026_2`.
+A aba `Controle` da planilha da segunda avaliação pode conter dados copiados da primeira avaliação. Para evitar bloqueio indevido, a nova lógica só considera linhas com:
 
-A aba `Controle` é decisória e deve ser usada apenas para finalização/envio. Eventos intermediários, como login ou rascunho salvo, não devem ser gravados nela.
+```text
+status = Finalizado
+rodada = 2026_2
+```
+
+A aba `Controle` é decisória e deve ser usada apenas para finalização/envio.
 
 Estrutura operacional esperada:
 
@@ -98,27 +117,19 @@ Estrutura operacional esperada:
 | timestamp | avaliador | avaliador_key | salt | codigo_hash | status | ultimo_login |
 |---|---|---|---|---|---|---|
 
-### `Eventos`
+## 8. Rascunho
 
-| timestamp | avaliador | evento | detalhe | rodada | meta_json |
-|---|---|---|---|---|---|
+O sistema deve salvar rascunhos automaticamente durante a votação.
 
-A aba `Eventos` é auxiliar e não decisória. Ela serve apenas para auditoria operacional.
+Regras:
 
-Eventos previstos:
+- alterações em posição, nota, velocidade ou movimentação disparam agendamento de salvamento;
+- o timer de salvamento usa debounce de aproximadamente 1,8 segundo;
+- o salvamento é confirmado por leitura posterior do endpoint `draft`;
+- o sucesso só deve ser informado após confirmação do conteúdo salvo;
+- o botão manual `Salvar rascunho` usa a mesma rotina de verificação.
 
-| Evento | Significado |
-|---|---|
-| `codigo_criado` | Avaliador criou credencial no primeiro acesso. |
-| `login_ok` | Avaliador autenticou com credencial existente. |
-| `rascunho_salvo` | Rascunho salvo ou atualizado. |
-| `rascunho_limpo` | Rascunho removido manualmente pelo avaliador. |
-| `rascunho_restaurado` | Avaliador escolheu continuar rascunho existente. |
-| `inicio_do_zero` | Avaliador ignorou rascunho existente e começou do zero. |
-| `envio_finalizado` | Envio finalizado com todos os atletas esperados. |
-| `envio_incompleto_finalizado` | Envio finalizado com parte dos atletas avaliados. |
-
-## 8. Processamento leve durante a votação
+## 9. Processamento leve durante a votação
 
 Durante o envio individual, o Apps Script deve fazer apenas:
 
@@ -126,8 +137,7 @@ Durante o envio individual, o Apps Script deve fazer apenas:
 2. validação dos atletas contra a aba `Notas pelada` da planilha atual;
 3. gravação dos votos em `Respostas`;
 4. gravação do avaliador em `Controle`;
-5. remoção do rascunho;
-6. gravação de evento auxiliar em `Eventos`.
+5. remoção do rascunho.
 
 Não executar, durante o submit:
 
@@ -138,7 +148,7 @@ Não executar, durante o submit:
 - comparativos;
 - exportação XLSX.
 
-## 9. Encerramento da votação
+## 10. Encerramento da votação
 
 Ao encerrar a coleta, deve-se executar manualmente no Apps Script:
 
@@ -157,22 +167,22 @@ Nome de saída esperado:
 AvaliacaoAtletas_2026_2.xlsx
 ```
 
-## 10. Estrutura de páginas
+## 11. Estrutura de páginas
 
 | Arquivo | Papel |
 |---|---|
 | `index.html` | Página ativa da votação 2026.2. |
 | `pagina_encerramento.html` | Página de encerramento preservada para substituir `index.html` após o fim da votação. |
 | `pagina_avaliacao.html` | Página legada mantida sem alteração imediata. |
-| `instrucoes.html` | Instruções gerais, a revisar depois para incluir goleiros e rodada 2026.2. |
+| `instrucoes.html` | Instruções gerais da votação 2026.2. |
 
-## 11. Pendências antes de publicar
+## 12. Pendências antes de publicar
 
 1. Copiar `APPS_SCRIPT_2026_2.gs` para o Apps Script da planilha `AvaliacaoAtletas_2026_2` ou para um projeto com permissão de acesso às três planilhas.
 2. Executar `prepararPlanilhaOperacional2026_2()` uma vez.
 3. Publicar o Apps Script como Web App.
 4. Substituir `APPS_SCRIPT_URL` no `index.html` pela URL real do Web App.
 5. Testar com um avaliador que votou na primeira rodada para confirmar defaults.
-6. Testar com um goleiro para confirmar rótulos específicos.
-7. Fazer um envio real controlado e verificar se a linha gravada contém `rodada = 2026_2`.
-8. Verificar a aba `Eventos` após login, rascunho e envio.
+6. Testar o fluxo de rascunho.
+7. Testar com goleiro se houver atleta com posição `G` na planilha-fonte.
+8. Fazer um envio real controlado e verificar se a linha gravada contém `status = Finalizado` e `rodada = 2026_2`.
