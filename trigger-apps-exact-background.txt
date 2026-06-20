@@ -1,1 +1,0 @@
-Aplicar endpoint com nomes exatos de background.

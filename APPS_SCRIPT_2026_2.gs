@@ -44,7 +44,9 @@ function doGet(e) {
     if (p.ping !== undefined) return json_(versaoOperacional2026_2());
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.background !== undefined) {
-      return json_({ backgroundUrl: getDriveImageUrlByBaseName_(p.background || 'churrasco-2025-07', 'w1600') });
+      var backgroundFileName = String(p.background || 'churrasco-2025-07.jpg').trim();
+      var backgroundSize = backgroundFileName === 'background-avaliacao-atletas-2026-2.png' ? 'w2000' : 'w1600';
+      return json_({ backgroundUrl: getDriveImageUrlByFileName_(backgroundFileName, backgroundSize) });
     }
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
     if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
