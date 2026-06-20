@@ -610,6 +610,89 @@
       }
     }
 
+
+    /* Correção v6 — filtro fixo com offset dinâmico.
+       O filtro fica fixed como o cabeçalho do avaliador, e o bloco de atletas
+       recebe padding-top calculado para nunca ficar por baixo do filtro. */
+    :root {
+      --filter-top: 156px;
+      --content-offset: 360px;
+    }
+
+    #filterWrapper {
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      top: var(--filter-top) !important;
+      z-index: 50 !important;
+      margin: 0 !important;
+      padding: 0 1rem !important;
+      pointer-events: none !important;
+    }
+
+    #filterWrapper > .filter-inner {
+      pointer-events: auto !important;
+    }
+
+    #athleteFilterBar {
+      background: rgba(255,255,255,.98) !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 28px rgba(15,23,42,.16) !important;
+      border: 1px solid rgba(229,231,235,.95) !important;
+      margin: 0 !important;
+    }
+
+    #filterSpacer {
+      display: none !important;
+      height: 0 !important;
+    }
+
+    #listWrapper {
+      padding-top: var(--content-offset) !important;
+      margin-top: 0 !important;
+      overflow: visible !important;
+    }
+
+    #playersSection,
+    #goalkeepersSection,
+    #playersList,
+    #goalkeepersList,
+    .athlete-card {
+      position: relative;
+      z-index: 1;
+    }
+
+    @media (min-width: 768px) {
+      #filterWrapper {
+        padding-left: 2rem !important;
+        padding-right: 2rem !important;
+      }
+    }
+
+    @media (max-width: 768px) {
+      #athleteFilterBar {
+        border-radius: 1.25rem !important;
+        padding: .8rem !important;
+      }
+
+      #athleteFilterBar input {
+        font-size: 14px !important;
+        padding-top: .75rem !important;
+        padding-bottom: .75rem !important;
+      }
+
+      #athleteFilterBar .filter-btn {
+        padding-top: .55rem !important;
+        padding-bottom: .55rem !important;
+      }
+
+      #athleteFilterBar p {
+        margin-top: .55rem !important;
+        line-height: 1.2;
+      }
+    }
+
   </style>
 </head>
 <body class="p-4 md:p-8 pb-28">
@@ -653,7 +736,7 @@
     </section>
 
     <section id="step2" class="hidden">
-      <div class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
+      <div id="evaluatorHeader" class="fixed top-0 left-0 right-0 z-40 bg-blue-600 shadow-lg border-b border-blue-700">
         <div class="max-w-4xl mx-auto p-3 md:p-4">
           <div class="flex justify-between items-center text-white mb-3 gap-3">
             <div class="flex items-center gap-3 overflow-hidden">
@@ -1854,10 +1937,57 @@
     }
   }
 
+
+  // Correção v6 — offsets dinâmicos do filtro fixo.
+  // Mantém o filtro fixo abaixo do cabeçalho do avaliador e reserva espaço
+  // suficiente para os cards começarem abaixo do filtro.
+  function updateFixedVotingOffsets() {
+    const header = document.getElementById('evaluatorHeader');
+    const draft = document.getElementById('draftBar');
+    const filter = document.getElementById('filterWrapper');
+    const list = document.getElementById('listWrapper');
+
+    if (!header || !filter || !list) return;
+
+    const gap = 12;
+    let top = Math.ceil(header.getBoundingClientRect().bottom + gap);
+
+    if (draft && !draft.classList.contains('hidden')) {
+      const draftBottom = Math.ceil(draft.getBoundingClientRect().bottom + gap);
+      if (draftBottom > top) top = draftBottom;
+    }
+
+    document.documentElement.style.setProperty('--filter-top', `${top}px`);
+
+    const filterHeight = Math.ceil(filter.getBoundingClientRect().height || 0);
+    const offset = Math.ceil(top + filterHeight + 20);
+    document.documentElement.style.setProperty('--content-offset', `${offset}px`);
+  }
+
+  function setupFixedVotingOffsets() {
+    updateFixedVotingOffsets();
+
+    window.addEventListener('resize', updateFixedVotingOffsets);
+    window.addEventListener('orientationchange', () => setTimeout(updateFixedVotingOffsets, 250));
+    window.addEventListener('scroll', updateFixedVotingOffsets, { passive: true });
+
+    const observer = new MutationObserver(() => setTimeout(updateFixedVotingOffsets, 0));
+
+    ['step2', 'draftBar', 'filterWrapper', 'listWrapper'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+    });
+
+    setTimeout(updateFixedVotingOffsets, 0);
+    setTimeout(updateFixedVotingOffsets, 250);
+    setTimeout(updateFixedVotingOffsets, 800);
+  }
+
   checkBackendVersion();
   loadPageBackground();
   loadHeroBackground();
   loadAthletes();
+  setupFixedVotingOffsets();
 </script>
 </body>
 </html>
