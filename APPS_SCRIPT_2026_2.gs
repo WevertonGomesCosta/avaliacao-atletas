@@ -15,7 +15,7 @@
 
 var CONFIG_2026_2 = {
   RODADA: '2026_2',
-  VERSAO_OPERACIONAL: '2026_2-2026-06-20-background-global',
+  VERSAO_OPERACIONAL: '2026_2-2026-06-19-versionamento',
   URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing',
@@ -433,6 +433,60 @@ function findDriveImageFileByBaseName_(baseName) {
   };
 }
 
+function findDriveImageFileByFileName_(fileName) {
+  var targetName = String(fileName || '').trim();
+  if (!targetName) return null;
+
+  if (targetName.indexOf('.') < 0) {
+    return findDriveImageFileByBaseName_(targetName);
+  }
+
+  var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
+  var files = folder.getFiles();
+  var bestFile = null;
+  var bestUpdatedMs = -1;
+
+  while (files.hasNext()) {
+    var file = files.next();
+    var mime = String(file.getMimeType() || '');
+    if (mime.indexOf('image/') !== 0) continue;
+
+    var currentName = String(file.getName() || '').trim();
+    if (currentName !== targetName) continue;
+
+    var updated = file.getLastUpdated ? file.getLastUpdated() : null;
+    var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
+
+    if (!bestFile || updatedMs > bestUpdatedMs) {
+      bestFile = file;
+      bestUpdatedMs = updatedMs;
+    }
+  }
+
+  if (!bestFile) return null;
+
+  return {
+    file: bestFile,
+    updatedMs: bestUpdatedMs
+  };
+}
+
+function getDriveImageUrlByFileName_(fileName, size) {
+  try {
+    var found = findDriveImageFileByFileName_(fileName);
+    if (!found || !found.file) return '';
+
+    return buildDriveThumbnailUrl_(
+      found.file.getId(),
+      size || 'w1600',
+      found.updatedMs
+    );
+  } catch (err) {
+    Logger.log('Falha ao buscar imagem no Drive por nome exato: ' + err.message);
+    return '';
+  }
+}
+
 function buildDriveThumbnailUrl_(fileId, size, updatedMs) {
   return 'https://drive.google.com/thumbnail?id=' +
     encodeURIComponent(fileId) +
@@ -457,9 +511,9 @@ function getDriveImageUrlByBaseName_(baseName, size) {
 }
 
 function prepararImagemFundo2026_2() {
-  var found = findDriveImageFileByBaseName_('churrasco-2025-07');
+  var found = findDriveImageFileByFileName_('churrasco-2025-07.jpg');
   if (!found || !found.file) {
-    throw new Error('Imagem de fundo churrasco-2025-07 não encontrada na pasta oficial do Drive.');
+    throw new Error('Imagem de fundo churrasco-2025-07.jpg não encontrada na pasta oficial do Drive.');
   }
 
   found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -480,8 +534,8 @@ function prepararImagemFundo2026_2() {
 }
 
 function prepararBackgroundPagina2026_2() {
-  var found = findDriveImageFileByBaseName_('background-avaliacao-atletas-2026-2');
-  if (!found || !found.file) throw new Error('Imagem de fundo da página background-avaliacao-atletas-2026-2 não encontrada na pasta oficial do Drive.');
+  var found = findDriveImageFileByFileName_('background-avaliacao-atletas-2026-2.png');
+  if (!found || !found.file) throw new Error('Imagem de fundo da página background-avaliacao-atletas-2026-2.png não encontrada na pasta oficial do Drive.');
   found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
   var result = { status: 'sucesso', rodada: CONFIG_2026_2.RODADA, fileName: found.file.getName(), fileId: found.file.getId(), updatedAt: updated ? toIsoString_(updated) : '', backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w2000', found.updatedMs), message: 'Background global da página preparado com permissão ANYONE_WITH_LINK.' };
@@ -695,11 +749,11 @@ function diagnostico2026_2() {
     var nFotos = Object.keys(fotos).length;
     addCheck('Fotos dinâmicas do Drive', nFotos >= 0, nFotos + ' foto(s) mapeada(s) por nome normalizado.');
 
-    var backgroundUrl = getDriveImageUrlByBaseName_('churrasco-2025-07', 'w1600');
-    addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07 não encontrado na pasta oficial.');
+    var backgroundUrl = getDriveImageUrlByFileName_('churrasco-2025-07.jpg', 'w1600');
+    addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07.jpg não encontrado na pasta oficial.');
 
-    var pageBackgroundUrl = getDriveImageUrlByBaseName_('background-avaliacao-atletas-2026-2', 'w2000');
-    addCheck('Background global da página', !!pageBackgroundUrl, pageBackgroundUrl ? 'backgroundUrl global retornada. Execute prepararBackgroundPagina2026_2() se a imagem não abrir no navegador.' : 'Arquivo background-avaliacao-atletas-2026-2 não encontrado na pasta oficial.');
+    var pageBackgroundUrl = getDriveImageUrlByFileName_('background-avaliacao-atletas-2026-2.png', 'w2000');
+    addCheck('Background global da página', !!pageBackgroundUrl, pageBackgroundUrl ? 'backgroundUrl global retornada. Execute prepararBackgroundPagina2026_2() se a imagem não abrir no navegador.' : 'Arquivo background-avaliacao-atletas-2026-2.png não encontrado na pasta oficial.');
 
     var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
     var totalFinalizados = countCurrentRoundVotes_();

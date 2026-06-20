@@ -50,13 +50,13 @@ A imagem de fundo do painel principal e da página de encerramento também vem d
 
 Contrato atual:
 
-- arquivo esperado na pasta de fotos: `churrasco-2025-07.*`;
-- endpoint público do Apps Script: `background=churrasco-2025-07`;
+- arquivo esperado na pasta de fotos: `churrasco-2025-07.jpg`;
+- endpoint público do Apps Script: `background=churrasco-2025-07.jpg`;
 - retorno esperado: `backgroundUrl`;
 - arquivos que usam esse endpoint: `index.html` e `pagina_encerramento.html`;
 - se o Drive falhar, as páginas mantêm fallback visual em gradiente;
-- o fundo global da página usa `background-avaliacao-atletas-2026-2.*`;
-- o fundo do painel de avaliação continua usando `churrasco-2025-07.*`.
+- o fundo global da página usa `background-avaliacao-atletas-2026-2.png`;
+- o fundo do painel de avaliação continua usando `churrasco-2025-07.jpg`.
 
 O endpoint `background` é somente leitura. Ele não deve alterar permissões no Drive.
 
@@ -67,7 +67,7 @@ prepararImagemFundo2026_2()
 prepararBackgroundPagina2026_2()
 ```
 
-Essa rotina localiza `churrasco-2025-07.*`, aplica permissão `ANYONE_WITH_LINK` e registra no `Logger` a URL da imagem.
+Essa rotina localiza `churrasco-2025-07.jpg`, aplica permissão `ANYONE_WITH_LINK` e registra no `Logger` a URL da imagem.
 
 Teste direto:
 
@@ -213,7 +213,7 @@ O backend publica a versão operacional pelo endpoint `ping`.
 Versão esperada desta rodada:
 
 ```text
-2026_2-2026-06-20-background-global
+2026_2-2026-06-19-versionamento
 ```
 
 Teste direto:
@@ -228,7 +228,7 @@ Retorno esperado:
 teste({
   ok: true,
   rodada: "2026_2",
-  versao: "2026_2-2026-06-20-background-global"
+  versao: "2026_2-2026-06-19-versionamento"
 })
 ```
 
@@ -267,7 +267,7 @@ O arquivo `status.html` é uma página auxiliar de diagnóstico público. Ele n�
 A página consulta:
 
 - `ping=1`;
-- `background=churrasco-2025-07`;
+- `background=churrasco-2025-07.jpg`;
 - `athletes=1`.
 
 Ela valida:
