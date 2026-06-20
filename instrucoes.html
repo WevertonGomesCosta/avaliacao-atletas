@@ -306,6 +306,32 @@
     .slider-custom::-webkit-slider-thumb { background:var(--wc26-blue)!important; }
     .athlete-photo-large { border-color:var(--br-yellow)!important; }
   </style>
+
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
+  <style id="wc26-global-background-style">
+    html {
+      min-height:100%;
+    }
+
+    body.wc26-global-background {
+      min-height:100vh;
+      background-color:#f3f4f6!important;
+      background-repeat:no-repeat!important;
+    }
+
+    @media (max-width:767px) {
+      body.wc26-global-background {
+        background-attachment:scroll!important;
+      }
+    }
+
+    @media (min-width:768px) {
+      body.wc26-global-background {
+        background-attachment:fixed!important;
+      }
+    }
+  </style>
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
 </head>
 <body class="p-4 md:p-8 pb-12">
 <div class="max-w-2xl mx-auto">
@@ -339,7 +365,7 @@
             <h2 class="text-lg font-black text-gray-800">Confira a foto do atleta</h2>
         </div>
         <p class="text-gray-600 text-sm leading-relaxed">
-            As fotos são carregadas da pasta oficial do Drive. Toque na foto do atleta para abrir a imagem ampliada na própria página e confirmar a identificação antes de avaliar.
+             Toque na foto do atleta para abrir a imagem ampliada na própria página e confirmar a identificação antes de avaliar.
         </p>
     </div>
 
@@ -457,5 +483,152 @@
     </a>
 
 </div>
+
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->
+  <script id="wc26-global-background-script">
+  (function(){
+    const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+    const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
+    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile.png';
+
+    let wc26BgLastMode = null;
+    let wc26BgLastUrl = '';
+
+    function wc26IsMobile(){
+      return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+    }
+
+    function wc26CssUrl(url){
+      return `url(${JSON.stringify(url)})`;
+    }
+
+    function wc26Jsonp(params){
+      return new Promise(resolve => {
+        const callbackName = '__wc26BgCb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const script = document.createElement('script');
+        const sep = params ? '&' : '';
+
+        const cleanup = () => {
+          try { delete window[callbackName]; }
+          catch(e) { window[callbackName] = undefined; }
+          script.remove();
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve({});
+        }, 8000);
+
+        window[callbackName] = data => {
+          clearTimeout(timer);
+          cleanup();
+          resolve(data || {});
+        };
+
+        script.onerror = () => {
+          clearTimeout(timer);
+          cleanup();
+          resolve({});
+        };
+
+        script.src = `${WC26_BG_WEBAPP_URL}?${params}${sep}callback=${callbackName}&_=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function wc26ResolveBgUrl(){
+      const mobile = wc26IsMobile();
+      const primary = mobile ? WC26_BG_MOBILE_FILE : WC26_BG_DESKTOP_FILE;
+      const size = mobile ? 'w1200' : 'w2000';
+
+      const primaryParams = new URLSearchParams({
+        background: primary,
+        size
+      }).toString();
+
+      const primaryResult = await wc26Jsonp(primaryParams);
+      if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
+
+      if (mobile) {
+        const fallbackParams = new URLSearchParams({
+          background: WC26_BG_DESKTOP_FILE,
+          size: 'w1600'
+        }).toString();
+
+        const fallbackResult = await wc26Jsonp(fallbackParams);
+        if (fallbackResult && fallbackResult.backgroundUrl) return fallbackResult.backgroundUrl;
+      }
+
+      return '';
+    }
+
+    function wc26ApplyBg(url){
+      if (!url) return;
+
+      const mobile = wc26IsMobile();
+      const mode = mobile ? 'mobile' : 'desktop';
+      const image = wc26CssUrl(url);
+
+      document.body.classList.add('wc26-global-background');
+
+      if (mobile) {
+        /*
+          Mobile:
+          - 1ª camada: véu leve para leitura;
+          - 2ª camada: imagem completa em 100vw repetida verticalmente;
+          - 3ª camada: véu de preenchimento;
+          - 4ª camada: cover fraco para evitar áreas vazias.
+        */
+        document.body.style.backgroundImage = [
+          'linear-gradient(180deg, rgba(248,250,252,.06) 0%, rgba(248,250,252,.24) 34%, rgba(248,250,252,.66) 72%, rgba(248,250,252,.92) 100%)',
+          image,
+          'linear-gradient(180deg, rgba(248,250,252,.44), rgba(248,250,252,.80))',
+          image
+        ].join(', ');
+
+        document.body.style.backgroundPosition = 'center top, center top, center top, center top';
+        document.body.style.backgroundSize = '100% 100%, 100vw auto, 100% 100%, cover';
+        document.body.style.backgroundRepeat = 'no-repeat, repeat-y, no-repeat, no-repeat';
+        document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+      } else {
+        document.body.style.backgroundImage =
+          `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
+        document.body.style.backgroundPosition = 'center top';
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+      }
+
+      document.body.style.backgroundColor = '#f3f4f6';
+      wc26BgLastMode = mode;
+      wc26BgLastUrl = url;
+    }
+
+    async function wc26LoadBg(){
+      const mode = wc26IsMobile() ? 'mobile' : 'desktop';
+
+      if (wc26BgLastUrl && wc26BgLastMode === mode) {
+        wc26ApplyBg(wc26BgLastUrl);
+        return;
+      }
+
+      const url = await wc26ResolveBgUrl();
+      wc26ApplyBg(url);
+    }
+
+    window.wc26LoadGlobalBackground = wc26LoadBg;
+
+    window.addEventListener('DOMContentLoaded', wc26LoadBg);
+    window.addEventListener('load', wc26LoadBg);
+    window.addEventListener('resize', () => {
+      clearTimeout(window.__wc26BgResizeTimer);
+      window.__wc26BgResizeTimer = setTimeout(wc26LoadBg, 180);
+    });
+
+    setTimeout(wc26LoadBg, 0);
+    setTimeout(wc26LoadBg, 600);
+  })();
+  </script>
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:end -->
 </body>
 </html>

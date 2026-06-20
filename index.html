@@ -542,8 +542,6 @@
 
       body {
         background-attachment:scroll!important;
-        background-position:center top!important;
-        background-size:cover!important;
       }
 
       body.mobile-bg-fallback {
@@ -556,7 +554,10 @@
 
       .hero {
         min-height:520px;
-        background-position:center 35%!important;
+        background-position:center top;
+        background-size:contain;
+        background-repeat:no-repeat;
+        background-color:#06101e;
       }
 
       .hero::before,
@@ -582,28 +583,54 @@
       .wc26-ball-mark { width:3rem; height:3rem; }
 
       #filterWrapper {
-        padding-left:.75rem;
-        padding-right:.75rem;
+        width:100vw;
+        max-width:100vw;
+        padding-left:1rem;
+        padding-right:1rem;
+      }
+
+      #filterWrapper > .filter-inner {
+        width:100%;
+        max-width:100%;
       }
 
       #athleteFilterBar {
-        border-radius:1.25rem!important;
-        padding:.8rem!important;
+        width:100%;
+        max-width:100%;
+        border-radius:1.15rem!important;
+        padding:.7rem!important;
       }
 
       #athleteFilterBar input {
         font-size:14px!important;
-        padding-top:.75rem!important;
-        padding-bottom:.75rem!important;
+        padding-top:.7rem!important;
+        padding-bottom:.7rem!important;
+      }
+
+      #athleteFilterBar > div.mt-3 {
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:.5rem!important;
+        overflow-x:visible!important;
+        padding-bottom:0!important;
       }
 
       #athleteFilterBar .filter-btn {
-        padding-top:.55rem!important;
-        padding-bottom:.55rem!important;
+        width:100%;
+        min-width:0;
+        justify-content:center;
+        padding:.55rem .45rem!important;
+        font-size:10px!important;
+        line-height:1.1;
+      }
+
+      #athleteFilterBar .filter-btn[data-filter="TODOS"] {
+        grid-column:1 / -1;
       }
 
       #athleteFilterBar p {
         margin-top:.55rem!important;
+        font-size:10px!important;
         line-height:1.2;
       }
 
@@ -617,6 +644,32 @@
       }
     }
   </style>
+
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
+  <style id="wc26-global-background-style">
+    html {
+      min-height:100%;
+    }
+
+    body.wc26-global-background {
+      min-height:100vh;
+      background-color:#f3f4f6!important;
+      background-repeat:no-repeat!important;
+    }
+
+    @media (max-width:767px) {
+      body.wc26-global-background {
+        background-attachment:scroll!important;
+      }
+    }
+
+    @media (min-width:768px) {
+      body.wc26-global-background {
+        background-attachment:fixed!important;
+      }
+    }
+  </style>
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
 </head>
 <body class="p-4 md:p-8 pb-28">
   <div id="toastContainer"></div>
@@ -645,7 +698,7 @@
       <p class="text-gray-200 mb-6 text-sm md:text-base">Atualização coletiva das notas dos atletas</p>
 
       <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
-        Configure a constante <strong>APPS_SCRIPT_URL</strong> no <code>index.html</code> com a URL do Web App da rodada 2026.2.
+        Sistema indisponível no momento. Entre em contato com o responsável pela avaliação.
       </div>
 
       <div class="max-w-sm mx-auto mb-4">
@@ -694,8 +747,7 @@
 
       <div id="draftBar" class="hidden">
         <div class="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
-          <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">Rascunho automático ativo</span>
-          <span class="text-[10px] text-amber-600 font-black uppercase whitespace-nowrap">Sem remoção manual</span>
+          <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">Rascunho ativo</span>
         </div>
       </div>
 
@@ -937,7 +989,7 @@
   }
 
   async function apiGet(params) {
-    if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
+    if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
 
     return new Promise((resolve, reject) => {
       const callbackName = '__avaliacaoAtletasJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -973,7 +1025,7 @@
   }
 
   async function apiPost(payload) {
-    if (!isConfigured()) throw new Error('URL do Apps Script não configurada.');
+    if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
 
     await postViaHiddenForm(payload);
 
@@ -1062,7 +1114,7 @@
   async function loadAthletes() {
     if (!isConfigured()) {
       document.getElementById('configAlert').classList.remove('hidden');
-      sel.innerHTML = '<option value="">URL do Apps Script não configurada</option>';
+      sel.innerHTML = '<option value="">Sistema indisponível no momento</option>';
       return;
     }
 
@@ -1307,7 +1359,7 @@
     renderAthletesList(name);
 
     if (initialState) applyState(initialState, source, savedAt);
-    else showDraftBar(null, 'Rascunho automático ativo');
+    else showDraftBar(null, 'Rascunho ativo');
 
     updateProgress();
     fetchVoterCount();
@@ -1560,9 +1612,9 @@
       const hm = formatDraftSavedAt(savedAt);
       showDraftBar(savedAt, hm ? `Rascunho recuperado às ${hm}` : 'Rascunho recuperado');
     } else if (source === 'default') {
-      showDraftBar(null, 'Rascunho automático ativo');
+      showDraftBar(null, 'Rascunho ativo');
     } else {
-      showDraftBar(null, 'Rascunho automático ativo');
+      showDraftBar(null, 'Rascunho ativo');
     }
 
     filterAthletes();
@@ -1581,7 +1633,7 @@
       const hm = formatDraftSavedAt(savedAt);
       status.innerText = hm ? `💾 Rascunho salvo às ${hm}` : '💾 Rascunho salvo';
     } else {
-      status.innerText = '💾 Rascunho automático ativo';
+      status.innerText = '💾 Rascunho ativo';
     }
 
     refreshFixedVotingOffsets();
@@ -1872,31 +1924,27 @@
 
   async function checkBackendVersion() {
     if (!isConfigured()) return;
-
     try {
-      const result = await apiGet('ping=1');
+      const result = await apiGet('action=version');
 
       if (!result || !result.ok) {
-        showToast('Não foi possível confirmar a versão do Web App publicado.', 'warning', 6000);
+        console.warn('Versão operacional não confirmada.');
         return;
       }
 
       if (result.rodada !== '2026_2') {
-        showToast(`Atenção: Web App retornou rodada ${result.rodada || 'desconhecida'}. Esperado: 2026_2.`, 'warning', 7000);
-        return;
+        console.warn('Rodada operacional divergente:', result.rodada);
       }
 
       if (!result.versao) {
-        showToast('Atenção: Web App publicado não informa versão operacional. Pode estar desatualizado.', 'warning', 7000);
-        return;
+        console.warn('Versão operacional ausente.');
       }
 
-      if (result.versao !== EXPECTED_BACKEND_VERSION) {
-        showToast(`Atenção: versão do Web App (${result.versao}) difere da esperada (${EXPECTED_BACKEND_VERSION}).`, 'warning', 8000);
+      if (result.versao && result.versao !== EXPECTED_BACKEND_VERSION) {
+        console.warn('Versão operacional divergente:', result.versao, 'esperada:', EXPECTED_BACKEND_VERSION);
       }
     } catch (err) {
-      console.warn('Falha ao verificar versão do backend:', err);
-      showToast('Não foi possível verificar a versão do Web App.', 'warning', 6000);
+      console.warn('Falha ao verificar versão operacional:', err);
     }
   }
 
@@ -1920,6 +1968,10 @@
     return '';
   }
 
+  function cssBackgroundUrl(url) {
+    return `url(${JSON.stringify(url)})`;
+  }
+
   async function loadPageBackground() {
     const mobile = isMobileViewport();
     const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
@@ -1928,15 +1980,36 @@
 
     if (!backgroundUrl) {
       document.body.classList.toggle('mobile-bg-fallback', mobile);
+      document.body.style.backgroundImage = '';
+      document.body.style.backgroundPosition = '';
+      document.body.style.backgroundSize = '';
+      document.body.style.backgroundRepeat = '';
+      document.body.style.backgroundAttachment = '';
       return;
     }
 
     document.body.classList.remove('mobile-bg-fallback');
-    document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), url('${backgroundUrl}')`;
-    document.body.style.backgroundPosition = mobile ? 'center top' : 'center top';
-    document.body.style.backgroundSize = mobile ? 'cover' : 'cover';
-    document.body.style.backgroundRepeat = 'no-repeat';
-    document.body.style.backgroundAttachment = mobile ? 'scroll' : 'fixed';
+
+    if (mobile) {
+      const url = cssBackgroundUrl(backgroundUrl);
+      document.body.style.backgroundImage = [
+        'linear-gradient(180deg, rgba(248,250,252,.10) 0%, rgba(248,250,252,.56) 42%, rgba(248,250,252,.94) 100%)',
+        url,
+        'linear-gradient(180deg, rgba(248,250,252,.68), rgba(248,250,252,.90))',
+        url
+      ].join(', ');
+      document.body.style.backgroundPosition = 'center top, center 10px, center top, center top';
+      document.body.style.backgroundSize = '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
+      document.body.style.backgroundRepeat = 'no-repeat, no-repeat, no-repeat, no-repeat';
+      document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+    } else {
+      document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
+      document.body.style.backgroundPosition = 'center top';
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundRepeat = 'no-repeat';
+      document.body.style.backgroundAttachment = 'fixed';
+    }
+
     document.body.style.backgroundColor = '#f3f4f6';
   }
 
@@ -1949,14 +2022,31 @@
     document.querySelectorAll('.hero, .closed-banner').forEach(el => {
       if (!backgroundUrl) {
         el.style.backgroundImage = '';
+        el.style.backgroundPosition = '';
+        el.style.backgroundSize = '';
+        el.style.backgroundRepeat = '';
         return;
       }
 
-      el.style.backgroundImage =
-        `linear-gradient(rgba(5,7,11,.54),rgba(5,7,11,.68)), url('${backgroundUrl}')`;
-      el.style.backgroundPosition = mobile ? 'center 35%' : 'center';
-      el.style.backgroundSize = 'cover';
-      el.style.backgroundRepeat = 'no-repeat';
+      const url = cssBackgroundUrl(backgroundUrl);
+
+      if (mobile) {
+        el.style.backgroundImage = [
+          'linear-gradient(rgba(5,7,11,.38), rgba(5,7,11,.56))',
+          url,
+          'linear-gradient(rgba(5,7,11,.64), rgba(5,7,11,.78))',
+          url
+        ].join(', ');
+        el.style.backgroundPosition = 'center, center top, center, center';
+        el.style.backgroundSize = '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
+        el.style.backgroundRepeat = 'no-repeat, no-repeat, no-repeat, no-repeat';
+      } else {
+        el.style.backgroundImage =
+          `linear-gradient(rgba(5,7,11,.54),rgba(5,7,11,.68)), ${url}`;
+        el.style.backgroundPosition = 'center';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundRepeat = 'no-repeat';
+      }
     });
   }
 
@@ -2018,5 +2108,152 @@
   loadAthletes();
   setupFixedVotingOffsets();
 </script>
+
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->
+  <script id="wc26-global-background-script">
+  (function(){
+    const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+    const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
+    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile.png';
+
+    let wc26BgLastMode = null;
+    let wc26BgLastUrl = '';
+
+    function wc26IsMobile(){
+      return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+    }
+
+    function wc26CssUrl(url){
+      return `url(${JSON.stringify(url)})`;
+    }
+
+    function wc26Jsonp(params){
+      return new Promise(resolve => {
+        const callbackName = '__wc26BgCb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const script = document.createElement('script');
+        const sep = params ? '&' : '';
+
+        const cleanup = () => {
+          try { delete window[callbackName]; }
+          catch(e) { window[callbackName] = undefined; }
+          script.remove();
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve({});
+        }, 8000);
+
+        window[callbackName] = data => {
+          clearTimeout(timer);
+          cleanup();
+          resolve(data || {});
+        };
+
+        script.onerror = () => {
+          clearTimeout(timer);
+          cleanup();
+          resolve({});
+        };
+
+        script.src = `${WC26_BG_WEBAPP_URL}?${params}${sep}callback=${callbackName}&_=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function wc26ResolveBgUrl(){
+      const mobile = wc26IsMobile();
+      const primary = mobile ? WC26_BG_MOBILE_FILE : WC26_BG_DESKTOP_FILE;
+      const size = mobile ? 'w1200' : 'w2000';
+
+      const primaryParams = new URLSearchParams({
+        background: primary,
+        size
+      }).toString();
+
+      const primaryResult = await wc26Jsonp(primaryParams);
+      if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
+
+      if (mobile) {
+        const fallbackParams = new URLSearchParams({
+          background: WC26_BG_DESKTOP_FILE,
+          size: 'w1600'
+        }).toString();
+
+        const fallbackResult = await wc26Jsonp(fallbackParams);
+        if (fallbackResult && fallbackResult.backgroundUrl) return fallbackResult.backgroundUrl;
+      }
+
+      return '';
+    }
+
+    function wc26ApplyBg(url){
+      if (!url) return;
+
+      const mobile = wc26IsMobile();
+      const mode = mobile ? 'mobile' : 'desktop';
+      const image = wc26CssUrl(url);
+
+      document.body.classList.add('wc26-global-background');
+
+      if (mobile) {
+        /*
+          Mobile:
+          - 1ª camada: véu leve para leitura;
+          - 2ª camada: imagem completa em 100vw repetida verticalmente;
+          - 3ª camada: véu de preenchimento;
+          - 4ª camada: cover fraco para evitar áreas vazias.
+        */
+        document.body.style.backgroundImage = [
+          'linear-gradient(180deg, rgba(248,250,252,.06) 0%, rgba(248,250,252,.24) 34%, rgba(248,250,252,.66) 72%, rgba(248,250,252,.92) 100%)',
+          image,
+          'linear-gradient(180deg, rgba(248,250,252,.44), rgba(248,250,252,.80))',
+          image
+        ].join(', ');
+
+        document.body.style.backgroundPosition = 'center top, center top, center top, center top';
+        document.body.style.backgroundSize = '100% 100%, 100vw auto, 100% 100%, cover';
+        document.body.style.backgroundRepeat = 'no-repeat, repeat-y, no-repeat, no-repeat';
+        document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+      } else {
+        document.body.style.backgroundImage =
+          `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
+        document.body.style.backgroundPosition = 'center top';
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+      }
+
+      document.body.style.backgroundColor = '#f3f4f6';
+      wc26BgLastMode = mode;
+      wc26BgLastUrl = url;
+    }
+
+    async function wc26LoadBg(){
+      const mode = wc26IsMobile() ? 'mobile' : 'desktop';
+
+      if (wc26BgLastUrl && wc26BgLastMode === mode) {
+        wc26ApplyBg(wc26BgLastUrl);
+        return;
+      }
+
+      const url = await wc26ResolveBgUrl();
+      wc26ApplyBg(url);
+    }
+
+    window.wc26LoadGlobalBackground = wc26LoadBg;
+
+    window.addEventListener('DOMContentLoaded', wc26LoadBg);
+    window.addEventListener('load', wc26LoadBg);
+    window.addEventListener('resize', () => {
+      clearTimeout(window.__wc26BgResizeTimer);
+      window.__wc26BgResizeTimer = setTimeout(wc26LoadBg, 180);
+    });
+
+    setTimeout(wc26LoadBg, 0);
+    setTimeout(wc26LoadBg, 600);
+  })();
+  </script>
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:end -->
 </body>
 </html>
