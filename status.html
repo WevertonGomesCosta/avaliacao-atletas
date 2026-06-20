@@ -7,349 +7,40 @@
   <title>Status operacional — Avaliação de Atletas 2026.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { background-color:#f3f4f6; font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    body { background-color:#f3f4f6; font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-tap-highlight-color:transparent; }
+    html, body { overflow-x:hidden; scroll-behavior:smooth; }
+    .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace; }
     .status-dot { width:12px; height:12px; border-radius:999px; display:inline-block; }
     .ok { background:#10b981; }
     .warn { background:#f59e0b; }
     .err { background:#ef4444; }
-    .loader {
-      border:3px solid #e5e7eb;
-      border-top:3px solid #2563eb;
-      border-radius:50%;
-      width:18px;
-      height:18px;
-      animation:spin 1s linear infinite;
-      display:inline-block;
-    }
+    .loader { border:3px solid #e5e7eb; border-top:3px solid #2563eb; border-radius:50%; width:18px; height:18px; animation:spin 1s linear infinite; display:inline-block; }
     @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
-
-    /* Tema Copa 2026 + Brasil — visual apenas; não altera regras de votação.
-       A foto do churrasco continua sendo aplicada por loadHeroBackground()/loadClosedBannerBackground(). */
-    :root {
-      --wc26-black:#05070b;
-      --wc26-deep:#0b1220;
-      --wc26-white:#f8fafc;
-      --wc26-gold:#e4c04d;
-      --wc26-red:#c8102e;
-      --wc26-green:#00843d;
-      --wc26-blue:#005eb8;
-      --br-green:#009b3a;
-      --br-yellow:#ffdf00;
-      --br-blue:#002776;
-      --panel-glass:rgba(255,255,255,.80);
-    }
-    body {
-      background:
-        radial-gradient(circle at 8% 6%, rgba(0,155,58,.14), transparent 24%),
-        radial-gradient(circle at 92% 10%, rgba(0,39,118,.14), transparent 24%),
-        radial-gradient(circle at 50% 100%, rgba(255,223,0,.18), transparent 34%),
-        linear-gradient(135deg, rgba(0,155,58,.045) 0 22%, transparent 22% 35%, rgba(0,39,118,.04) 35% 55%, transparent 55% 68%, rgba(200,16,46,.035) 68% 100%),
-        linear-gradient(180deg,#f8fafc 0%,#edf3f8 48%,#f8fbff 100%);
-      font-family:'Inter',sans-serif;
-    }
-    body::before {
-      content:"26";
-      position:fixed;
-      right:-.55em;
-      bottom:-.42em;
-      z-index:-1;
-      font-size:min(42vw, 280px);
-      line-height:.8;
-      font-weight:1000;
-      letter-spacing:-.16em;
-      color:rgba(15,23,42,.035);
-      pointer-events:none;
-      user-select:none;
-    }
-    .hero,
-    .closed-banner,
-    .world-cup-hero {
-      background:
-        linear-gradient(rgba(5,7,11,.50), rgba(5,7,11,.62)),
-        radial-gradient(circle at 18% 18%, rgba(255,223,0,.18), transparent 22%),
-        radial-gradient(circle at 84% 18%, rgba(0,39,118,.20), transparent 24%),
-        linear-gradient(135deg,#06101e,#102036 52%,#081321);
-      background-position:center;
-      background-size:cover;
-      background-repeat:no-repeat;
-      position:relative;
-      border:1px solid rgba(255,223,0,.34);
-      box-shadow:0 24px 70px rgba(5,7,11,.18);
-      overflow:hidden;
-    }
-    .hero::before,
-    .closed-banner::before,
-    .world-cup-hero::before {
-      content:"";
-      position:absolute;
-      inset:0;
-      pointer-events:none;
-      opacity:.24;
-      background:
-        linear-gradient(90deg, transparent 49.65%, rgba(255,255,255,.48) 50%, transparent 50.35%),
-        radial-gradient(circle at 50% 50%, transparent 0 13%, rgba(255,255,255,.36) 13.4% 13.9%, transparent 14.3%),
-        linear-gradient(0deg, transparent 10.5%, rgba(255,255,255,.18) 10.8% 11.2%, transparent 11.5% 88.5%, rgba(255,255,255,.18) 88.8% 89.2%, transparent 89.5%),
-        linear-gradient(90deg, transparent 6%, rgba(255,255,255,.14) 6.2% 6.5%, transparent 6.8% 93.2%, rgba(255,255,255,.14) 93.5% 93.8%, transparent 94%),
-        radial-gradient(circle at 10% 10%, rgba(255,255,255,.22), transparent 15%),
-        radial-gradient(circle at 90% 18%, rgba(255,255,255,.15), transparent 16%);
-      mix-blend-mode:screen;
-    }
-    .hero::after,
-    .closed-banner::after,
-    .world-cup-hero::after {
-      content:"";
-      position:absolute;
-      left:0; right:0; top:0;
-      height:8px;
-      pointer-events:none;
-      background:linear-gradient(90deg,
-        var(--br-green) 0 22%,
-        var(--br-yellow) 22% 34%,
-        var(--br-blue) 34% 50%,
-        var(--wc26-red) 50% 66%,
-        var(--wc26-green) 66% 83%,
-        var(--wc26-blue) 83% 100%);
-      border-radius:1rem 1rem 0 0;
-    }
-    .hero > *, .closed-banner > *, .world-cup-hero > * { position:relative; z-index:1; }
-
-    .wc26-hero-title {
-      display:flex;
-      flex-direction:column;
-      align-items:center;
-      justify-content:center;
-      gap:.9rem;
-      margin-bottom:1rem;
-    }
-    .wc26-title-line {
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      gap:.8rem;
-      flex-wrap:wrap;
-    }
-    .wc26-ball-mark {
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      width:3.4rem;
-      height:3.4rem;
-      border-radius:999px;
-      background:radial-gradient(circle at 50% 50%, #fff 0 47%, rgba(255,255,255,.90) 48% 100%);
-      box-shadow:
-        0 14px 35px rgba(0,0,0,.32),
-        inset 0 0 0 3px rgba(255,223,0,.54),
-        inset 0 -8px 18px rgba(5,7,11,.12);
-    }
-    .wc26-title-kicker {
-      display:block;
-      margin-bottom:.18rem;
-      color:#fde68a;
-      font-size:.68rem;
-      font-weight:1000;
-      letter-spacing:.20em;
-      text-transform:uppercase;
-      text-shadow:0 2px 8px rgba(0,0,0,.38);
-    }
-    .wc26-crest {
-      display:inline-flex;
-      flex-direction:column;
-      align-items:center;
-      justify-content:center;
-      width:4.1rem;
-      min-width:4.1rem;
-      height:5rem;
-      border-radius:1.1rem;
-      border:1px solid rgba(255,223,0,.62);
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.92), rgba(254,243,199,.88)),
-        linear-gradient(135deg, rgba(0,155,58,.20), rgba(255,223,0,.24), rgba(0,39,118,.20));
-      color:#0f172a;
-      box-shadow:0 18px 44px rgba(0,0,0,.32);
-      transform:translateY(.1rem);
-    }
-    .wc26-crest strong { font-size:1.55rem; line-height:1; font-weight:1000; letter-spacing:-.08em; }
-    .wc26-crest span { font-size:1.15rem; line-height:1; margin-top:.18rem; }
-
-    .world-cup-badge,
-    .brasil-badge,
-    .hexa-badge {
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      gap:.45rem;
-      border-radius:999px;
-      padding:.42rem .82rem;
-      font-size:.72rem;
-      font-weight:1000;
-      letter-spacing:.05em;
-      text-transform:uppercase;
-      box-shadow:0 6px 18px rgba(0,0,0,.22);
-      backdrop-filter:blur(5px);
-    }
-    .world-cup-badge {
-      border:1px solid rgba(214,162,41,.65);
-      background:rgba(5,7,11,.52);
-      color:#fefce8;
-    }
-    .brasil-badge {
-      border:1px solid rgba(255,223,0,.72);
-      background:linear-gradient(135deg, rgba(0,155,58,.88), rgba(0,39,118,.88));
-      color:#fff;
-    }
-    .hexa-badge {
-      border:1px solid rgba(255,223,0,.72);
-      background:rgba(255,223,0,.92);
-      color:#102036;
-    }
-    .badge-row,
-    .hero-badge-row {
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      flex-wrap:wrap;
-      gap:.55rem;
-      margin:.2rem auto .35rem;
-    }
-    .wc26-wave {
-      width:min(420px, 88%);
-      height:12px;
-      margin:.2rem auto 1rem;
-      border-radius:999px;
-      overflow:hidden;
-      display:flex;
-      box-shadow:0 8px 22px rgba(0,0,0,.25);
-      background:#fff;
-      padding:2px;
-    }
-    .wc26-wave span {
-      flex:1;
-      border-radius:999px;
-      transform:skewX(-16deg);
-      margin:0 1px;
-    }
-    .wc26-wave .brgreen { background:var(--br-green); }
-    .wc26-wave .yellow { background:var(--br-yellow); }
-    .wc26-wave .brblue { background:var(--br-blue); }
-    .wc26-wave .red { background:var(--wc26-red); }
-    .wc26-wave .green { background:var(--wc26-green); }
-    .wc26-wave .blue { background:var(--wc26-blue); }
-
-    /* Fundo da etapa de votação */
-    #listWrapper {
-      position:relative;
-      margin-top:.25rem;
-      padding:1rem;
-      border-radius:1.75rem;
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.54), rgba(255,255,255,.72)),
-        radial-gradient(circle at 12% 12%, rgba(0,155,58,.11), transparent 18%),
-        radial-gradient(circle at 86% 12%, rgba(0,39,118,.10), transparent 20%),
-        radial-gradient(circle at 50% 90%, rgba(255,223,0,.12), transparent 22%),
-        linear-gradient(135deg, rgba(0,155,58,.05), transparent 32%, rgba(0,39,118,.04) 60%, transparent 80%);
-      box-shadow:0 16px 40px rgba(15,23,42,.08);
-      overflow:hidden;
-    }
-    #listWrapper::before {
-      content:"";
-      position:absolute;
-      inset:0;
-      pointer-events:none;
-      opacity:.32;
-      background:
-        linear-gradient(90deg, transparent 49.75%, rgba(255,255,255,.95) 50%, transparent 50.25%),
-        radial-gradient(circle at 50% 50%, transparent 0 9.5%, rgba(255,255,255,.92) 9.8% 10.15%, transparent 10.45%),
-        linear-gradient(0deg, transparent 4%, rgba(255,255,255,.75) 4.2% 4.45%, transparent 4.7% 95.3%, rgba(255,255,255,.75) 95.55% 95.8%, transparent 96%);
-      border-radius:inherit;
-      mix-blend-mode:screen;
-    }
-    #listWrapper > * { position:relative; z-index:1; }
-    #playersSection,
-    #goalkeepersSection {
-      background:var(--panel-glass);
-      border:1px solid rgba(255,255,255,.78);
-      border-radius:1.5rem;
-      padding:1rem;
-      box-shadow:0 10px 25px rgba(15,23,42,.06);
-      backdrop-filter:blur(6px);
-    }
-    .wc26-card-accent {
-      border-top:4px solid transparent!important;
-      border-image:linear-gradient(90deg,var(--br-green),var(--br-yellow),var(--br-blue)) 1!important;
-    }
-    .wc26-voting-panel {
-      background:rgba(255,255,255,.88);
-      backdrop-filter:blur(8px);
-      box-shadow:0 14px 28px rgba(15,23,42,.08);
-    }
-    .athlete-card {
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.96)),
-        radial-gradient(circle at top right, rgba(255,223,0,.10), transparent 24%);
-      box-shadow:0 10px 24px rgba(15,23,42,.06);
-      transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-    }
-    .athlete-card:hover {
-      transform:translateY(-2px);
-      box-shadow:0 18px 34px rgba(15,23,42,.10);
-      border-color:rgba(255,223,0,.38);
-    }
-    .card-evaluated {
-      border:2px solid #10b981!important;
-      background:
-        linear-gradient(180deg, rgba(236,253,245,.98), rgba(240,253,250,.98)),
-        radial-gradient(circle at top right, rgba(255,223,0,.14), transparent 24%)!important;
-      box-shadow:0 12px 26px rgba(16,185,129,.10);
-    }
-
-    .bg-blue-600 { background-color:var(--wc26-blue)!important; }
-    .hover\:bg-blue-700:hover { background-color:#004b93!important; }
-    .bg-blue-700 { background-color:#004b93!important; }
-    .bg-blue-800 { background-color:#0b2447!important; }
-    .text-blue-700 { color:#004b93!important; }
-    .text-blue-600 { color:var(--wc26-blue)!important; }
-    .text-blue-100 { color:#e0f2fe!important; }
-    .text-blue-200 { color:#bae6fd!important; }
-    .bg-blue-50 { background-color:#eff6ff!important; }
-    .border-blue-700 { border-color:#0b3f75!important; }
-    .focus\:border-blue-500:focus { border-color:var(--br-yellow)!important; box-shadow:0 0 0 3px rgba(255,223,0,.24)!important; }
-    .bg-green-400 { background-color:var(--br-yellow)!important; }
-    .hover\:bg-green-300:hover { background-color:#fde047!important; }
-    .text-blue-900 { color:#07111f!important; }
-    .slider-custom::-webkit-slider-thumb { background:var(--wc26-blue)!important; }
-    .athlete-photo-large { border-color:var(--br-yellow)!important; }
+    body::before { content:"26"; position:fixed; right:-.55em; bottom:-.42em; z-index:-1; font-size:min(42vw,280px); line-height:.8; font-weight:1000; letter-spacing:-.16em; color:rgba(15,23,42,.035); pointer-events:none; user-select:none; }
+    .preview-img { max-height:220px; object-fit:cover; width:100%; border-radius:1rem; border:1px solid #e5e7eb; background:#f9fafb; }
   </style>
 </head>
-<body class="p-4 md:p-8 pb-12">
+<body class="p-4 md:p-8 pb-10">
   <main class="max-w-5xl mx-auto">
-    <section class="world-cup-hero rounded-2xl text-white p-6 md:p-8 shadow-xl mb-6">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <p class="text-xs uppercase tracking-widest text-blue-300 font-black mb-2">Copa do Mundo 2026 · Avaliação de Atletas</p>
-          <h1 class="text-2xl md:text-3xl font-black">⚽ Status operacional</h1>
-          <div class="mt-3 hero-badge-row">
-            <span class="world-cup-badge">⚽ Copa 2026</span>
-            <span class="brasil-badge">🇧🇷 Brasil</span>
-            <span class="hexa-badge">⭐ Rumo ao hexa</span>
-          </div>
-          <div class="wc26-wave" aria-hidden="true"><span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span></div>
-        </div>
-    </section>
+    <header class="mb-6 rounded-3xl bg-gray-900 text-white p-6 md:p-8 shadow-xl overflow-hidden relative">
+      <div class="relative z-10">
+        <p class="text-xs font-black uppercase tracking-[.25em] text-yellow-200 mb-2">Diagnóstico público</p>
+        <h1 class="text-2xl md:text-4xl font-black mb-2">Status operacional — Avaliação de Atletas 2026.2</h1>
+        <p class="text-sm text-gray-200 max-w-3xl">Validação somente leitura dos endpoints públicos do Web App, com nomes exatos das imagens de fundo.</p>
+      </div>
+    </header>
 
     <section class="grid md:grid-cols-2 gap-4 mb-6">
       <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <h2 class="font-black text-gray-800 mb-3">Configuração esperada</h2>
-        <div class="space-y-2 text-sm">
-          <p><strong>Rodada:</strong> <span class="mono">2026_2</span></p>
-          <p><strong>Versão esperada:</strong> <span class="mono break-all">2026_2-2026-06-19-versionamento</span></p>
-          <p><strong>Backend:</strong> <span class="mono break-all">APPS_SCRIPT_2026_2.gs</span></p>
+        <h2 class="font-black text-gray-800 mb-3">Arquivos esperados</h2>
+        <div class="space-y-2 text-sm text-gray-700">
+          <p><strong>Fundo global:</strong> <code class="mono bg-gray-100 px-1 rounded">background-avaliacao-atletas-2026-2.png</code></p>
+          <p><strong>Fundo do painel:</strong> <code class="mono bg-gray-100 px-1 rounded">churrasco-2025-07.jpg</code></p>
         </div>
       </div>
-
       <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
         <h2 class="font-black text-gray-800 mb-3">Web App configurado</h2>
-        <p class="mono text-xs break-all text-gray-600">https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec</p>
+        <p class="mono text-xs break-all text-gray-600" id="webAppUrl"></p>
       </div>
     </section>
 
@@ -358,7 +49,7 @@
         <span id="summaryDot" class="status-dot warn"></span>
         <div>
           <h2 id="summaryTitle" class="font-black text-gray-800">Diagnóstico ainda não executado</h2>
-          <p id="summaryText" class="text-sm text-gray-500">Clique em atualizar diagnóstico.</p>
+          <p id="summaryText" class="text-sm text-gray-500">Aguarde a consulta aos endpoints públicos.</p>
         </div>
       </div>
     </section>
@@ -374,18 +65,29 @@
 
       <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">2. Imagem de fundo</h2>
-          <span id="backgroundDot" class="status-dot warn"></span>
+          <h2 class="font-black text-gray-800">2. Fundo do painel</h2>
+          <span id="panelBackgroundDot" class="status-dot warn"></span>
         </div>
-        <pre id="backgroundResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
-        <div id="backgroundPreview" class="hidden mt-4 rounded-2xl overflow-hidden border border-gray-200">
-          <img id="backgroundImage" alt="Prévia da imagem de fundo" class="w-full h-48 object-cover" />
+        <pre id="panelBackgroundResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="panelBackgroundPreview" class="hidden mt-3">
+          <img id="panelBackgroundImage" class="preview-img" alt="Prévia do fundo do painel churrasco-2025-07.jpg" />
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100 md:col-span-2">
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">3. Atletas carregados</h2>
+          <h2 class="font-black text-gray-800">3. Fundo global</h2>
+          <span id="pageBackgroundDot" class="status-dot warn"></span>
+        </div>
+        <pre id="pageBackgroundResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="pageBackgroundPreview" class="hidden mt-3">
+          <img id="pageBackgroundImage" class="preview-img" alt="Prévia do fundo global background-avaliacao-atletas-2026-2.png" />
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-black text-gray-800">4. Atletas carregados</h2>
           <span id="athletesDot" class="status-dot warn"></span>
         </div>
         <div id="athletesSummary" class="text-sm text-gray-600 mb-3">Aguardando...</div>
@@ -407,6 +109,10 @@
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
     const EXPECTED_ROUND = '2026_2';
     const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+    const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
+    const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
+
+    document.getElementById('webAppUrl').textContent = APPS_SCRIPT_URL;
 
     function setStatus(id, status) {
       const el = document.getElementById(id);
@@ -419,7 +125,7 @@
       return new Promise((resolve, reject) => {
         const callbackName = 'jsonpStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2);
         const separator = params && params.length ? '&' : '';
-        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName);
+        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
         const script = document.createElement('script');
         const timeout = setTimeout(() => {
           cleanup();
@@ -454,24 +160,35 @@
     function summarizeAthletes(athletes) {
       const pos = { D: 0, M: 0, A: 0, G: 0, outros: 0 };
       let withPhoto = 0;
-
       athletes.forEach(a => {
         const p = String(a.posicao || '').toUpperCase();
         if (pos[p] === undefined) pos.outros++;
         else pos[p]++;
         if (a.fotoUrl) withPhoto++;
       });
+      return { total: athletes.length, comFoto: withPhoto, semFoto: athletes.length - withPhoto, posicoes: pos };
+    }
 
-      return {
-        total: athletes.length,
-        comFoto: withPhoto,
-        semFoto: athletes.length - withPhoto,
-        posicoes: pos
-      };
+    async function checkBackground(fileName, resultId, dotId, previewId, imageId) {
+      try {
+        const result = await apiGet(`background=${encodeURIComponent(fileName)}`);
+        printJson(resultId, result);
+        const ok = !!result.backgroundUrl;
+        setStatus(dotId, ok ? 'ok' : 'err');
+        if (ok) {
+          document.getElementById(imageId).src = result.backgroundUrl;
+          document.getElementById(previewId).classList.remove('hidden');
+        }
+        return ok;
+      } catch (err) {
+        printJson(resultId, { error: err.message });
+        setStatus(dotId, 'err');
+        return false;
+      }
     }
 
     async function runChecks() {
-      const results = { ping: false, background: false, athletes: false };
+      const results = { ping: false, panelBackground: false, pageBackground: false, athletes: false };
       setStatus('summaryDot', 'warn');
       document.getElementById('summaryTitle').textContent = 'Executando diagnóstico...';
       document.getElementById('summaryText').innerHTML = '<span class="loader align-middle mr-2"></span>Aguarde a consulta aos endpoints públicos.';
@@ -486,20 +203,8 @@
         setStatus('pingDot', 'err');
       }
 
-      try {
-        const background = await apiGet('background=churrasco-2025-07');
-        printJson('backgroundResult', background);
-        results.background = !!background.backgroundUrl;
-        setStatus('backgroundDot', results.background ? 'ok' : 'err');
-
-        if (background.backgroundUrl) {
-          document.getElementById('backgroundImage').src = background.backgroundUrl;
-          document.getElementById('backgroundPreview').classList.remove('hidden');
-        }
-      } catch (err) {
-        printJson('backgroundResult', { error: err.message });
-        setStatus('backgroundDot', 'err');
-      }
+      results.panelBackground = await checkBackground(PANEL_BACKGROUND_FILE, 'panelBackgroundResult', 'panelBackgroundDot', 'panelBackgroundPreview', 'panelBackgroundImage');
+      results.pageBackground = await checkBackground(PAGE_BACKGROUND_FILE, 'pageBackgroundResult', 'pageBackgroundDot', 'pageBackgroundPreview', 'pageBackgroundImage');
 
       try {
         const athletePayload = await apiGet('athletes=1');
@@ -509,21 +214,18 @@
         setStatus('athletesDot', results.athletes ? 'ok' : 'err');
         document.getElementById('athletesSummary').textContent =
           `Total: ${summary.total} | Com foto: ${summary.comFoto} | Sem foto: ${summary.semFoto} | D: ${summary.posicoes.D} | M: ${summary.posicoes.M} | A: ${summary.posicoes.A} | G: ${summary.posicoes.G}`;
-        printJson('athletesResult', {
-          summary,
-          sample: athletes.slice(0, 8)
-        });
+        printJson('athletesResult', { summary, sample: athletes.slice(0, 8) });
       } catch (err) {
         document.getElementById('athletesSummary').textContent = 'Erro ao carregar atletas.';
         printJson('athletesResult', { error: err.message });
         setStatus('athletesDot', 'err');
       }
 
-      const ok = results.ping && results.background && results.athletes;
+      const ok = results.ping && results.panelBackground && results.pageBackground && results.athletes;
       setStatus('summaryDot', ok ? 'ok' : 'err');
       document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
       document.getElementById('summaryText').textContent = ok
-        ? 'Ping, versão, fundo e atletas foram validados nos endpoints públicos.'
+        ? 'Ping, versão, fundos por nome exato e atletas foram validados nos endpoints públicos.'
         : 'Revise os blocos com status vermelho antes de publicar ou usar a votação.';
     }
 
