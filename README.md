@@ -54,7 +54,9 @@ Contrato atual:
 - endpoint público do Apps Script: `background=churrasco-2025-07`;
 - retorno esperado: `backgroundUrl`;
 - arquivos que usam esse endpoint: `index.html` e `pagina_encerramento.html`;
-- se o Drive falhar, as páginas mantêm fallback visual em gradiente.
+- se o Drive falhar, as páginas mantêm fallback visual em gradiente;
+- o fundo global da página usa `background-avaliacao-atletas-2026-2.*`;
+- o fundo do painel de avaliação continua usando `churrasco-2025-07.*`.
 
 O endpoint `background` é somente leitura. Ele não deve alterar permissões no Drive.
 
@@ -62,6 +64,7 @@ Antes de abrir a votação ou após trocar a imagem de fundo, execute manualment
 
 ```js
 prepararImagemFundo2026_2()
+prepararBackgroundPagina2026_2()
 ```
 
 Essa rotina localiza `churrasco-2025-07.*`, aplica permissão `ANYONE_WITH_LINK` e registra no `Logger` a URL da imagem.
@@ -210,7 +213,7 @@ O backend publica a versão operacional pelo endpoint `ping`.
 Versão esperada desta rodada:
 
 ```text
-2026_2-2026-06-19-versionamento
+2026_2-2026-06-20-background-global
 ```
 
 Teste direto:
@@ -225,7 +228,7 @@ Retorno esperado:
 teste({
   ok: true,
   rodada: "2026_2",
-  versao: "2026_2-2026-06-19-versionamento"
+  versao: "2026_2-2026-06-20-background-global"
 })
 ```
 

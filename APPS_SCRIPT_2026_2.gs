@@ -15,7 +15,7 @@
 
 var CONFIG_2026_2 = {
   RODADA: '2026_2',
-  VERSAO_OPERACIONAL: '2026_2-2026-06-19-versionamento',
+  VERSAO_OPERACIONAL: '2026_2-2026-06-20-background-global',
   URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing',
@@ -475,6 +475,16 @@ function prepararImagemFundo2026_2() {
     message: 'Imagem de fundo preparada com permissão ANYONE_WITH_LINK.'
   };
 
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
+function prepararBackgroundPagina2026_2() {
+  var found = findDriveImageFileByBaseName_('background-avaliacao-atletas-2026-2');
+  if (!found || !found.file) throw new Error('Imagem de fundo da página background-avaliacao-atletas-2026-2 não encontrada na pasta oficial do Drive.');
+  found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
+  var result = { status: 'sucesso', rodada: CONFIG_2026_2.RODADA, fileName: found.file.getName(), fileId: found.file.getId(), updatedAt: updated ? toIsoString_(updated) : '', backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w2000', found.updatedMs), message: 'Background global da página preparado com permissão ANYONE_WITH_LINK.' };
   Logger.log(JSON.stringify(result, null, 2));
   return result;
 }

@@ -582,7 +582,8 @@
 
 <script>
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-20-background-global';
+  const PAGE_BACKGROUND_NAME = 'background-avaliacao-atletas-2026-2';
   const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
   const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
   const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
@@ -1534,6 +1535,19 @@
     }
   }
 
+  async function loadPageBackground() {
+    try {
+      const result = await apiGet(`background=${encodeURIComponent(PAGE_BACKGROUND_NAME)}`);
+      if (!result || !result.backgroundUrl) { console.warn('Background global da página não retornado pelo Apps Script.'); return; }
+      document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.66), rgba(248,250,252,.84)), url('${result.backgroundUrl}')`;
+      document.body.style.backgroundPosition = 'center top';
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundRepeat = 'no-repeat';
+      document.body.style.backgroundAttachment = 'fixed';
+      document.body.style.backgroundColor = '#f3f4f6';
+    } catch (err) { console.warn('Falha ao carregar background global da página:', err); }
+  }
+
   async function loadHeroBackground() {
     try {
       const result = await apiGet('background=churrasco-2025-07');
@@ -1555,6 +1569,7 @@
   }
 
   checkBackendVersion();
+  loadPageBackground();
   loadHeroBackground();
   loadAthletes();
 </script>

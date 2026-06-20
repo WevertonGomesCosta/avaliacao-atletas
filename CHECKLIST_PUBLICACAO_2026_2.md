@@ -21,7 +21,7 @@ Use este checklist após qualquer alteração relevante no repositório, após a
 - [ ] Publicar nova versão do Web App.
 - [ ] Confirmar que a URL publicada é a mesma configurada em `index.html`.
 - [ ] Confirmar que a URL publicada é a mesma configurada em `pagina_encerramento.html`.
-- [ ] Confirmar que `EXPECTED_BACKEND_VERSION` em `index.html` e `pagina_encerramento.html` é `2026_2-2026-06-19-versionamento`.
+- [ ] Confirmar que `EXPECTED_BACKEND_VERSION` em `index.html` e `pagina_encerramento.html` é `2026_2-2026-06-20-background-global`.
 
 ## 3. Testes diretos do Web App
 
@@ -37,7 +37,7 @@ Resultado esperado:
 
 - [ ] retorno contém `ok: true`;
 - [ ] retorno contém `rodada: "2026_2"`;
-- [ ] retorno contém `versao: "2026_2-2026-06-19-versionamento"`.
+- [ ] retorno contém `versao: "2026_2-2026-06-20-background-global"`.
 
 ### 3.2 Atletas
 
@@ -98,7 +98,7 @@ Resultado esperado:
 - [ ] a rotina retorna `backgroundUrl`;
 - [ ] a URL da imagem de fundo abre no navegador;
 - [ ] `diagnostico2026_2()` retorna `ok: true`;
-- [ ] o diagnóstico informa versão operacional `2026_2-2026-06-19-versionamento`;
+- [ ] o diagnóstico informa versão operacional `2026_2-2026-06-20-background-global`;
 - [ ] abas operacionais verificadas;
 - [ ] atletas carregados;
 - [ ] imagem de fundo encontrada;

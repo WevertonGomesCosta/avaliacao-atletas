@@ -198,7 +198,7 @@ O backend deve expor a versão operacional pelo endpoint `ping`.
 Versão esperada desta rodada:
 
 ```text
-2026_2-2026-06-19-versionamento
+2026_2-2026-06-20-background-global
 ```
 
 Contrato do `ping`:
@@ -207,7 +207,7 @@ Contrato do `ping`:
 {
   ok: true,
   rodada: "2026_2",
-  versao: "2026_2-2026-06-19-versionamento",
+  versao: "2026_2-2026-06-20-background-global",
   backend: "APPS_SCRIPT_2026_2.gs"
 }
 ```
