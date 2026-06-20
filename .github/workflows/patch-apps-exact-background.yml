@@ -1,0 +1,130 @@
+name: Patch Apps exact background
+
+on:
+  push:
+    paths:
+      - 'trigger-apps-exact-background.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Patch APPS_SCRIPT_2026_2
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path('APPS_SCRIPT_2026_2.gs')
+          text = path.read_text(encoding='utf-8')
+
+          lines = text.splitlines()
+          out = []
+          i = 0
+          while i < len(lines):
+              if lines[i].strip() == 'if (p.background !== undefined) {':
+                  out.append('    if (p.background !== undefined) {')
+                  out.append("      var backgroundFileName = String(p.background || 'churrasco-2025-07.jpg').trim();")
+                  out.append("      var backgroundSize = backgroundFileName === 'background-avaliacao-atletas-2026-2.png' ? 'w2000' : 'w1600';")
+                  out.append('      return json_({ backgroundUrl: getDriveImageUrlByFileName_(backgroundFileName, backgroundSize) });')
+                  out.append('    }')
+                  i += 1
+                  depth = 1
+                  while i < len(lines) and depth > 0:
+                      stripped = lines[i].strip()
+                      if stripped.endswith('{'):
+                          depth += 1
+                      if stripped == '}':
+                          depth -= 1
+                      i += 1
+                  continue
+              out.append(lines[i])
+              i += 1
+          text = '\n'.join(out) + '\n'
+
+          helper = """
+          function findDriveImageFileByFileName_(fileName) {
+            var targetName = String(fileName || '').trim();
+            if (!targetName) return null;
+
+            if (targetName.indexOf('.') < 0) {
+              return findDriveImageFileByBaseName_(targetName);
+            }
+
+            var folder = DriveApp.getFolderById(CONFIG_2026_2.DRIVE_FOTOS_FOLDER_ID);
+            var files = folder.getFiles();
+            var bestFile = null;
+            var bestUpdatedMs = -1;
+
+            while (files.hasNext()) {
+              var file = files.next();
+              var mime = String(file.getMimeType() || '');
+              if (mime.indexOf('image/') !== 0) continue;
+
+              var currentName = String(file.getName() || '').trim();
+              if (currentName !== targetName) continue;
+
+              var updated = file.getLastUpdated ? file.getLastUpdated() : null;
+              var updatedMs = updated && updated.getTime ? updated.getTime() : 0;
+
+              if (!bestFile || updatedMs > bestUpdatedMs) {
+                bestFile = file;
+                bestUpdatedMs = updatedMs;
+              }
+            }
+
+            if (!bestFile) return null;
+
+            return {
+              file: bestFile,
+              updatedMs: bestUpdatedMs
+            };
+          }
+
+          function getDriveImageUrlByFileName_(fileName, size) {
+            try {
+              var found = findDriveImageFileByFileName_(fileName);
+              if (!found || !found.file) return '';
+
+              return buildDriveThumbnailUrl_(
+                found.file.getId(),
+                size || 'w1600',
+                found.updatedMs
+              );
+            } catch (err) {
+              Logger.log('Falha ao buscar imagem no Drive por nome exato: ' + err.message);
+              return '';
+            }
+          }
+          """.strip()
+
+          if 'function findDriveImageFileByFileName_' not in text:
+              text = text.replace('function prepararImagemFundo2026_2() {', helper + '\n\nfunction prepararImagemFundo2026_2() {')
+
+          replacements = {
+              "findDriveImageFileByBaseName_('churrasco-2025-07')": "findDriveImageFileByFileName_('churrasco-2025-07.jpg')",
+              "Imagem de fundo churrasco-2025-07 não encontrada": "Imagem de fundo churrasco-2025-07.jpg não encontrada",
+              "findDriveImageFileByBaseName_('background-avaliacao-atletas-2026-2')": "findDriveImageFileByFileName_('background-avaliacao-atletas-2026-2.png')",
+              "Imagem de fundo da página background-avaliacao-atletas-2026-2 não encontrada": "Imagem de fundo da página background-avaliacao-atletas-2026-2.png não encontrada",
+              "getDriveImageUrlByBaseName_('churrasco-2025-07', 'w1600')": "getDriveImageUrlByFileName_('churrasco-2025-07.jpg', 'w1600')",
+              "getDriveImageUrlByBaseName_('background-avaliacao-atletas-2026-2', 'w2000')": "getDriveImageUrlByFileName_('background-avaliacao-atletas-2026-2.png', 'w2000')",
+              "Arquivo churrasco-2025-07 não encontrado": "Arquivo churrasco-2025-07.jpg não encontrado",
+              "Arquivo background-avaliacao-atletas-2026-2 não encontrado": "Arquivo background-avaliacao-atletas-2026-2.png não encontrado",
+          }
+          for old, new in replacements.items():
+              text = text.replace(old, new)
+
+          path.write_text(text, encoding='utf-8')
+          PY
+
+          git rm -f .github/workflows/patch-apps-exact-background.yml trigger-apps-exact-background.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Usa nome exato no endpoint de background" || exit 0
+          git push
