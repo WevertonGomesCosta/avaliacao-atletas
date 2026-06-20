@@ -425,7 +425,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 106px;
+      top: 156px;
       z-index: 45;
       padding: 0 1rem;
       pointer-events: none;
@@ -443,8 +443,20 @@
       border: 1px solid rgba(255,255,255,.82) !important;
     }
 
+    /* Ajuste fino do espaçamento do filtro fixo.
+       O header azul ocupa a primeira faixa da tela; o filtro começa abaixo dele,
+       e o spacer reserva altura suficiente para os cards não passarem por baixo. */
+    #filterWrapper {
+      margin-top: .35rem;
+    }
+
+    #athleteFilterBar {
+      margin-top: .25rem;
+      margin-bottom: 1.25rem;
+    }
+
     #filterSpacer {
-      height: 176px;
+      height: 350px;
     }
 
     #listWrapper {
@@ -463,13 +475,13 @@
 
     @media (min-width: 768px) {
       #filterWrapper {
-        top: 116px;
+        top: 166px;
         padding-left: 2rem;
         padding-right: 2rem;
       }
 
       #filterSpacer {
-        height: 186px;
+        height: 360px;
       }
     }
 
@@ -486,6 +498,23 @@
       #athleteFilterBar .filter-btn {
         padding-top: .55rem !important;
         padding-bottom: .55rem !important;
+      }
+    }
+
+
+    /* Compactação mobile do bloco de filtros */
+    @media (max-width: 768px) {
+      #athleteFilterBar {
+        padding: .8rem !important;
+      }
+
+      #athleteFilterBar input {
+        font-size: 14px !important;
+      }
+
+      #athleteFilterBar p {
+        margin-top: .55rem !important;
+        line-height: 1.2;
       }
     }
 
@@ -570,16 +599,16 @@
       </div>
       <div id="filterWrapper">
         <div class="filter-inner max-w-4xl mx-auto">
-      <div id="athleteFilterBar" class="wc26-card-accent wc26-voting-panel rounded-2xl bg-white p-3 shadow border border-gray-100">
-      <input id="searchAthlete" oninput="filterAthletes()" type="text" placeholder="Buscar atleta..." class="w-full rounded-xl border-2 border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500">
-      <div class="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-      <button class="filter-btn rounded-full bg-blue-600 text-white px-5 py-2 text-[10px] font-black whitespace-nowrap" data-filter="TODOS" onclick="setFilter('TODOS')">📋 TODOS</button>
-      <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="D" onclick="setFilter('D')">🛡️ DEFESA</button>
-      <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="M" onclick="setFilter('M')">🧠 MEIO</button>
-      <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="A" onclick="setFilter('A')">⚡ ATAQUE</button>
-      <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="G" onclick="setFilter('G')">🧤 GOLEIROS</button>
-      </div>
-      <p class="mt-2 text-[11px] text-gray-400 text-center">Os filtros por posição só exibem jogadores após a posição ser definida pelo avaliador.</p>
+          <div id="athleteFilterBar" class="wc26-card-accent wc26-voting-panel rounded-2xl bg-white p-3 shadow border border-gray-100">
+            <input id="searchAthlete" oninput="filterAthletes()" type="text" placeholder="Buscar atleta..." class="w-full rounded-xl border-2 border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500">
+            <div class="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <button class="filter-btn rounded-full bg-blue-600 text-white px-5 py-2 text-[10px] font-black whitespace-nowrap" data-filter="TODOS" onclick="setFilter('TODOS')">📋 TODOS</button>
+              <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="D" onclick="setFilter('D')">🛡️ DEFESA</button>
+              <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="M" onclick="setFilter('M')">🧠 MEIO</button>
+              <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="A" onclick="setFilter('A')">⚡ ATAQUE</button>
+              <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="G" onclick="setFilter('G')">🧤 GOLEIROS</button>
+            </div>
+            <p class="mt-2 text-[11px] text-gray-400 text-center">Os filtros por posição só exibem jogadores após a posição ser definida pelo avaliador.</p>
       </div>
         </div>
       </div>
