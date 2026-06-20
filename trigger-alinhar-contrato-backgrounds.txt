@@ -1,2 +1,0 @@
-Executar alinhamento P1-P3 dos backgrounds por nome exato.
-Reexecutado para acionar workflow já presente no branch main.
