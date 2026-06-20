@@ -1,0 +1,91 @@
+name: Aplicar background global runner
+
+on:
+  push:
+    paths:
+      - 'trigger-background-global.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Aplicar separação
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          OLD='2026_2-2026-06-19-versionamento'
+          NEW='2026_2-2026-06-20-background-global'
+          BG='background-avaliacao-atletas-2026-2'
+          def r(p): return Path(p).read_text(encoding='utf-8')
+          def w(p,s): Path(p).write_text(s, encoding='utf-8')
+          for p in ['APPS_SCRIPT_2026_2.gs','index.html','pagina_encerramento.html','status.html','README.md','CHECKLIST_PUBLICACAO_2026_2.md','CONTRATO_OPERACIONAL_2026_2.md']:
+              if Path(p).exists(): w(p, r(p).replace(OLD, NEW))
+          p='APPS_SCRIPT_2026_2.gs'; s=r(p)
+          helper="""
+          function prepararBackgroundPagina2026_2() {
+            var found = findDriveImageFileByBaseName_('background-avaliacao-atletas-2026-2');
+            if (!found || !found.file) throw new Error('Imagem de fundo da página background-avaliacao-atletas-2026-2 não encontrada na pasta oficial do Drive.');
+            found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+            var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
+            var result = { status: 'sucesso', rodada: CONFIG_2026_2.RODADA, fileName: found.file.getName(), fileId: found.file.getId(), updatedAt: updated ? toIsoString_(updated) : '', backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w2000', found.updatedMs), message: 'Background global da página preparado com permissão ANYONE_WITH_LINK.' };
+            Logger.log(JSON.stringify(result, null, 2));
+            return result;
+          }
+          """.strip()
+          if 'function prepararBackgroundPagina2026_2()' not in s:
+              s=s.replace('function getDefaultsFromFirstRound_(avaliadorRaw) {', helper+'\n\nfunction getDefaultsFromFirstRound_(avaliadorRaw) {')
+          old="""var backgroundUrl = getDriveImageUrlByBaseName_('churrasco-2025-07', 'w1600');
+              addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07 não encontrado na pasta oficial.');"""
+          if 'Background global da página' not in s:
+              s=s.replace(old, old+"""
+
+              var pageBackgroundUrl = getDriveImageUrlByBaseName_('background-avaliacao-atletas-2026-2', 'w2000');
+              addCheck('Background global da página', !!pageBackgroundUrl, pageBackgroundUrl ? 'backgroundUrl global retornada. Execute prepararBackgroundPagina2026_2() se a imagem não abrir no navegador.' : 'Arquivo background-avaliacao-atletas-2026-2 não encontrado na pasta oficial.');""")
+          w(p,s)
+          fn="""
+            async function loadPageBackground() {
+              try {
+                const result = await apiGet(`background=${encodeURIComponent(PAGE_BACKGROUND_NAME)}`);
+                if (!result || !result.backgroundUrl) { console.warn('Background global da página não retornado pelo Apps Script.'); return; }
+                document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.66), rgba(248,250,252,.84)), url('${result.backgroundUrl}')`;
+                document.body.style.backgroundPosition = 'center top';
+                document.body.style.backgroundSize = 'cover';
+                document.body.style.backgroundRepeat = 'no-repeat';
+                document.body.style.backgroundAttachment = 'fixed';
+                document.body.style.backgroundColor = '#f3f4f6';
+              } catch (err) { console.warn('Falha ao carregar background global da página:', err); }
+            }
+          """.strip('\n')
+          for p in ['index.html','pagina_encerramento.html']:
+              s=r(p)
+              if 'const PAGE_BACKGROUND_NAME' not in s:
+                  s=s.replace(f"const EXPECTED_BACKEND_VERSION = '{NEW}';", f"const EXPECTED_BACKEND_VERSION = '{NEW}';\n  const PAGE_BACKGROUND_NAME = '{BG}';")
+              if 'async function loadPageBackground()' not in s:
+                  if '  async function loadHeroBackground() {' in s:
+                      s=s.replace('  async function loadHeroBackground() {', fn+'\n\n  async function loadHeroBackground() {')
+                  else:
+                      s=s.replace('    async function loadClosedBannerBackground() {', fn+'\n\n    async function loadClosedBannerBackground() {')
+              s=s.replace('  checkBackendVersion();\n  loadHeroBackground();\n  loadAthletes();','  checkBackendVersion();\n  loadPageBackground();\n  loadHeroBackground();\n  loadAthletes();')
+              s=s.replace('    checkBackendVersion();\n    loadClosedBannerBackground();','    checkBackendVersion();\n    loadPageBackground();\n    loadClosedBannerBackground();')
+              w(p,s)
+          if Path('README.md').exists():
+              s=r('README.md')
+              if BG not in s:
+                  s=s.replace('- se o Drive falhar, as páginas mantêm fallback visual em gradiente.', '- se o Drive falhar, as páginas mantêm fallback visual em gradiente;\n- o fundo global da página usa `background-avaliacao-atletas-2026-2.*`;\n- o fundo do painel de avaliação continua usando `churrasco-2025-07.*`.')
+              if 'prepararBackgroundPagina2026_2()' not in s:
+                  s=s.replace('prepararImagemFundo2026_2()\n```','prepararImagemFundo2026_2()\nprepararBackgroundPagina2026_2()\n```')
+              w('README.md',s)
+          PY
+          git rm -f .github/workflows/aplicar-background-global.yml .github/workflows/aplicar-background-global-runner.yml trigger-background-global.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Separa fundo global e fundo do painel" || exit 0
+          git push
