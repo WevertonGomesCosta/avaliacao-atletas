@@ -16,7 +16,8 @@ Use este checklist após qualquer alteração relevante no repositório, após a
 
 - [ ] Copiar o conteúdo atual de `APPS_SCRIPT_2026_2.gs` para o editor do Google Apps Script.
 - [ ] Salvar o projeto.
-- [ ] Executar `prepararImagemFundo2026_2()` para preparar a permissão pública por link da imagem de fundo.
+- [ ] Executar `prepararImagemFundo2026_2()` para preparar a permissão pública por link da foto do painel.
+- [ ] Executar `prepararBackgroundPagina2026_2()` para preparar a permissão pública por link do fundo global da página.
 - [ ] Executar `diagnostico2026_2()` e confirmar `ok: true`.
 - [ ] Publicar nova versão do Web App.
 - [ ] Confirmar que a URL publicada é a mesma configurada em `index.html`.
@@ -89,12 +90,14 @@ Executar manualmente:
 
 ```js
 prepararImagemFundo2026_2()
+prepararBackgroundPagina2026_2()
 diagnostico2026_2()
 ```
 
 Resultado esperado:
 
 - [ ] `prepararImagemFundo2026_2()` retorna `status: "sucesso"`;
+- [ ] `prepararBackgroundPagina2026_2()` retorna `status: "sucesso"`;
 - [ ] a rotina retorna `backgroundUrl`;
 - [ ] a URL da imagem de fundo abre no navegador;
 - [ ] `diagnostico2026_2()` retorna `ok: true`;

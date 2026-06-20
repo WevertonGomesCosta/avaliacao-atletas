@@ -698,6 +698,9 @@ function diagnostico2026_2() {
     var backgroundUrl = getDriveImageUrlByBaseName_('churrasco-2025-07', 'w1600');
     addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07 não encontrado na pasta oficial.');
 
+    var pageBackgroundUrl = getDriveImageUrlByBaseName_('background-avaliacao-atletas-2026-2', 'w2000');
+    addCheck('Background global da página', !!pageBackgroundUrl, pageBackgroundUrl ? 'backgroundUrl global retornada. Execute prepararBackgroundPagina2026_2() se a imagem não abrir no navegador.' : 'Arquivo background-avaliacao-atletas-2026-2 não encontrado na pasta oficial.');
+
     var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
     var totalFinalizados = countCurrentRoundVotes_();
     addCheck('Contagem de finalizados', totalFinalizados >= 0, totalFinalizados + ' avaliador(es) finalizado(s) com status Finalizado e rodada 2026_2.');
