@@ -870,11 +870,36 @@
       </div>
     </section>
 
-    <section id="step3" class="hidden rounded-2xl bg-white shadow-xl p-8 text-center mt-8">
-      <div class="text-5xl mb-4">🏆</div>
-      <h1 class="text-2xl font-black text-gray-800 mb-2">Avaliação enviada</h1>
-      <p class="text-gray-600 text-sm">Suas notas foram registradas para a rodada 2026.2.</p>
-    </section>
+    <section id="step3" class="hidden wc26-card-accent rounded-3xl bg-white/95 shadow-2xl p-5 md:p-8 text-center mt-8 border border-white/80 backdrop-blur">
+    <div class="text-5xl mb-3">🏆</div>
+    <h1 class="text-2xl md:text-3xl font-black text-gray-800 mb-2">Obrigado por finalizar sua avaliação!</h1>
+    <p class="text-gray-600 text-sm md:text-base">Suas notas foram registradas para a rodada 2026.2.</p>
+
+    <div class="mt-6 overflow-hidden rounded-2xl border-4 border-yellow-300 bg-black shadow-2xl">
+      <div class="relative w-full" style="aspect-ratio:16/9;">
+        <iframe
+          id="finalVideoFrame"
+          class="absolute inset-0 h-full w-full"
+          src=""
+          title="Mensagem final da avaliação"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+    </div>
+
+    <h2 id="finalVideoTitle" class="mt-4 text-sm md:text-base font-black text-gray-800 leading-snug"></h2>
+    <a
+      id="finalVideoLink"
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs md:text-sm font-black text-white shadow-lg transition hover:bg-blue-700 active:scale-95">
+      ▶ Assistir no YouTube
+    </a>
+  </section>
   </main>
 
   <button id="backToTop" onclick="window.scrollTo(0,0)" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl opacity-0 transition-opacity duration-300 z-30" aria-label="Voltar ao topo">
@@ -997,6 +1022,11 @@
   const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
   const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
   const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
+  const FINAL_VIDEOS = Object.freeze([
+    { id:'3BkMmOz77Xk', title:'Porque aqui não é só futebol, é BRASIL!' },
+    { id:'QP8HS2o04cU', title:'O vídeo que vai reacender sua esperança no hexa! O Brasil nunca deixou de ser o país do futebol!' },
+    { id:'W18jemNJMkA', title:'Seleção chegou! A música para embalar a luta pelo hexa!' }
+  ]);
 
   let atletas = [];
   let currentEvaluator = '';
@@ -1024,6 +1054,19 @@
   function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
   function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
   function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+  function loadFinalVideo() {
+    const frame = document.getElementById('finalVideoFrame');
+    const title = document.getElementById('finalVideoTitle');
+    const link = document.getElementById('finalVideoLink');
+    if (!frame || !title || !link || !FINAL_VIDEOS.length) return;
+
+    const selected = FINAL_VIDEOS[Math.floor(Math.random() * FINAL_VIDEOS.length)];
+    frame.src = `https://www.youtube-nocookie.com/embed/${selected.id}?rel=0&modestbranding=1&playsinline=1`;
+    frame.title = selected.title;
+    title.innerText = selected.title;
+    link.href = `https://www.youtube.com/watch?v=${selected.id}`;
+  }
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
   function escapeAttr(s) { return escapeHtml(s); }
   function stableStringify(value) {
@@ -1931,6 +1974,7 @@
       overlay.classList.remove('flex');
       document.getElementById('step2').classList.add('hidden');
       document.getElementById('draftBar').classList.add('hidden');
+      loadFinalVideo();
       document.getElementById('step3').classList.remove('hidden');
 
       const instr = document.getElementById('instrBtn');
