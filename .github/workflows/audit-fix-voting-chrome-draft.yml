@@ -19,8 +19,15 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           persist-credentials: true
 
-      - name: Apply audited corrections
-        run: python3 tools/apply_voting_chrome_draft_fix.py
+      - name: Apply audited corrections when pending
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f tools/apply_voting_chrome_draft_fix.py ]; then
+            python3 tools/apply_voting_chrome_draft_fix.py
+          else
+            echo "Correção já aplicada; seguindo para validação."
+          fi
 
       - name: Validate required contracts
         shell: bash
@@ -36,6 +43,7 @@ jobs:
               'serialização do salvamento': 'draftSaveInFlight',
               'bloqueio no envio final': 'finalSubmissionInProgress',
               'observação de altura': 'ResizeObserver',
+              'overlay final acima do chrome': 'z-[100]',
               'vídeos finais preservados': 'loadFinalVideo();',
           }
           missing = [name for name, marker in required.items() if marker not in html]
@@ -77,7 +85,7 @@ jobs:
           PY
           node --check /tmp/validate-voting-fix.js
 
-      - name: Commit correction to PR branch
+      - name: Commit generated correction when needed
         shell: bash
         run: |
           set -euo pipefail
@@ -85,6 +93,10 @@ jobs:
           rm -f tools/apply_voting_chrome_draft_fix.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Sem alterações adicionais para commitar."
+            exit 0
+          fi
           git add -A
           git commit -m "Corrige filtro fixo e consistência do rascunho [skip-voting-fix]"
           git push origin HEAD:${{ github.event.pull_request.head.ref }}
