@@ -45,8 +45,19 @@ function doGet(e) {
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.background !== undefined) {
       var backgroundFileName = String(p.background || 'churrasco-2025-07.jpg').trim();
-      var backgroundSize = backgroundFileName === 'background-avaliacao-atletas-2026-2.png' ? 'w2000' : 'w1600';
-      return json_({ backgroundUrl: getDriveImageUrlByFileName_(backgroundFileName, backgroundSize) });
+      var requestedSize = String(p.size || '').trim();
+
+      var backgroundSize = requestedSize || (
+        backgroundFileName === 'background-avaliacao-atletas-2026-2.png'
+          ? 'w2000'
+          : 'w1600'
+      );
+
+      return json_({
+        backgroundUrl: getDriveImageUrlByFileName_(backgroundFileName, backgroundSize),
+        fileName: backgroundFileName,
+        size: backgroundSize
+      });
     }
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
     if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
@@ -541,6 +552,31 @@ function prepararBackgroundPagina2026_2() {
   found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
   var result = { status: 'sucesso', rodada: CONFIG_2026_2.RODADA, fileName: found.file.getName(), fileId: found.file.getId(), updatedAt: updated ? toIsoString_(updated) : '', backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w2000', found.updatedMs), message: 'Background global da página preparado com permissão ANYONE_WITH_LINK.' };
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
+
+function prepararBackgroundPaginaMobilePortrait2026_2() {
+  var fileName = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
+  var found = findDriveImageFileByFileName_(fileName);
+  if (!found || !found.file) {
+    throw new Error('Imagem de fundo mobile em retrato não encontrada no Drive: ' + fileName);
+  }
+
+  found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
+  var result = {
+    status: 'sucesso',
+    rodada: CONFIG_2026_2.RODADA,
+    fileName: found.file.getName(),
+    fileId: found.file.getId(),
+    updatedAt: updated ? toIsoString_(updated) : '',
+    backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w1600', found.updatedMs),
+    message: 'Background mobile em retrato preparado.'
+  };
+
   Logger.log(JSON.stringify(result, null, 2));
   return result;
 }

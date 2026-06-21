@@ -19,6 +19,32 @@
     body::before { content:"26"; position:fixed; right:-.55em; bottom:-.42em; z-index:-1; font-size:min(42vw,280px); line-height:.8; font-weight:1000; letter-spacing:-.16em; color:rgba(15,23,42,.035); pointer-events:none; user-select:none; }
     .preview-img { max-height:220px; object-fit:cover; width:100%; border-radius:1rem; border:1px solid #e5e7eb; background:#f9fafb; }
   </style>
+
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
+  <style id="wc26-global-background-style">
+    html {
+      min-height:100%;
+    }
+
+    body.wc26-global-background {
+      min-height:100vh;
+      background-color:#f3f4f6!important;
+      background-repeat:no-repeat!important;
+    }
+
+    @media (max-width:767px) {
+      body.wc26-global-background {
+        background-attachment:scroll!important;
+      }
+    }
+
+    @media (min-width:768px) {
+      body.wc26-global-background {
+        background-attachment:fixed!important;
+      }
+    }
+  </style>
+  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
 </head>
 <body class="p-4 md:p-8 pb-10">
   <main class="max-w-5xl mx-auto">
@@ -26,7 +52,7 @@
       <div class="relative z-10">
         <p class="text-xs font-black uppercase tracking-[.25em] text-yellow-200 mb-2">Diagnóstico público</p>
         <h1 class="text-2xl md:text-4xl font-black mb-2">Status operacional — Avaliação de Atletas 2026.2</h1>
-        <p class="text-sm text-gray-200 max-w-3xl">Validação somente leitura dos endpoints públicos do Web App, com nomes exatos das imagens de fundo.</p>
+        <p class="text-sm text-gray-200 max-w-3xl">Validação pública do funcionamento da avaliação.</p>
       </div>
     </header>
 
@@ -225,11 +251,156 @@
       setStatus('summaryDot', ok ? 'ok' : 'err');
       document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
       document.getElementById('summaryText').textContent = ok
-        ? 'Ping, versão, fundos por nome exato e atletas foram validados nos endpoints públicos.'
+        ? 'A avaliação foi validada com sucesso.'
         : 'Revise os blocos com status vermelho antes de publicar ou usar a votação.';
     }
 
     runChecks();
   </script>
+
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->
+  <script id="wc26-global-background-script">
+  (function(){
+    const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+    const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
+    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
+
+    let wc26BgLastMode = null;
+    let wc26BgLastUrl = '';
+
+    function wc26IsMobile(){
+      return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+    }
+
+    function wc26CssUrl(url){
+      return `url(${JSON.stringify(url)})`;
+    }
+
+    function wc26Jsonp(params){
+      return new Promise(resolve => {
+        const callbackName = '__wc26BgCb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const script = document.createElement('script');
+        const sep = params ? '&' : '';
+
+        const cleanup = () => {
+          try { delete window[callbackName]; }
+          catch(e) { window[callbackName] = undefined; }
+          script.remove();
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve({});
+        }, 8000);
+
+        window[callbackName] = data => {
+          clearTimeout(timer);
+          cleanup();
+          resolve(data || {});
+        };
+
+        script.onerror = () => {
+          clearTimeout(timer);
+          cleanup();
+          resolve({});
+        };
+
+        script.src = `${WC26_BG_WEBAPP_URL}?${params}${sep}callback=${callbackName}&_=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function wc26ResolveBgUrl(){
+      const mobile = wc26IsMobile();
+      const primary = mobile ? WC26_BG_MOBILE_FILE : WC26_BG_DESKTOP_FILE;
+      const size = mobile ? 'w1200' : 'w2000';
+
+      const primaryParams = new URLSearchParams({
+        background: primary,
+        size
+      }).toString();
+
+      const primaryResult = await wc26Jsonp(primaryParams);
+      if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
+
+      if (mobile) {
+        const fallbackParams = new URLSearchParams({
+          background: WC26_BG_DESKTOP_FILE,
+          size: 'w1600'
+        }).toString();
+
+        const fallbackResult = await wc26Jsonp(fallbackParams);
+        if (fallbackResult && fallbackResult.backgroundUrl) return fallbackResult.backgroundUrl;
+      }
+
+      return '';
+    }
+
+    function wc26ApplyBg(url){
+      if (!url) return;
+
+      const mobile = wc26IsMobile();
+      const mode = mobile ? 'mobile' : 'desktop';
+      const image = wc26CssUrl(url);
+
+      document.body.classList.add('wc26-global-background');
+
+      if (mobile) {
+        /*
+          Mobile:
+          - 1ª camada: véu leve para leitura;
+          - 2ª camada: imagem completa em 100vw repetida verticalmente;
+          - 3ª camada: véu de preenchimento;
+          - 4ª camada: cover fraco para evitar áreas vazias.
+        */
+        document.body.style.backgroundImage = [
+          'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
+          image
+        ].join(', ');
+
+        document.body.style.backgroundPosition = 'center top, center top';
+        document.body.style.backgroundSize = '100% 100%, 100% auto';
+        document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
+        document.body.style.backgroundAttachment = 'scroll, scroll';
+      } else {
+        document.body.style.backgroundImage =
+          `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
+        document.body.style.backgroundPosition = 'center top';
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+      }
+
+      document.body.style.backgroundColor = '#f3f4f6';
+      wc26BgLastMode = mode;
+      wc26BgLastUrl = url;
+    }
+
+    async function wc26LoadBg(){
+      const mode = wc26IsMobile() ? 'mobile' : 'desktop';
+
+      if (wc26BgLastUrl && wc26BgLastMode === mode) {
+        wc26ApplyBg(wc26BgLastUrl);
+        return;
+      }
+
+      const url = await wc26ResolveBgUrl();
+      wc26ApplyBg(url);
+    }
+
+    window.wc26LoadGlobalBackground = wc26LoadBg;
+
+    window.addEventListener('DOMContentLoaded', wc26LoadBg);
+    window.addEventListener('load', wc26LoadBg);
+    window.addEventListener('resize', () => {
+      clearTimeout(window.__wc26BgResizeTimer);
+      window.__wc26BgResizeTimer = setTimeout(wc26LoadBg, 180);
+    });
+
+    setTimeout(wc26LoadBg, 0);
+    setTimeout(wc26LoadBg, 600);
+  })();
+  </script>
+  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:end -->
 </body>
 </html>
