@@ -1,0 +1,39 @@
+name: Final video buttons
+on:
+  push:
+    branches: [fix/confirmacao-envio-final]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/confirmacao-envio-final
+          persist-credentials: true
+      - run: python3 tools/apply_final_video_buttons_fix.py
+      - run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class P(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.i=False; self.p=[]; self.c=[]
+              def handle_starttag(self,t,a):
+                  if t=='script' and 'src' not in dict(a): self.i=True; self.c=[]
+              def handle_data(self,d):
+                  if self.i: self.c.append(d)
+              def handle_endtag(self,t):
+                  if t=='script' and self.i: self.p.append(''.join(self.c)); self.i=False
+          p=P(); p.feed(Path('index.html').read_text(encoding='utf-8'))
+          Path('/tmp/check.js').write_text('\n\n'.join(p.p),encoding='utf-8')
+          PY
+          node --check /tmp/check.js
+      - run: |
+          rm -f tools/apply_final_video_buttons_fix.py .github/workflows/final-video-buttons.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Substitui player final por botoes do YouTube"
+          git push origin HEAD:fix/confirmacao-envio-final
