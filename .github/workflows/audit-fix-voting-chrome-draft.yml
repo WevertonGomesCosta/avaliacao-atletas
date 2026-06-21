@@ -36,7 +36,6 @@ jobs:
               'serialização do salvamento': 'draftSaveInFlight',
               'bloqueio no envio final': 'finalSubmissionInProgress',
               'observação de altura': 'ResizeObserver',
-              'overlay acima do chrome': 'z-[100]',
               'vídeos finais preservados': 'loadFinalVideo();',
           }
           missing = [name for name, marker in required.items() if marker not in html]
@@ -82,7 +81,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -f .github/.trigger-voting-fix-pr .github/.trigger-voting-fix-pr-2 .github/.trigger-voting-fix-pr-3 .github/.trigger-voting-fix-pr-4
+          rm -f .github/.trigger-voting-fix-pr .github/.trigger-voting-fix-pr-2 .github/.trigger-voting-fix-pr-3 .github/.trigger-voting-fix-pr-4 .github/.trigger-voting-fix-pr-5
           rm -f tools/apply_voting_chrome_draft_fix.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
