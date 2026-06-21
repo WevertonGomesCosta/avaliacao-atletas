@@ -7,6 +7,9 @@ on:
     paths:
       - scripts/aplicar_bloco_p0.py
       - .github/workflows/aplicar-bloco-p0.yml
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -23,6 +26,37 @@ jobs:
 
       - name: Aplicar correções
         run: python scripts/aplicar_bloco_p0.py
+
+      - name: Ajustar contrato auxiliar
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path('APPS_SCRIPT_2026_2.gs')
+          text = path.read_text(encoding='utf-8')
+
+          duplicate = '''// ─────────────────────────────────────────────────────────────
+          // Controle de acesso
+
+          // ─────────────────────────────────────────────────────────────
+          // Controle de acesso'''.replace('          ', '')
+          text = text.replace(duplicate, '''// ─────────────────────────────────────────────────────────────
+          // Controle de acesso'''.replace('          ', ''), 1)
+
+          text = text.replace(
+              ' * - O envio final salva apenas votos, controle e rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.',
+              ' * - O envio final salva votos, controle, rastreio idempotente da submissão e remove o rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.',
+              1,
+          )
+
+          text = text.replace(
+              "      CONFIG_2026_2.ABA_RANKING,\n      CONFIG_2026_2.ABA_CREDENCIAIS\n",
+              "      CONFIG_2026_2.ABA_RANKING,\n      CONFIG_2026_2.ABA_CREDENCIAIS,\n      CONFIG_2026_2.ABA_SUBMISSOES\n",
+              1,
+          )
+
+          path.write_text(text, encoding='utf-8', newline='\n')
+          PY
 
       - name: Validar sintaxe JavaScript do frontend
         run: |
@@ -46,13 +80,17 @@ jobs:
           ! grep -q "p.check !== undefined" APPS_SCRIPT_2026_2.gs
           ! grep -q "p.draft !== undefined" APPS_SCRIPT_2026_2.gs
           ! grep -q "p.defaults !== undefined" APPS_SCRIPT_2026_2.gs
+          ! grep -q "handleAuthDirect_" APPS_SCRIPT_2026_2.gs
+          ! grep -q "authResult_" APPS_SCRIPT_2026_2.gs
           ! grep -q "tokenParam" index.html
           ! grep -q "auth=1&" index.html
           ! grep -q "joao vitor baju\|joao marcelo\|matheus batalha" APPS_SCRIPT_2026_2.gs
           grep -q "ABA_SUBMISSOES" APPS_SCRIPT_2026_2.gs
           grep -q "seenAthletes" APPS_SCRIPT_2026_2.gs
           grep -q "rollbackSubmissionWrites_" APPS_SCRIPT_2026_2.gs
+          grep -q "athlete.posicao === 'G'" APPS_SCRIPT_2026_2.gs
           grep -q "activeSubmissionId" index.html
+          grep -q "requestStatus=" index.html
 
       - name: Remover aplicador temporário
         run: rm -f scripts/aplicar_bloco_p0.py .github/workflows/aplicar-bloco-p0.yml
@@ -65,5 +103,3 @@ jobs:
           git diff --cached --check
           git commit -m "Corrige transporte e integridade das submissões"
           git push origin HEAD:fix/bloco-p0-integridade-seguranca
-
-# execução solicitada em 2026-06-21
