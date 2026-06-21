@@ -65,3 +65,5 @@ jobs:
           git diff --cached --check
           git commit -m "Corrige transporte e integridade das submissões"
           git push origin HEAD:fix/bloco-p0-integridade-seguranca
+
+# execução solicitada em 2026-06-21
