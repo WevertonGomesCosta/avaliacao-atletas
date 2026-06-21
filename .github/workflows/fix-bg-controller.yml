@@ -1,0 +1,308 @@
+name: Fix background controller
+
+on:
+  push:
+    branches:
+      - fix/filtro-rascunho-bg-mobile
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: ${{ !contains(github.event.head_commit.message, '[skip-bg-fix]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/filtro-rascunho-bg-mobile
+          persist-credentials: true
+
+      - name: Consolidate background controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png'
+          INDEX = Path('index.html')
+
+          def clean_public_texts(text: str) -> str:
+              replacements = {
+                  'background-avaliacao-atletas-2026-2-mobile.png': MOBILE_FILE,
+                  'Rascunho automático ativo': 'Rascunho ativo',
+                  'Sem remoção manual': '',
+                  ' A opção de limpar rascunho foi removida da página.': '',
+                  'As fotos são carregadas da pasta oficial do Drive.': '',
+                  'Fotos carregadas da pasta oficial do Drive.': '',
+                  'As fotos são carregadas da pasta oficial do Google Drive.': '',
+                  'Fotos carregadas da pasta oficial do Google Drive.': '',
+              }
+              for old, new in replacements.items():
+                  text = text.replace(old, new)
+              text = re.sub(
+                  r'\s*<span class="text-\[10px\] text-amber-600 font-black uppercase whitespace-nowrap">\s*</span>',
+                  '',
+                  text,
+              )
+              return text
+
+          def remove_global_bg_from_index(text: str) -> str:
+              text = re.sub(
+                  r'\n?\s*<!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->.*?<!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->\s*\n?',
+                  '\n',
+                  text,
+                  flags=re.S,
+              )
+              text = re.sub(
+                  r'\n?\s*<!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->.*?<!-- WC26_GLOBAL_BACKGROUND_SCRIPT:end -->\s*\n?',
+                  '\n',
+                  text,
+                  flags=re.S,
+              )
+              return text
+
+          def patch_resolve_function(text: str) -> str:
+              new_fn = r'''  async function resolveBackgroundUrl(primaryFile, fallbackFile, size = 'w1600', options = {}) {
+              const context = options.context || 'background';
+              const expectedMobileFile = options.expectedMobileFile || '';
+              const fallbackSize = options.fallbackSize || size;
+
+              try {
+                const primary = await apiGet(`background=${encodeURIComponent(primaryFile)}&size=${encodeURIComponent(size)}`);
+                if (primary && primary.backgroundUrl) {
+                  if (expectedMobileFile && primaryFile === expectedMobileFile) {
+                    console.info(`[WC26 background] Imagem mobile carregada: ${expectedMobileFile}`, primary);
+                  }
+                  return { url: primary.backgroundUrl, file: primaryFile, source: 'primary', response: primary };
+                }
+
+                if (expectedMobileFile && primaryFile === expectedMobileFile) {
+                  console.error(
+                    `[WC26 background] Arquivo mobile não encontrado ou sem URL pública: ${expectedMobileFile}. ` +
+                    'Verifique se o arquivo foi enviado ao Google Drive, se está na pasta correta, se tem permissão de visualização e se prepararBackgroundPaginaMobilePortrait2026_2() foi executada.',
+                    primary || {}
+                  );
+                } else {
+                  console.warn(`[WC26 background] ${context} não encontrado ou sem URL pública: ${primaryFile}.`, primary || {});
+                }
+              } catch (err) {
+                if (expectedMobileFile && primaryFile === expectedMobileFile) {
+                  console.error(`[WC26 background] Falha ao consultar o arquivo mobile ${expectedMobileFile}.`, err);
+                } else {
+                  console.warn(`[WC26 background] Falha ao carregar ${context} ${primaryFile}:`, err);
+                }
+              }
+
+              if (fallbackFile && fallbackFile !== primaryFile) {
+                try {
+                  const fallback = await apiGet(`background=${encodeURIComponent(fallbackFile)}&size=${encodeURIComponent(fallbackSize)}`);
+                  if (fallback && fallback.backgroundUrl) {
+                    if (expectedMobileFile && primaryFile === expectedMobileFile) {
+                      console.warn(
+                        `[WC26 background] Usando fallback desktop porque o arquivo mobile não foi carregado: ${fallbackFile}.`,
+                        fallback
+                      );
+                    }
+                    return { url: fallback.backgroundUrl, file: fallbackFile, source: 'fallback', response: fallback };
+                  }
+
+                  console.warn(`[WC26 background] Fallback sem URL pública: ${fallbackFile}.`, fallback || {});
+                } catch (err) {
+                  console.warn(`[WC26 background] Falha ao carregar fallback ${fallbackFile}:`, err);
+                }
+              }
+
+              return { url: '', file: '', source: 'none', response: null };
+            }
+          '''
+              text, n = re.subn(
+                  r"  async function resolveBackgroundUrl\(primaryFile, fallbackFile, size = 'w1600'\) \{.*?\n  \}\n\n  function cssBackgroundUrl",
+                  new_fn + '\n\n  function cssBackgroundUrl',
+                  text,
+                  count=1,
+                  flags=re.S,
+              )
+              if n != 1:
+                  raise RuntimeError('Não foi possível substituir resolveBackgroundUrl em index.html')
+              return text
+
+          def patch_load_page_background(text: str) -> str:
+              new_fn = r'''  async function loadPageBackground() {
+              const mobile = isMobileViewport();
+              const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
+              const fallback = mobile ? PAGE_BACKGROUND_FILE : '';
+              const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w2000', {
+                context: 'background geral',
+                expectedMobileFile: mobile ? PAGE_BACKGROUND_MOBILE_FILE : '',
+                fallbackSize: mobile ? 'w1600' : 'w2000'
+              });
+
+              const backgroundUrl = result.url;
+
+              if (!backgroundUrl) {
+                document.body.classList.toggle('mobile-bg-fallback', mobile);
+                document.body.style.backgroundImage = '';
+                document.body.style.backgroundPosition = '';
+                document.body.style.backgroundSize = '';
+                document.body.style.backgroundRepeat = '';
+                document.body.style.backgroundAttachment = '';
+                return;
+              }
+
+              document.body.classList.remove('mobile-bg-fallback');
+
+              if (mobile) {
+                const url = cssBackgroundUrl(backgroundUrl);
+                const isMobileAsset = result.file === PAGE_BACKGROUND_MOBILE_FILE && result.source === 'primary';
+
+                document.body.style.backgroundImage = [
+                  'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)',
+                  url
+                ].join(', ');
+                document.body.style.backgroundPosition = 'center top, center top';
+                document.body.style.backgroundSize = isMobileAsset ? '100% 100%, 100% auto' : '100% 100%, cover';
+                document.body.style.backgroundRepeat = isMobileAsset ? 'no-repeat, repeat-y' : 'no-repeat, no-repeat';
+                document.body.style.backgroundAttachment = 'scroll, scroll';
+              } else {
+                document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
+                document.body.style.backgroundPosition = 'center top';
+                document.body.style.backgroundSize = 'cover';
+                document.body.style.backgroundRepeat = 'no-repeat';
+                document.body.style.backgroundAttachment = 'fixed';
+              }
+
+              document.body.style.backgroundColor = '#f3f4f6';
+            }
+          '''
+              text, n = re.subn(
+                  r'  async function loadPageBackground\(\) \{.*?\n  \}\n\n  async function loadHeroBackground',
+                  new_fn + '\n\n  async function loadHeroBackground',
+                  text,
+                  count=1,
+                  flags=re.S,
+              )
+              if n != 1:
+                  raise RuntimeError('Não foi possível substituir loadPageBackground em index.html')
+              return text
+
+          def patch_hero_call(text: str) -> str:
+              old = """    const backgroundUrl = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w1600');
+
+              document.querySelectorAll('.hero, .closed-banner').forEach(el => {
+          """
+              new = """    const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w1600', {
+              context: 'background do painel',
+              fallbackSize: mobile ? 'w1600' : 'w1600'
+            });
+            const backgroundUrl = result.url;
+
+            document.querySelectorAll('.hero, .closed-banner').forEach(el => {
+          """
+              if old in text:
+                  return text.replace(old, new, 1)
+              if "const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200'" in text:
+                  return text
+              raise RuntimeError('Não foi possível atualizar chamada de loadHeroBackground')
+
+          def patch_secondary_global_scripts(text: str) -> str:
+              text = text.replace('background-avaliacao-atletas-2026-2-mobile.png', MOBILE_FILE)
+              old = """      const primaryResult = await wc26Jsonp(primaryParams);
+              if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
+
+              if (mobile) {
+          """
+              new = """      const primaryResult = await wc26Jsonp(primaryParams);
+              if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
+
+              if (mobile) {
+                console.error(
+                  `[WC26 background] Arquivo mobile não encontrado ou sem URL pública: ${WC26_BG_MOBILE_FILE}. ` +
+                  'Verifique upload no Drive, permissão de visualização e execução de prepararBackgroundPaginaMobilePortrait2026_2().',
+                  primaryResult || {}
+                );
+          """
+              text = text.replace(old, new)
+              text = text.replace("document.body.style.backgroundSize = '100% 100%, cover';", "document.body.style.backgroundSize = '100% 100%, 100% auto';")
+              text = text.replace("document.body.style.backgroundRepeat = 'no-repeat, no-repeat';", "document.body.style.backgroundRepeat = 'no-repeat, repeat-y';")
+              return text
+
+          changed = []
+          for path in sorted(Path('.').glob('*.html')):
+              original = path.read_text(encoding='utf-8')
+              text = clean_public_texts(original)
+              if path.name == 'index.html':
+                  text = remove_global_bg_from_index(text)
+                  text = patch_resolve_function(text)
+                  text = patch_load_page_background(text)
+                  text = patch_hero_call(text)
+              else:
+                  text = patch_secondary_global_scripts(text)
+              if text != original:
+                  path.write_text(text, encoding='utf-8')
+                  changed.append(str(path))
+
+          print('Arquivos alterados:', changed)
+
+          if INDEX.exists():
+              index_text = INDEX.read_text(encoding='utf-8')
+              if 'WC26_GLOBAL_BACKGROUND_SCRIPT' in index_text or 'WC26_GLOBAL_BACKGROUND_STYLE' in index_text:
+                  raise SystemExit('ERRO: bloco global ainda existe em index.html')
+              if MOBILE_FILE not in index_text:
+                  raise SystemExit('ERRO: arquivo mobile retrato não referenciado em index.html')
+              if 'Arquivo mobile não encontrado ou sem URL pública' not in index_text:
+                  raise SystemExit('ERRO: mensagem explícita de console ausente')
+
+          class Extractor(__import__('html.parser').parser.HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+                  self.cur = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == 'script' and 'src' not in dict(attrs):
+                      self.inside = True
+                      self.cur = []
+              def handle_data(self, data):
+                  if self.inside:
+                      self.cur.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == 'script' and self.inside:
+                      self.parts.append(''.join(self.cur))
+                      self.cur = []
+                      self.inside = False
+
+          out_dir = Path('.validacao_js_inline')
+          out_dir.mkdir(exist_ok=True)
+          js_files = []
+          for html in sorted(Path('.').glob('*.html')):
+              parser = Extractor()
+              parser.feed(html.read_text(encoding='utf-8'))
+              js = out_dir / f'{html.stem}.js'
+              js.write_text('\n\n'.join(parser.parts), encoding='utf-8')
+              if js.stat().st_size > 0:
+                  js_files.append(str(js))
+          for js in js_files:
+              subprocess.run(['node', '--check', js], check=True)
+          PY
+
+      - name: Commit patched files
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f .github/workflows/fix-bg-controller.yml
+          rm -rf .validacao_js_inline
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Sem alterações para commitar."
+            exit 0
+          fi
+          git add -A
+          git commit -m "Consolida controlador de background mobile [skip-bg-fix]"
+          git push origin fix/filtro-rascunho-bg-mobile
