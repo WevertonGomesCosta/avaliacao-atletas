@@ -733,6 +733,23 @@
       }
     }
 
+
+
+    /* Chrome fixo da votação: não cobre modais, envio nem encerramento. */
+    #evaluatorHeader,
+    #draftBar,
+    #filterWrapper {
+      transition:opacity .15s ease, visibility .15s ease;
+    }
+
+    #step2.voting-chrome-suspended #evaluatorHeader,
+    #step2.voting-chrome-suspended #draftBar,
+    #step2.voting-chrome-suspended #filterWrapper {
+      opacity:0;
+      visibility:hidden;
+      pointer-events:none;
+    }
+
   </style>
 </head>
 <body class="p-4 md:p-8 pb-28">
@@ -912,7 +929,7 @@
     📖 Instruções
   </a>
 
-  <div id="identityModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+  <div id="identityModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
       <div class="mb-5">
         <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
@@ -940,7 +957,7 @@
     </div>
   </div>
 
-  <div id="draftChoiceModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+  <div id="draftChoiceModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
       <div class="text-6xl mb-4">💾</div>
       <h3 class="text-2xl font-black text-gray-800 mb-2">Rascunho encontrado</h3>
@@ -949,7 +966,7 @@
         <button onclick="continueWithDraft()" class="w-full bg-amber-400 text-amber-900 font-black py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
           Continuar rascunho
         </button>
-        <button onclick="startWithoutDraft()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+        <button id="startWithoutDraftBtn" onclick="startWithoutDraft()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
           Iniciar nova avaliação
         </button>
         <button onclick="cancelDraftChoice()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
@@ -959,7 +976,7 @@
     </div>
   </div>
 
-  <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+  <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
       <div class="text-6xl mb-4">🚩</div>
       <h3 class="text-xl font-black text-gray-800 mb-2">Avaliação incompleta</h3>
@@ -975,7 +992,7 @@
     </div>
   </div>
 
-  <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-50 p-4 items-center justify-center">
+  <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
     <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
       <div class="p-5 border-b">
         <h2 class="font-black text-gray-800 text-lg">Revisar antes de enviar</h2>
@@ -989,7 +1006,7 @@
     </div>
   </div>
 
-  <div id="photoModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80" onclick="closePhotoModal()" role="dialog" aria-modal="true" aria-labelledby="photoModalName">
+  <div id="photoModal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4 bg-black/80" onclick="closePhotoModal()" role="dialog" aria-modal="true" aria-labelledby="photoModalName">
     <div class="w-full max-w-xl rounded-3xl bg-white p-4 shadow-2xl" onclick="event.stopPropagation()">
       <div class="mb-3 flex items-center justify-between gap-3">
         <div>
@@ -1005,7 +1022,7 @@
     </div>
   </div>
 
-  <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[60] items-center justify-center text-white text-center p-6">
+  <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[100] items-center justify-center text-white text-center p-6">
     <div>
       <div class="loader mb-4" style="width:42px;height:42px;border-width:5px"></div>
       <p class="font-black text-lg">Salvando avaliação...</p>
@@ -1032,6 +1049,9 @@
   let currentEvaluator = '';
   let currentFilter = 'TODOS';
   let draftSaveTimer = null;
+  let draftSaveInFlight = null;
+  let lastDraftSavedAt = null;
+  let finalSubmissionInProgress = false;
   let lastDraftHash = '';
   let hasUnsavedChanges = false;
   let sessionToken = '';
@@ -1086,6 +1106,12 @@
     toast.innerText = msg;
     wrap.appendChild(toast);
     setTimeout(() => toast.remove(), duration);
+  }
+
+  function setVotingChromeSuspended(suspended) {
+    const step2 = document.getElementById('step2');
+    if (!step2) return;
+    step2.classList.toggle('voting-chrome-suspended', !!suspended);
   }
 
   async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
@@ -1385,12 +1411,31 @@
     }
 
     const name = pendingDraftEvaluator;
-    closeDraftChoiceModal();
-    beginSession(name, null, 'blank', null);
-    showToast('Nova avaliação iniciada. O rascunho será atualizado automaticamente conforme você preencher.', 'info', 4500);
-    pendingDraftState = null;
-    pendingDraftSavedAt = null;
-    pendingDraftEvaluator = '';
+    const btn = document.getElementById('startWithoutDraftBtn');
+    const oldText = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loader"></span> Preparando nova avaliação...';
+    }
+
+    try {
+      const cleared = await clearRemoteDraftWithVerification(name, 6);
+      if (!cleared) throw new Error('Não foi possível confirmar a remoção do rascunho anterior. Tente novamente.');
+
+      closeDraftChoiceModal();
+      beginSession(name, null, 'blank', null);
+      showToast('Nova avaliação iniciada. O rascunho anterior foi removido.', 'info', 4500);
+      pendingDraftState = null;
+      pendingDraftSavedAt = null;
+      pendingDraftEvaluator = '';
+    } catch (e) {
+      showToast(e.message || 'Erro ao iniciar nova avaliação.', 'error', 6500);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldText || 'Iniciar nova avaliação';
+      }
+    }
   };
 
   window.startConfirmedIdentity = async () => {
@@ -1446,10 +1491,15 @@
   };
 
   function beginSession(name, initialState = null, source = 'blank', savedAt = null) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+    finalSubmissionInProgress = false;
     currentEvaluator = name;
     lastDraftHash = '';
+    lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
     hasUnsavedChanges = false;
     currentFilter = 'TODOS';
+    setVotingChromeSuspended(false);
 
     document.getElementById('displayEvaluator').textContent = name;
     const hp = document.getElementById('headerEvaluatorPhoto');
@@ -1713,6 +1763,7 @@
     });
 
     lastDraftHash = source === 'draft' ? draftStateHash(collectState()) : '';
+    lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
     hasUnsavedChanges = false;
 
     if (source === 'draft') {
@@ -1732,12 +1783,13 @@
   function showDraftBar(savedAt = null, customText = '') {
     const bar = document.getElementById('draftBar');
     const status = document.getElementById('draftStatus');
+    const effectiveSavedAt = savedAt || lastDraftSavedAt;
     bar.classList.remove('hidden');
 
     if (customText) {
       status.innerText = `💾 ${customText}`;
-    } else if (savedAt) {
-      const hm = formatDraftSavedAt(savedAt);
+    } else if (effectiveSavedAt) {
+      const hm = formatDraftSavedAt(effectiveSavedAt);
       status.innerText = hm ? `💾 Rascunho salvo às ${hm}` : '💾 Rascunho salvo';
     } else {
       status.innerText = '💾 Rascunho ativo';
@@ -1747,15 +1799,24 @@
   }
 
   function scheduleDraftSave() {
-    if (!currentEvaluator || !sessionToken) return;
-    hasUnsavedChanges = true;
+    if (!currentEvaluator || !sessionToken || finalSubmissionInProgress) return;
 
     const currentHash = draftStateHash(collectState());
-    if (currentHash === lastDraftHash) return;
-
-    document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
     clearTimeout(draftSaveTimer);
-    draftSaveTimer = setTimeout(saveDraft, 2200);
+    draftSaveTimer = null;
+
+    if (currentHash === lastDraftHash) {
+      hasUnsavedChanges = false;
+      showDraftBar(lastDraftSavedAt);
+      return;
+    }
+
+    hasUnsavedChanges = true;
+    document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
+    draftSaveTimer = setTimeout(() => {
+      draftSaveTimer = null;
+      saveDraft();
+    }, 2200);
   }
 
   async function verifyDraftSaved(expectedHash, tries = 5) {
@@ -1763,11 +1824,19 @@
       await wait(700 + i * 350);
       const result = await apiGet(`draft=${encodeURIComponent(currentEvaluator)}&${tokenParam()}`);
       const remoteHash = draftStateHash(result.draft || {});
-      if (remoteHash === expectedHash) {
-        return { confirmed:true, savedAt: result.savedAt || null };
-      }
+      if (remoteHash === expectedHash) return { confirmed:true, savedAt: result.savedAt || null };
     }
     return { confirmed:false, savedAt:null };
+  }
+
+  async function clearRemoteDraftWithVerification(evaluator, tries = 5) {
+    await apiPost({ action:'clearDraft', avaliador:evaluator, sessionToken });
+    for (let i = 0; i < tries; i++) {
+      await wait(650 + i * 300);
+      const result = await apiGet(`draft=${encodeURIComponent(evaluator)}&${tokenParam()}`);
+      if (!result.draft) return true;
+    }
+    return false;
   }
 
   async function saveDraftWithVerification(retries = 3) {
@@ -1778,7 +1847,7 @@
 
     if (expectedHash === lastDraftHash) {
       hasUnsavedChanges = false;
-      showDraftBar();
+      showDraftBar(lastDraftSavedAt);
       return true;
     }
 
@@ -1790,8 +1859,10 @@
 
         if (verification.confirmed) {
           lastDraftHash = expectedHash;
-          hasUnsavedChanges = false;
-          showDraftBar(verification.savedAt);
+          lastDraftSavedAt = verification.savedAt || new Date().toISOString();
+          hasUnsavedChanges = draftStateHash(collectState()) !== lastDraftHash;
+          if (hasUnsavedChanges) scheduleDraftSave();
+          else showDraftBar(lastDraftSavedAt);
           return true;
         }
 
@@ -1810,7 +1881,22 @@
   }
 
   async function saveDraft() {
-    return saveDraftWithVerification(3);
+    if (draftSaveInFlight) return draftSaveInFlight;
+
+    draftSaveInFlight = saveDraftWithVerification(3);
+    try {
+      return await draftSaveInFlight;
+    } finally {
+      draftSaveInFlight = null;
+      if (!finalSubmissionInProgress && currentEvaluator && sessionToken && draftStateHash(collectState()) !== lastDraftHash) {
+        hasUnsavedChanges = true;
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => {
+          draftSaveTimer = null;
+          saveDraft();
+        }, 0);
+      }
+    }
   }
 
   window.saveDraftManual = async () => {
@@ -1821,7 +1907,7 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
 
     try {
-      const ok = await saveDraftWithVerification(3);
+      const ok = await saveDraft();
       if (ok) showToast('Rascunho salvo e confirmado com sucesso.', 'success');
     } catch (e) {
       showToast(e.message || 'Erro ao salvar rascunho.', 'error');
@@ -1865,6 +1951,7 @@
   }
 
   function openZeroModal(incompleteCount, completedCount) {
+    setVotingChromeSuspended(true);
     const modal = document.getElementById('zeroWarningModal');
     const text = document.getElementById('zeroWarningText');
     const total = document.querySelectorAll('.athlete-card').length;
@@ -1879,6 +1966,7 @@
     const modal = document.getElementById('zeroWarningModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    setVotingChromeSuspended(false);
   };
 
   window.sendIncompleteAnyway = () => {
@@ -1907,6 +1995,7 @@
   };
 
   function showSummaryModal(incompleteSubmission = false) {
+    setVotingChromeSuspended(true);
     const cards = getCompletedCards();
     const total = document.querySelectorAll('.athlete-card').length;
     const incompleteCount = total - cards.length;
@@ -1947,12 +2036,15 @@
     const modal = document.getElementById('summaryModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    setVotingChromeSuspended(false);
   };
 
   window.executeSubmit = async () => {
     if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
 
     closeSummaryModal();
+    finalSubmissionInProgress = true;
+    setVotingChromeSuspended(true);
     const overlay = document.getElementById('sendingOverlay');
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
@@ -1967,6 +2059,8 @@
 
     try {
       clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      if (draftSaveInFlight) await draftSaveInFlight;
       await apiPost({ avaliador:currentEvaluator, sessionToken, votos });
 
       hasUnsavedChanges = false;
@@ -1984,6 +2078,9 @@
     } catch (e) {
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
+      finalSubmissionInProgress = false;
+      setVotingChromeSuspended(false);
+      scheduleDraftSave();
       showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);
     }
   };
@@ -1995,6 +2092,7 @@
   };
 
   window.openPhotoModal = (nome, src) => {
+    setVotingChromeSuspended(true);
     const modal = document.getElementById('photoModal');
     const img = document.getElementById('photoModalImg');
     const title = document.getElementById('photoModalName');
@@ -2021,6 +2119,7 @@
     modal.classList.remove('flex');
     document.body.style.overflow = '';
     if (img) img.src = '';
+    setVotingChromeSuspended(false);
   };
 
   document.addEventListener('keydown', event => {
@@ -2243,6 +2342,14 @@
         loadHeroBackground();
       }, 300);
     });
+
+    if ('ResizeObserver' in window) {
+      const resizeObserver = new ResizeObserver(() => requestAnimationFrame(refreshFixedVotingOffsets));
+      ['evaluatorHeader', 'draftBar', 'filterWrapper'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) resizeObserver.observe(el);
+      });
+    }
 
     const observer = new MutationObserver(() => setTimeout(refreshFixedVotingOffsets, 0));
     ['step2', 'evaluatorHeader', 'draftBar', 'filterWrapper', 'listWrapper'].forEach(id => {
