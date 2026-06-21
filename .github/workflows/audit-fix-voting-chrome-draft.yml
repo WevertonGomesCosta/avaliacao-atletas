@@ -22,17 +22,33 @@ jobs:
       - name: Apply audited corrections
         run: python3 tools/apply_voting_chrome_draft_fix.py
 
-      - name: Validate HTML and JavaScript
+      - name: Validate required contracts
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'function clearRemoteDraftWithVerification' index.html
-          grep -q 'voting-chrome-suspended' index.html
-          grep -q 'draftSaveInFlight' index.html
-          grep -q 'finalSubmissionInProgress' index.html
-          grep -q 'ResizeObserver' index.html
-          grep -q 'z-\[100\]' index.html
+          python3 - <<'PY'
+          from pathlib import Path
 
+          html = Path('index.html').read_text(encoding='utf-8')
+          required = {
+              'suspensão do chrome': 'voting-chrome-suspended',
+              'remoção confirmada do rascunho': 'function clearRemoteDraftWithVerification',
+              'serialização do salvamento': 'draftSaveInFlight',
+              'bloqueio no envio final': 'finalSubmissionInProgress',
+              'observação de altura': 'ResizeObserver',
+              'overlay acima do chrome': 'z-[100]',
+              'vídeos finais preservados': 'loadFinalVideo();',
+          }
+          missing = [name for name, marker in required.items() if marker not in html]
+          if missing:
+              raise SystemExit('Contratos ausentes: ' + ', '.join(missing))
+          print('Contratos estruturais confirmados.')
+          PY
+
+      - name: Validate inline JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
@@ -66,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -f .github/.trigger-voting-fix-pr .github/.trigger-voting-fix-pr-2
+          rm -f .github/.trigger-voting-fix-pr .github/.trigger-voting-fix-pr-2 .github/.trigger-voting-fix-pr-3 .github/.trigger-voting-fix-pr-4
           rm -f tools/apply_voting_chrome_draft_fix.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
