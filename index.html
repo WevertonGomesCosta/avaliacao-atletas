@@ -1024,7 +1024,7 @@
   <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[100] items-center justify-center text-white text-center p-6">
     <div>
       <div class="loader mb-4" style="width:42px;height:42px;border-width:5px"></div>
-      <p class="font-black text-lg">Salvando avaliação...</p>
+      <p id="sendingStatus" class="font-black text-lg">Salvando avaliação...</p>
     </div>
   </div>
 
@@ -1156,20 +1156,40 @@
     });
   }
 
+  async function waitForFinalSubmissionConfirmation(avaliador) {
+    const delays = [900, 1200, 1600, 2200, 3000, 4200, 5600, 7200];
+    const status = document.getElementById('sendingStatus');
+    let lastError = '';
+
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (status) status.innerText = attempt === 0
+        ? 'Confirmando gravação...'
+        : `Confirmando gravação... (${attempt + 1}/${delays.length})`;
+
+      await wait(delays[attempt]);
+      try {
+        const check = await apiGet(`check=${encodeURIComponent(avaliador)}&${tokenParam()}`);
+        if (check.exists) return { status:'sucesso', confirmed:true };
+      } catch (e) {
+        lastError = e.message || '';
+        if (/sessão expirada|token/i.test(lastError)) throw e;
+      }
+    }
+
+    throw new Error(lastError || 'O envio foi disparado, mas a confirmação ainda não ficou disponível. Verifique a aba Controle antes de tentar novamente.');
+  }
+
   async function apiPost(payload) {
     if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
 
     await postViaHiddenForm(payload);
 
-    if (payload.action === 'auth' || payload.action === 'saveDraft') {
+    if (payload.action === 'auth' || payload.action === 'saveDraft' || payload.action === 'clearDraft') {
       return { status:'sucesso', formPost:true };
     }
 
     if (payload.avaliador && Array.isArray(payload.votos)) {
-      await wait(1800);
-      const check = await apiGet(`check=${encodeURIComponent(payload.avaliador)}&${tokenParam()}`);
-      if (check.exists) return { status:'sucesso', formPost:true };
-      throw new Error('O envio foi disparado, mas não foi possível confirmar a gravação. Verifique a aba Controle antes de reenviar.');
+      return waitForFinalSubmissionConfirmation(payload.avaliador);
     }
 
     return { status:'sucesso', formPost:true };
@@ -1182,32 +1202,14 @@
       const form = document.createElement('form');
       const input = document.createElement('input');
 
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          resolve({ status:'sucesso', timeoutFallback:true });
-        }
-      }, 5000);
-
-      function cleanup() {
-        clearTimeout(timer);
-        setTimeout(() => {
-          if (form.parentNode) form.parentNode.removeChild(form);
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 100);
-      }
+      const cleanup = () => {
+        if (form.parentNode) form.parentNode.removeChild(form);
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      };
 
       iframe.name = frameName;
       iframe.style.display = 'none';
-      iframe.onload = () => {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          resolve({ status:'sucesso', loaded:true });
-        }
-      };
+      iframe.setAttribute('aria-hidden', 'true');
 
       form.method = 'POST';
       form.action = APPS_SCRIPT_URL;
@@ -1219,17 +1221,16 @@
       input.name = 'payload';
       input.value = JSON.stringify(payload);
       form.appendChild(input);
-
       document.body.appendChild(iframe);
       document.body.appendChild(form);
 
-      try { form.submit(); }
-      catch (e) {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          reject(new Error('Falha ao enviar formulário ao Apps Script.'));
-        }
+      try {
+        form.submit();
+        setTimeout(cleanup, 60000);
+        resolve({ status:'sucesso', dispatched:true });
+      } catch (e) {
+        cleanup();
+        reject(new Error('Falha ao enviar formulário ao Apps Script.'));
       }
     });
   }
@@ -2045,6 +2046,8 @@
     finalSubmissionInProgress = true;
     setVotingChromeSuspended(true);
     const overlay = document.getElementById('sendingOverlay');
+    const sendingStatus = document.getElementById('sendingStatus');
+    if (sendingStatus) sendingStatus.innerText = 'Salvando avaliação...';
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
 
@@ -2062,6 +2065,7 @@
       if (draftSaveInFlight) await draftSaveInFlight;
       await apiPost({ avaliador:currentEvaluator, sessionToken, votos });
 
+      if (sendingStatus) sendingStatus.innerText = 'Avaliação confirmada!';
       hasUnsavedChanges = false;
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
