@@ -643,6 +643,96 @@
         transform:none;
       }
     }
+
+    /* Ajuste visual: maior presença do background sem perder legibilidade */
+    #playersSection,
+    #goalkeepersSection {
+      background:rgba(255,255,255,.46)!important;
+      border:1px solid rgba(255,255,255,.52)!important;
+      box-shadow:0 16px 34px rgba(15,23,42,.10)!important;
+      backdrop-filter:blur(8px) saturate(1.16)!important;
+      -webkit-backdrop-filter:blur(8px) saturate(1.16)!important;
+    }
+
+    #playersList,
+    #goalkeepersList {
+      gap:1.75rem!important;
+    }
+
+    .athlete-card {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.72), rgba(248,250,252,.58)),
+        radial-gradient(circle at top right, rgba(255,223,0,.16), transparent 28%)!important;
+      border-color:rgba(255,255,255,.58)!important;
+      box-shadow:
+        0 16px 34px rgba(15,23,42,.12),
+        inset 0 1px 0 rgba(255,255,255,.52)!important;
+      backdrop-filter:blur(10px) saturate(1.16)!important;
+      -webkit-backdrop-filter:blur(10px) saturate(1.16)!important;
+    }
+
+    .card-evaluated {
+      background:
+        linear-gradient(180deg, rgba(236,253,245,.72), rgba(240,253,250,.56)),
+        radial-gradient(circle at top right, rgba(255,223,0,.18), transparent 28%)!important;
+      border-color:rgba(16,185,129,.72)!important;
+      box-shadow:
+        0 16px 34px rgba(16,185,129,.16),
+        inset 0 1px 0 rgba(255,255,255,.50)!important;
+    }
+
+    .athlete-card .bg-gray-50,
+    .athlete-card .bg-white,
+    .athlete-card .rounded-2xl.bg-gray-50,
+    .athlete-card .rounded-3xl.bg-gray-50 {
+      background:rgba(255,255,255,.58)!important;
+      border-color:rgba(255,255,255,.46)!important;
+      backdrop-filter:blur(6px)!important;
+      -webkit-backdrop-filter:blur(6px)!important;
+    }
+
+    .athlete-card input[type="range"],
+    .athlete-card .slider-custom {
+      background:rgba(209,213,219,.72)!important;
+    }
+
+    @media (max-width:767px) {
+      body {
+        background-color:#f3f4f6!important;
+      }
+
+      #playersSection,
+      #goalkeepersSection {
+        background:rgba(255,255,255,.34)!important;
+        padding:.65rem!important;
+      }
+
+      #playersList,
+      #goalkeepersList {
+        gap:1.55rem!important;
+      }
+
+      .athlete-card {
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.66), rgba(248,250,252,.50)),
+          radial-gradient(circle at top right, rgba(255,223,0,.18), transparent 30%)!important;
+        border-color:rgba(255,255,255,.54)!important;
+      }
+
+      .card-evaluated {
+        background:
+          linear-gradient(180deg, rgba(236,253,245,.66), rgba(240,253,250,.48)),
+          radial-gradient(circle at top right, rgba(255,223,0,.20), transparent 30%)!important;
+      }
+
+      .athlete-card .bg-gray-50,
+      .athlete-card .bg-white,
+      .athlete-card .rounded-2xl.bg-gray-50,
+      .athlete-card .rounded-3xl.bg-gray-50 {
+        background:rgba(255,255,255,.50)!important;
+      }
+    }
+
   </style>
 
   <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
