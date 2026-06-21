@@ -927,7 +927,7 @@
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
   const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
-  const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile.png';
+  const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
   const PANEL_BACKGROUND_MOBILE_FILE = 'churrasco-2025-07-mobile.jpg';
   const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
@@ -2001,7 +2001,7 @@
       document.body.style.backgroundPosition = 'center top, center 10px, center top, center top';
       document.body.style.backgroundSize = '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
       document.body.style.backgroundRepeat = 'no-repeat, no-repeat, no-repeat, no-repeat';
-      document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+      document.body.style.backgroundAttachment = 'scroll, scroll';
     } else {
       document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
       document.body.style.backgroundPosition = 'center top';
@@ -2114,7 +2114,7 @@
   (function(){
     const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
     const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
-    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile.png';
+    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
 
     let wc26BgLastMode = null;
     let wc26BgLastUrl = '';
@@ -2205,16 +2205,14 @@
           - 4ª camada: cover fraco para evitar áreas vazias.
         */
         document.body.style.backgroundImage = [
-          'linear-gradient(180deg, rgba(248,250,252,.06) 0%, rgba(248,250,252,.24) 34%, rgba(248,250,252,.66) 72%, rgba(248,250,252,.92) 100%)',
-          image,
-          'linear-gradient(180deg, rgba(248,250,252,.44), rgba(248,250,252,.80))',
+          'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
           image
         ].join(', ');
 
-        document.body.style.backgroundPosition = 'center top, center top, center top, center top';
-        document.body.style.backgroundSize = '100% 100%, 100vw auto, 100% 100%, cover';
-        document.body.style.backgroundRepeat = 'no-repeat, repeat-y, no-repeat, no-repeat';
-        document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+        document.body.style.backgroundPosition = 'center top, center top';
+        document.body.style.backgroundSize = '100% 100%, cover';
+        document.body.style.backgroundRepeat = 'no-repeat, no-repeat';
+        document.body.style.backgroundAttachment = 'scroll, scroll';
       } else {
         document.body.style.backgroundImage =
           `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;

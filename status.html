@@ -52,7 +52,7 @@
       <div class="relative z-10">
         <p class="text-xs font-black uppercase tracking-[.25em] text-yellow-200 mb-2">Diagnóstico público</p>
         <h1 class="text-2xl md:text-4xl font-black mb-2">Status operacional — Avaliação de Atletas 2026.2</h1>
-        <p class="text-sm text-gray-200 max-w-3xl">Validação somente leitura dos endpoints públicos do Web App, com nomes exatos das imagens de fundo.</p>
+        <p class="text-sm text-gray-200 max-w-3xl">Validação pública do funcionamento da avaliação.</p>
       </div>
     </header>
 
@@ -251,7 +251,7 @@
       setStatus('summaryDot', ok ? 'ok' : 'err');
       document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
       document.getElementById('summaryText').textContent = ok
-        ? 'Ping, versão, fundos por nome exato e atletas foram validados nos endpoints públicos.'
+        ? 'A avaliação foi validada com sucesso.'
         : 'Revise os blocos com status vermelho antes de publicar ou usar a votação.';
     }
 
@@ -263,7 +263,7 @@
   (function(){
     const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
     const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
-    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile.png';
+    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
 
     let wc26BgLastMode = null;
     let wc26BgLastUrl = '';
@@ -354,16 +354,14 @@
           - 4ª camada: cover fraco para evitar áreas vazias.
         */
         document.body.style.backgroundImage = [
-          'linear-gradient(180deg, rgba(248,250,252,.06) 0%, rgba(248,250,252,.24) 34%, rgba(248,250,252,.66) 72%, rgba(248,250,252,.92) 100%)',
-          image,
-          'linear-gradient(180deg, rgba(248,250,252,.44), rgba(248,250,252,.80))',
+          'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
           image
         ].join(', ');
 
-        document.body.style.backgroundPosition = 'center top, center top, center top, center top';
-        document.body.style.backgroundSize = '100% 100%, 100vw auto, 100% 100%, cover';
-        document.body.style.backgroundRepeat = 'no-repeat, repeat-y, no-repeat, no-repeat';
-        document.body.style.backgroundAttachment = 'scroll, scroll, scroll, scroll';
+        document.body.style.backgroundPosition = 'center top, center top';
+        document.body.style.backgroundSize = '100% 100%, cover';
+        document.body.style.backgroundRepeat = 'no-repeat, no-repeat';
+        document.body.style.backgroundAttachment = 'scroll, scroll';
       } else {
         document.body.style.backgroundImage =
           `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
