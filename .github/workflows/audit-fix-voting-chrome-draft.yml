@@ -1,28 +1,33 @@
 name: Audit and fix voting chrome and draft
 
 on:
-  push:
+  pull_request:
     branches:
       - main
-  workflow_dispatch:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
 
 jobs:
   patch:
-    if: ${{ !contains(github.event.head_commit.message, '[skip-voting-fix]') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/auditoria-filtro-rascunho' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.head.ref }}
           persist-credentials: true
 
       - name: Apply audited corrections
         shell: bash
         run: |
           set -euo pipefail
+          if grep -q 'function clearRemoteDraftWithVerification' index.html; then
+            echo "Correção já aplicada."
+            exit 0
+          fi
+
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -37,77 +42,25 @@ jobs:
                   raise RuntimeError('Trecho não localizado: ' + label)
               text = text.replace(old, new, 1)
 
-          # CSS: um único chrome fixo composto por cabeçalho, rascunho e filtro.
-          start = text.index('    #evaluatorHeader {')
-          end = text.index('    #playersSection,', start)
-          text = text[:start] + '''    #votingChrome {
-              position:fixed;
-              top:0;
-              left:0;
-              right:0;
-              z-index:70;
-              pointer-events:none;
-              opacity:1;
-              visibility:visible;
+          # Chrome fixo permanece ligado à lista, mas fica suspenso sobre overlays.
+          css = '''
+            /* Chrome fixo da votação: nunca deve cobrir modais ou a tela final. */
+            #evaluatorHeader,
+            #draftBar,
+            #filterWrapper {
               transition:opacity .15s ease, visibility .15s ease;
             }
 
-            #votingChrome.voting-chrome-suspended {
+            #step2.voting-chrome-suspended #evaluatorHeader,
+            #step2.voting-chrome-suspended #draftBar,
+            #step2.voting-chrome-suspended #filterWrapper {
               opacity:0;
               visibility:hidden;
               pointer-events:none;
             }
+          '''
+          replace_once('  </style>\n</head>', css + '\n  </style>\n</head>', 'fim do CSS principal')
 
-            #votingChrome > * { pointer-events:auto; }
-
-            #evaluatorHeader {
-              position:relative;
-              z-index:3;
-            }
-
-            #draftBar {
-              position:relative;
-              z-index:2;
-              background:#fffbeb;
-              border-bottom:2px solid #fde68a;
-              box-shadow:0 8px 18px rgba(146,64,14,.10);
-            }
-
-            #filterWrapper {
-              position:relative;
-              z-index:1;
-              padding:0 1rem;
-              pointer-events:none;
-            }
-
-            #filterWrapper > .filter-inner { pointer-events:auto; }
-
-            #athleteFilterBar {
-              background:#fff!important;
-              border:1px solid rgba(229,231,235,.95)!important;
-              margin:0!important;
-            }
-
-            #listWrapper {
-              padding-top:calc(var(--chrome-offset) + 18px);
-              margin-top:0;
-              overflow:visible;
-            }
-
-          ''' + text[end:]
-
-          # HTML: o chrome fixo passa a ser uma unidade estrutural.
-          if 'id="votingChrome"' not in text:
-              replace_once(
-                  '      <div id="evaluatorHeader"',
-                  '      <div id="votingChrome">\n        <div id="evaluatorHeader"',
-                  'abertura do votingChrome',
-              )
-              filter_start = text.index('      <div id="filterWrapper">')
-              list_start = text.index('\n\n      <div id="listWrapper"', filter_start)
-              text = text[:list_start] + '\n      </div>' + text[list_start:]
-
-          # Overlays acima do chrome fixo.
           for modal_id in ('identityModal', 'draftChoiceModal', 'zeroWarningModal', 'summaryModal', 'photoModal'):
               text = re.sub(
                   rf'(<div id="{modal_id}" class="[^"]*?)\bz-50\b',
@@ -122,40 +75,35 @@ jobs:
               count=1,
           )
 
-          if 'id="startWithoutDraftBtn"' not in text:
-              replace_once(
-                  '<button onclick="startWithoutDraft()" class=',
-                  '<button id="startWithoutDraftBtn" onclick="startWithoutDraft()" class=',
-                  'botão iniciar nova avaliação',
-              )
+          replace_once(
+              '<button onclick="startWithoutDraft()" class=',
+              '<button id="startWithoutDraftBtn" onclick="startWithoutDraft()" class=',
+              'botão iniciar nova avaliação',
+          )
 
-          # Estado de rascunho e bloqueio durante envio final.
           replace_once(
               '  let draftSaveTimer = null;',
               '''  let draftSaveTimer = null;
             let draftSaveInFlight = null;
-            let draftSaveRequested = false;
             let lastDraftSavedAt = null;
             let finalSubmissionInProgress = false;''',
-              'variáveis de controle do rascunho',
+              'variáveis do rascunho',
           )
 
-          show_toast_end = "    setTimeout(() => toast.remove(), duration);\n  }"
           replace_once(
-              show_toast_end,
-              show_toast_end + '''
+              "    setTimeout(() => toast.remove(), duration);\n  }",
+              '''    setTimeout(() => toast.remove(), duration);
+            }
 
             function setVotingChromeSuspended(suspended) {
-              const chrome = document.getElementById('votingChrome');
-              if (!chrome) return;
-              chrome.classList.toggle('voting-chrome-suspended', !!suspended);
-              chrome.setAttribute('aria-hidden', suspended ? 'true' : 'false');
-              if ('inert' in chrome) chrome.inert = !!suspended;
+              const step2 = document.getElementById('step2');
+              if (!step2) return;
+              step2.classList.toggle('voting-chrome-suspended', !!suspended);
             }''',
               'helper de suspensão do chrome',
           )
 
-          # Nova avaliação precisa apagar o rascunho remoto antes de abrir a lista vazia.
+          # Ao iniciar nova avaliação, o rascunho antigo precisa ser removido e confirmado.
           p0 = text.index('  window.startWithoutDraft = async () => {')
           p1 = text.index('\n  };', p0) + len('\n  };')
           text = text[:p0] + '''  window.startWithoutDraft = async () => {
@@ -203,16 +151,12 @@ jobs:
               '''  function beginSession(name, initialState = null, source = 'blank', savedAt = null) {
                 clearTimeout(draftSaveTimer);
                 draftSaveTimer = null;
-                draftSaveRequested = false;
                 finalSubmissionInProgress = false;
                 currentEvaluator = name;
                 lastDraftHash = '';
                 lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
                 hasUnsavedChanges = false;
                 currentFilter = 'TODOS';
-
-                const votingChrome = document.getElementById('votingChrome');
-                if (votingChrome) votingChrome.classList.remove('hidden');
                 setVotingChromeSuspended(false);''',
               'início de beginSession',
           )
@@ -223,10 +167,10 @@ jobs:
               '''    lastDraftHash = source === 'draft' ? draftStateHash(collectState()) : '';
                 lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
                 hasUnsavedChanges = false;''',
-              'estado final de applyState',
+              'estado restaurado',
           )
 
-          # Barra de rascunho com horário estável.
+          # Barra de status mantém o horário do último salvamento confirmado.
           p0 = text.index("  function showDraftBar(savedAt = null, customText = '') {")
           p1 = text.index('\n  }', p0) + len('\n  }')
           text = text[:p0] + '''  function showDraftBar(savedAt = null, customText = '') {
@@ -247,7 +191,7 @@ jobs:
               refreshFixedVotingOffsets();
             }''' + text[p1:]
 
-          # Estado igual ao último confirmado não permanece sujo.
+          # Retornar ao estado já salvo não deve deixar aviso falso de alterações pendentes.
           p0 = text.index('  function scheduleDraftSave() {')
           p1 = text.index('\n  }', p0) + len('\n  }')
           text = text[:p0] + '''  function scheduleDraftSave() {
@@ -258,7 +202,6 @@ jobs:
               draftSaveTimer = null;
 
               if (currentHash === lastDraftHash) {
-                draftSaveRequested = false;
                 hasUnsavedChanges = false;
                 showDraftBar(lastDraftSavedAt);
                 return;
@@ -272,13 +215,13 @@ jobs:
               }, 2200);
             }''' + text[p1:]
 
-          # Verificação de gravação e de remoção do rascunho.
+          # Confirmação de salvamento e remoção remota.
           p0 = text.index('  async function verifyDraftSaved(')
           p1 = text.index('\n  }', p0) + len('\n  }')
-          text = text[:p0] + '''  async function verifyDraftSaved(expectedHash, tries = 5, evaluator = currentEvaluator, token = sessionToken) {
+          text = text[:p0] + '''  async function verifyDraftSaved(expectedHash, tries = 5) {
               for (let i = 0; i < tries; i++) {
                 await wait(700 + i * 350);
-                const result = await apiGet(`draft=${encodeURIComponent(evaluator)}&token=${encodeURIComponent(token)}`);
+                const result = await apiGet(`draft=${encodeURIComponent(currentEvaluator)}&${tokenParam()}`);
                 const remoteHash = draftStateHash(result.draft || {});
                 if (remoteHash === expectedHash) return { confirmed:true, savedAt: result.savedAt || null };
               }
@@ -295,84 +238,70 @@ jobs:
               return false;
             }''' + text[p1:]
 
-          # Autosaves serializados.
-          p0 = text.index('  async function saveDraftWithVerification(')
-          p1 = text.index('\n\n  async function saveDraft()', p0)
-          text = text[:p0] + '''  async function saveDraftWithVerification(retries = 3) {
-              if (!currentEvaluator || !sessionToken || finalSubmissionInProgress) return false;
-
-              draftSaveRequested = true;
-              if (draftSaveInFlight) return draftSaveInFlight;
-
-              const evaluator = currentEvaluator;
-              const token = sessionToken;
-
-              draftSaveInFlight = (async () => {
-                let allConfirmed = true;
-
-                while (draftSaveRequested && !finalSubmissionInProgress && currentEvaluator === evaluator && sessionToken === token) {
-                  draftSaveRequested = false;
-                  const state = collectState();
-                  const expectedHash = draftStateHash(state);
-
-                  if (expectedHash === lastDraftHash) {
-                    hasUnsavedChanges = false;
-                    showDraftBar(lastDraftSavedAt);
-                    continue;
-                  }
-
-                  let confirmed = null;
-                  let lastError = '';
-                  for (let attempt = 1; attempt <= retries; attempt++) {
-                    try {
-                      await apiPost({ action:'saveDraft', avaliador:evaluator, sessionToken:token, state });
-                      const verification = await verifyDraftSaved(expectedHash, 5, evaluator, token);
-                      if (verification.confirmed) {
-                        confirmed = verification;
-                        break;
-                      }
-                      lastError = 'O rascunho foi enviado, mas a leitura de confirmação ainda não corresponde ao estado atual.';
-                    } catch (e) {
-                      lastError = e.message || 'Falha ao salvar rascunho.';
-                    }
-                    if (attempt < retries) await wait(900 * attempt);
-                  }
-
-                  if (!confirmed) {
-                    allConfirmed = false;
-                    hasUnsavedChanges = true;
-                    document.getElementById('draftStatus').innerText = '💾 Rascunho com confirmação pendente';
-                    showToast(`Rascunho não confirmado: ${lastError}`, 'warning', 6000);
-                    break;
-                  }
-
+          replace_once(
+              '''        if (verification.confirmed) {
                   lastDraftHash = expectedHash;
-                  lastDraftSavedAt = confirmed.savedAt || new Date().toISOString();
-                  const currentHash = draftStateHash(collectState());
-                  hasUnsavedChanges = currentHash !== lastDraftHash;
+                  hasUnsavedChanges = false;
+                  showDraftBar(verification.savedAt);
+                  return true;
+                }''',
+              '''        if (verification.confirmed) {
+                  lastDraftHash = expectedHash;
+                  lastDraftSavedAt = verification.savedAt || new Date().toISOString();
+                  hasUnsavedChanges = draftStateHash(collectState()) !== lastDraftHash;
+                  if (hasUnsavedChanges) scheduleDraftSave();
+                  else showDraftBar(lastDraftSavedAt);
+                  return true;
+                }''',
+              'confirmação do salvamento',
+          )
 
-                  if (hasUnsavedChanges && !finalSubmissionInProgress) {
-                    draftSaveRequested = true;
-                    document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
-                  } else {
-                    showDraftBar(lastDraftSavedAt);
+          replace_once(
+              '''    if (expectedHash === lastDraftHash) {
+                hasUnsavedChanges = false;
+                showDraftBar();
+                return true;
+              }''',
+              '''    if (expectedHash === lastDraftHash) {
+                hasUnsavedChanges = false;
+                showDraftBar(lastDraftSavedAt);
+                return true;
+              }''',
+              'atalho de hash já salvo',
+          )
+
+          # Apenas um save ativo por vez; alterações feitas durante o save são reenfileiradas.
+          replace_once(
+              '''  async function saveDraft() {
+                return saveDraftWithVerification(3);
+              }''',
+              '''  async function saveDraft() {
+                if (draftSaveInFlight) return draftSaveInFlight;
+
+                draftSaveInFlight = saveDraftWithVerification(3);
+                try {
+                  return await draftSaveInFlight;
+                } finally {
+                  draftSaveInFlight = null;
+                  if (!finalSubmissionInProgress && currentEvaluator && sessionToken && draftStateHash(collectState()) !== lastDraftHash) {
+                    hasUnsavedChanges = true;
+                    clearTimeout(draftSaveTimer);
+                    draftSaveTimer = setTimeout(() => {
+                      draftSaveTimer = null;
+                      saveDraft();
+                    }, 0);
                   }
                 }
+              }''',
+              'lock de salvamento',
+          )
+          replace_once(
+              '      const ok = await saveDraftWithVerification(3);',
+              '      const ok = await saveDraft();',
+              'salvamento manual serializado',
+          )
 
-                return allConfirmed && !hasUnsavedChanges;
-              })();
-
-              try {
-                return await draftSaveInFlight;
-              } finally {
-                draftSaveInFlight = null;
-                if (draftSaveRequested && !finalSubmissionInProgress && currentEvaluator && sessionToken) {
-                  setTimeout(() => saveDraftWithVerification(retries), 0);
-                }
-              }
-            }''' + text[p1:]
-
-          # Chrome não interfere em modais e overlays.
+          # Suspensão do chrome em todos os overlays da etapa de votação.
           replace_once(
               "  function openZeroModal(incompleteCount, completedCount) {\n    const modal = document.getElementById('zeroWarningModal');",
               "  function openZeroModal(incompleteCount, completedCount) {\n    setVotingChromeSuspended(true);\n    const modal = document.getElementById('zeroWarningModal');",
@@ -404,110 +333,51 @@ jobs:
               'closePhotoModal',
           )
 
-          # Envio final espera eventual autosave e bloqueia gravação tardia do rascunho.
+          # Envio final espera o autosave em andamento e impede gravação tardia após excluir o rascunho.
           replace_once(
               "    closeSummaryModal();\n    const overlay = document.getElementById('sendingOverlay');",
               "    closeSummaryModal();\n    finalSubmissionInProgress = true;\n    setVotingChromeSuspended(true);\n    const overlay = document.getElementById('sendingOverlay');",
-              'início do envio final',
+              'início do envio',
           )
           replace_once(
               "      clearTimeout(draftSaveTimer);\n      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });",
-              "      clearTimeout(draftSaveTimer);\n      draftSaveTimer = null;\n      draftSaveRequested = false;\n      if (draftSaveInFlight) await draftSaveInFlight;\n      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });",
-              'espera do autosave no envio final',
-          )
-          replace_once(
-              "      document.getElementById('step2').classList.add('hidden');\n      document.getElementById('draftBar').classList.add('hidden');",
-              "      document.getElementById('step2').classList.add('hidden');\n      document.getElementById('draftBar').classList.add('hidden');\n      const votingChrome = document.getElementById('votingChrome');\n      if (votingChrome) votingChrome.classList.add('hidden');",
-              'ocultação final do chrome',
+              "      clearTimeout(draftSaveTimer);\n      draftSaveTimer = null;\n      if (draftSaveInFlight) await draftSaveInFlight;\n      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });",
+              'espera do autosave',
           )
           replace_once(
               "      overlay.classList.add('hidden');\n      overlay.classList.remove('flex');\n      showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);",
               "      overlay.classList.add('hidden');\n      overlay.classList.remove('flex');\n      finalSubmissionInProgress = false;\n      setVotingChromeSuspended(false);\n      scheduleDraftSave();\n      showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);",
-              'recuperação após erro de envio',
+              'recuperação após erro',
           )
 
-          # Offset medido pela unidade fixa completa.
-          p0 = text.index('  function refreshFixedVotingOffsets() {')
-          p1 = text.index('\n\n  checkBackendVersion();', p0)
-          text = text[:p0] + '''  function refreshFixedVotingOffsets() {
-              const step2 = document.getElementById('step2');
-              const chrome = document.getElementById('votingChrome');
-              const header = document.getElementById('evaluatorHeader');
-              const draft = document.getElementById('draftBar');
-              const filter = document.getElementById('filterWrapper');
-              if (!step2 || !chrome || !header || !draft || !filter) return;
-
-              const step2Visible = !step2.classList.contains('hidden');
-              const headerH = step2Visible ? Math.ceil(header.getBoundingClientRect().height || header.offsetHeight || 0) : 0;
-              const draftH = step2Visible && !draft.classList.contains('hidden')
-                ? Math.ceil(draft.getBoundingClientRect().height || draft.offsetHeight || 0)
-                : 0;
-              const filterH = step2Visible ? Math.ceil(filter.getBoundingClientRect().height || filter.offsetHeight || 0) : 0;
-              const chromeH = step2Visible
-                ? Math.ceil(chrome.getBoundingClientRect().height || chrome.scrollHeight || headerH + draftH + filterH)
-                : 0;
-
-              document.documentElement.style.setProperty('--header-h', `${headerH}px`);
-              document.documentElement.style.setProperty('--draft-h', `${draftH}px`);
-              document.documentElement.style.setProperty('--filter-h', `${filterH}px`);
-              document.documentElement.style.setProperty('--chrome-offset', `${chromeH}px`);
-            }
-
-            function setupFixedVotingOffsets() {
-              refreshFixedVotingOffsets();
-              const refresh = () => requestAnimationFrame(refreshFixedVotingOffsets);
-
-              window.addEventListener('resize', () => {
-                refresh();
-                const mobileNow = isMobileViewport();
-                if (mobileNow !== lastMobileMode) {
-                  lastMobileMode = mobileNow;
-                  loadPageBackground();
-                  loadHeroBackground();
-                }
-              }, { passive:true });
-
-              window.addEventListener('orientationchange', () => {
-                setTimeout(refreshFixedVotingOffsets, 250);
-                setTimeout(() => {
-                  loadPageBackground();
-                  loadHeroBackground();
-                }, 300);
-              });
-
-              if ('ResizeObserver' in window) {
-                const resizeObserver = new ResizeObserver(refresh);
-                ['votingChrome', 'evaluatorHeader', 'draftBar', 'filterWrapper'].forEach(id => {
+          # Recalcular offsets também quando a altura real dos blocos fixos mudar.
+          replace_once(
+              "    const observer = new MutationObserver(() => setTimeout(refreshFixedVotingOffsets, 0));",
+              '''    if ('ResizeObserver' in window) {
+                const resizeObserver = new ResizeObserver(() => requestAnimationFrame(refreshFixedVotingOffsets));
+                ['evaluatorHeader', 'draftBar', 'filterWrapper'].forEach(id => {
                   const el = document.getElementById(id);
                   if (el) resizeObserver.observe(el);
                 });
               }
 
-              const observer = new MutationObserver(refresh);
-              ['step2', 'votingChrome', 'draftBar', 'filterWrapper'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) observer.observe(el, { attributes:true, childList:true, subtree:true });
-              });
-
-              setTimeout(refreshFixedVotingOffsets, 0);
-              setTimeout(refreshFixedVotingOffsets, 250);
-              setTimeout(refreshFixedVotingOffsets, 800);
-            }''' + text[p1:]
+              const observer = new MutationObserver(() => setTimeout(refreshFixedVotingOffsets, 0));''',
+              'ResizeObserver dos blocos fixos',
+          )
 
           if text == original:
               raise RuntimeError('Nenhuma alteração aplicada.')
 
           path.write_text(text, encoding='utf-8')
-          print('Correção aplicada em index.html')
+          print('Correções aplicadas em index.html')
           PY
 
-      - name: Validate structure and JavaScript
+      - name: Validate HTML and JavaScript
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'id="votingChrome"' index.html
+          grep -q 'function clearRemoteDraftWithVerification' index.html
           grep -q 'voting-chrome-suspended' index.html
-          grep -q 'clearRemoteDraftWithVerification' index.html
           grep -q 'draftSaveInFlight' index.html
           grep -q 'finalSubmissionInProgress' index.html
           grep -q 'ResizeObserver' index.html
@@ -536,22 +406,23 @@ jobs:
                       self.current = []
                       self.inside = False
 
-          html = Path('index.html').read_text(encoding='utf-8')
           parser = Extractor()
-          parser.feed(html)
-          Path('.validate-voting-fix.js').write_text('\n\n'.join(parser.parts), encoding='utf-8')
+          parser.feed(Path('index.html').read_text(encoding='utf-8'))
+          Path('/tmp/validate-voting-fix.js').write_text('\n\n'.join(parser.parts), encoding='utf-8')
           PY
-          node --check .validate-voting-fix.js
-          rm -f .validate-voting-fix.js
+          node --check /tmp/validate-voting-fix.js
 
-      - name: Commit correction
+      - name: Commit correction to PR branch
         shell: bash
         run: |
           set -euo pipefail
-          rm -f .github/workflows/audit-fix-voting-chrome-draft.yml
-          rm -f .github/.trigger-voting-fix
+          rm -f .github/.trigger-voting-fix-pr
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Sem alterações para commitar."
+            exit 0
+          fi
           git add -A
           git commit -m "Corrige filtro fixo e consistência do rascunho [skip-voting-fix]"
-          git push origin main
+          git push origin HEAD:${{ github.event.pull_request.head.ref }}
