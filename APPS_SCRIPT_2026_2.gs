@@ -9,7 +9,7 @@
  * - Credenciais: código criado no primeiro acesso, armazenado como salt + SHA-256 na aba Credenciais.
  * - Sessão: token temporário em cache; endpoints sensíveis exigem token válido.
  * - Reset manual: apagar a linha do avaliador na aba Credenciais.
- * - O envio final salva apenas votos, controle e rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
+ * - O envio final salva votos, controle, rastreio idempotente da submissão e remove o rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
  * - GET aceita JSONP via parâmetro callback para evitar bloqueio CORS em páginas HTML externas ao domínio do Apps Script.
  */
 
@@ -26,9 +26,10 @@ var CONFIG_2026_2 = {
   ABA_RASCUNHO: 'Rascunho',
   ABA_RANKING: 'Ranking',
   ABA_CREDENCIAIS: 'Credenciais',
+  ABA_SUBMISSOES: 'Submissoes',
   MAX_VOTOS_POR_ENVIO: 300,
   SESSION_TTL_SECONDS: 21600,
-  AUTH_RESULT_TTL_SECONDS: 300,
+  REQUEST_RESULT_TTL_SECONDS: 600,
   ARQUIVO_XLSX: 'AvaliacaoAtletas_2026_2.xlsx'
 };
 
@@ -46,7 +47,6 @@ function doGet(e) {
     if (p.background !== undefined) {
       var backgroundFileName = String(p.background || 'churrasco-2025-07.jpg').trim();
       var requestedSize = String(p.size || '').trim();
-
       var backgroundSize = requestedSize || (
         backgroundFileName === 'background-avaliacao-atletas-2026-2.png'
           ? 'w2000'
@@ -61,39 +61,7 @@ function doGet(e) {
     }
     if (p.count !== undefined) return json_({ count: countCurrentRoundVotes_() });
     if (p.credentialStatus !== undefined) return json_(getCredentialStatus_(p.credentialStatus || ''));
-    if (p.auth !== undefined) {
-      var authAvaliadorRaw = String(p.avaliador || '').trim();
-      var authAvaliadorKey = nameKey_(authAvaliadorRaw);
-      if (!authAvaliadorKey) return json_({ status: 'erro', message: 'Nome do avaliador ausente.' });
-      var authSs = getOperationalSpreadsheet_();
-      ensureOperationalStructure_(authSs);
-      return json_(handleAuthDirect_(authSs, authAvaliadorRaw, authAvaliadorKey, {
-        codigo: p.codigo || '',
-        createIfMissing: p.createIfMissing || ''
-      }));
-    }
-    if (p.authStatus !== undefined) return json_(getAuthStatus_(p.authStatus || ''));
-
-    if (p.check !== undefined) {
-      var evaluatorKey = nameKey_(p.check || '');
-      validateSessionOrThrow_(p.check || '', p.token || '');
-      if (!evaluatorKey) return json_({ exists: false });
-      var ss = getOperationalSpreadsheet_();
-      var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
-      return json_({ exists: findControleRow_(controle, evaluatorKey) > 0 });
-    }
-
-    if (p.draft !== undefined) {
-      validateSessionOrThrow_(p.draft || '', p.token || '');
-      var draftName = p.draft || '';
-      return json_(getDraft_(draftName));
-    }
-
-    if (p.defaults !== undefined) {
-      validateSessionOrThrow_(p.defaults || '', p.token || '');
-      var evaluator = p.defaults || '';
-      return json_({ defaults: getDefaultsFromFirstRound_(evaluator) });
-    }
+    if (p.requestStatus !== undefined) return json_(getRequestResult_(p.requestStatus || ''));
 
     return json_({ error: 'Parâmetro não reconhecido.' });
   } catch (err) {
@@ -105,34 +73,73 @@ function doGet(e) {
 function doPost(e) {
   JSONP_CALLBACK_ = '';
 
+  var data = {};
+  var requestId = '';
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  var lockAcquired = false;
 
   try {
-    var data = parsePostData_(e);
+    lock.waitLock(30000);
+    lockAcquired = true;
+
+    data = parsePostData_(e);
+    requestId = normalizeRequestId_(data.requestId || '');
+    if (!requestId) {
+      return json_({ status: 'erro', message: 'Identificador da requisição ausente ou inválido.' });
+    }
+
     var avaliadorRaw = String(data.avaliador || '').trim();
     var avaliadorKey = nameKey_(avaliadorRaw);
-    if (!avaliadorKey) return json_({ status: 'erro', message: 'Nome do avaliador ausente.' });
+    if (!avaliadorKey) {
+      var missingName = { status: 'erro', message: 'Nome do avaliador ausente.' };
+      storeRequestResult_(requestId, missingName);
+      return json_(missingName);
+    }
 
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
+    var result;
 
-    if (data.action === 'auth') return handleAuth_(ss, avaliadorRaw, avaliadorKey, data);
+    if (data.action === 'auth') {
+      result = handleAuth_(ss, avaliadorRaw, avaliadorKey, data);
+    } else {
+      validateSessionOrThrow_(avaliadorRaw, data.sessionToken || data.token || '');
 
-    validateSessionOrThrow_(avaliadorRaw, data.sessionToken || data.token || '');
-
-    if (data.action === 'saveDraft') return saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
-    if (data.action === 'clearDraft') {
-      deleteDraftRow_(ss, avaliadorKey);
-      return json_({ status: 'sucesso' });
+      if (data.action === 'checkFinalized') {
+        var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
+        result = { status: 'ok', exists: findControleRow_(controle, avaliadorKey) > 0 };
+      } else if (data.action === 'getDraft') {
+        result = getDraft_(avaliadorRaw);
+        result.status = 'ok';
+      } else if (data.action === 'getDefaults') {
+        result = { status: 'ok', defaults: getDefaultsFromFirstRound_(avaliadorRaw) };
+      } else if (data.action === 'saveDraft') {
+        result = saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
+      } else if (data.action === 'clearDraft') {
+        deleteDraftRow_(ss, avaliadorKey);
+        result = { status: 'sucesso' };
+      } else if (data.action === 'submitVotes' || Array.isArray(data.votos)) {
+        result = submitVotes_(
+          ss,
+          avaliadorRaw,
+          avaliadorKey,
+          data.votos || [],
+          data.submissionId || ''
+        );
+      } else {
+        result = { status: 'erro', message: 'Ação POST não reconhecida.' };
+      }
     }
 
-    return submitVotes_(ss, avaliadorRaw, avaliadorKey, data.votos || []);
+    storeRequestResult_(requestId, result);
+    return json_(result);
   } catch (err) {
     Logger.log('doPost erro: ' + err.message);
-    return json_({ status: 'erro', message: err.message || String(err) });
+    var errorResult = { status: 'erro', message: err.message || String(err) };
+    if (requestId) storeRequestResult_(requestId, errorResult);
+    return json_(errorResult);
   } finally {
-    lock.releaseLock();
+    if (lockAcquired) lock.releaseLock();
   }
 }
 
@@ -149,55 +156,6 @@ function getCredentialStatus_(avaliadorRaw) {
 }
 
 function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
-  var nonce = String(data.nonce || '').trim();
-  var codigo = String(data.codigo || '');
-  var createIfMissing = data.createIfMissing === true || String(data.createIfMissing) === 'true';
-
-  if (!nonce) return json_({ status: 'erro', message: 'Nonce de autenticação ausente.' });
-
-  try {
-    if (codigo.length < 4) throw new Error('O código deve ter pelo menos 4 caracteres.');
-
-    var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
-    var row = findCredentialRow_(sheet, avaliadorKey);
-    var now = new Date();
-    var created = false;
-
-    if (row < 1) {
-      if (!createIfMissing) throw new Error('Código ainda não cadastrado para este avaliador.');
-      var salt = generateToken_();
-      var hash = codeHash_(salt, codigo);
-      sheet.appendRow([now, avaliadorRaw, avaliadorKey, salt, hash, 'ativo', now]);
-      created = true;
-    } else {
-      var values = sheet.getRange(row, 1, 1, 7).getValues()[0];
-      var status = String(values[5] || 'ativo').toLowerCase();
-      if (status !== 'ativo') throw new Error('Credencial desativada. Solicite reset ao administrador.');
-      var storedSalt = String(values[3] || '');
-      var storedHash = String(values[4] || '');
-      var incomingHash = codeHash_(storedSalt, codigo);
-      if (incomingHash !== storedHash) throw new Error('Código incorreto.');
-      sheet.getRange(row, 7).setValue(now);
-    }
-
-    var sessionToken = createSession_(avaliadorRaw, avaliadorKey);
-    var result = {
-      status: 'ok',
-      created: created,
-      avaliador: avaliadorRaw,
-      sessionToken: sessionToken,
-      expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
-    };
-    storeAuthResult_(nonce, result);
-    return json_(result);
-  } catch (err) {
-    var errorResult = { status: 'erro', message: err.message || String(err) };
-    storeAuthResult_(nonce, errorResult);
-    return json_(errorResult);
-  }
-}
-
-function handleAuthDirect_(ss, avaliadorRaw, avaliadorKey, data) {
   var codigo = String(data.codigo || '');
   var createIfMissing = data.createIfMissing === true || String(data.createIfMissing) === 'true';
 
@@ -226,30 +184,40 @@ function handleAuthDirect_(ss, avaliadorRaw, avaliadorKey, data) {
       sheet.getRange(row, 7).setValue(now);
     }
 
-    var result = {
+    return {
       status: 'ok',
       created: created,
       avaliador: avaliadorRaw,
       sessionToken: createSession_(avaliadorRaw, avaliadorKey),
       expiresInSeconds: CONFIG_2026_2.SESSION_TTL_SECONDS
     };
-    return result;
   } catch (err) {
     return { status: 'erro', message: err.message || String(err) };
   }
 }
 
-function getAuthStatus_(nonce) {
-  nonce = String(nonce || '').trim();
-  if (!nonce) return { status: 'erro', message: 'Nonce ausente.' };
-  var cached = CacheService.getScriptCache().get('authResult_' + nonce);
-  if (!cached) return { status: 'pending' };
-  try { return JSON.parse(cached); }
-  catch (err) { return { status: 'erro', message: 'Resultado de autenticação inválido.' }; }
+function normalizeRequestId_(value) {
+  var id = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{16,160}$/.test(id) ? id : '';
 }
 
-function storeAuthResult_(nonce, obj) {
-  CacheService.getScriptCache().put('authResult_' + nonce, JSON.stringify(obj), CONFIG_2026_2.AUTH_RESULT_TTL_SECONDS);
+function storeRequestResult_(requestId, obj) {
+  var id = normalizeRequestId_(requestId);
+  if (!id) return;
+  CacheService.getScriptCache().put(
+    'requestResult_' + id,
+    JSON.stringify(obj || {}),
+    CONFIG_2026_2.REQUEST_RESULT_TTL_SECONDS
+  );
+}
+
+function getRequestResult_(requestId) {
+  var id = normalizeRequestId_(requestId);
+  if (!id) return { status: 'erro', message: 'Identificador da requisição inválido.' };
+  var cached = CacheService.getScriptCache().get('requestResult_' + id);
+  if (!cached) return { status: 'pending' };
+  try { return JSON.parse(cached); }
+  catch (err) { return { status: 'erro', message: 'Resultado da requisição inválido.' }; }
 }
 
 function createSession_(avaliadorRaw, avaliadorKey) {
@@ -665,20 +633,43 @@ function saveDraft_(ss, avaliadorRaw, avaliadorKey, state) {
   if (row > 0) sheet.getRange(row, 1, 1, 4).setValues(values);
   else sheet.appendRow(values[0]);
 
-  return json_({ status: 'sucesso', savedAt: toIsoString_(ts) });
+  return { status: 'sucesso', savedAt: toIsoString_(ts) };
 }
 
-function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
+function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos, submissionIdRaw) {
+  var submissionId = normalizeRequestId_(submissionIdRaw);
+  if (!submissionId) {
+    return { status: 'erro', message: 'Identificador da submissão ausente ou inválido.' };
+  }
+
   var sheetRespostas = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RESPOSTAS);
   var sheetControle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
+  var sheetSubmissoes = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_SUBMISSOES);
+  var existingSubmissionRow = findSubmissionRow_(sheetSubmissoes, submissionId);
+
+  if (existingSubmissionRow > 0) {
+    var existing = readSubmissionResult_(sheetSubmissoes, existingSubmissionRow);
+    if (existing.avaliadorKey !== avaliadorKey) {
+      return { status: 'erro', message: 'Identificador da submissão pertence a outro avaliador.' };
+    }
+    if (existing.status === 'finalizado') {
+      return {
+        status: 'sucesso',
+        submissionId: submissionId,
+        votosValidos: existing.votosValidos,
+        savedAt: existing.updatedAt,
+        idempotent: true
+      };
+    }
+  }
 
   if (findControleRow_(sheetControle, avaliadorKey) > 0) {
-    return json_({ status: 'erro', message: 'Você já enviou seus votos nesta rodada.' });
+    return { status: 'erro', message: 'Você já enviou seus votos nesta rodada.' };
   }
 
   if (!Array.isArray(votos)) votos = [];
   if (votos.length > CONFIG_2026_2.MAX_VOTOS_POR_ENVIO) {
-    return json_({ status: 'erro', message: 'Quantidade de votos acima do limite permitido.' });
+    return { status: 'erro', message: 'Quantidade de votos acima do limite permitido.' };
   }
 
   var athletes = readCurrentAthletes_();
@@ -688,37 +679,115 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos) {
   var ts = new Date();
   var avaliadorLabel = String(avaliadorRaw || '').trim();
   var rows = [];
+  var seenAthletes = {};
 
   for (var i = 0; i < votos.length; i++) {
     var v = votos[i] || {};
     var athleteKey = nameKey_(v.atleta);
-    var athlete = allowed[athleteKey];
-    if (!athlete) continue;
-    if (athleteKey === avaliadorKey) continue;
+    if (!athleteKey || !allowed[athleteKey]) {
+      return { status: 'erro', message: 'O envio contém atleta ausente da fonte oficial.' };
+    }
+    if (seenAthletes[athleteKey]) {
+      return { status: 'erro', message: 'O envio contém atleta duplicado: ' + allowed[athleteKey].nome + '.' };
+    }
+    seenAthletes[athleteKey] = true;
 
-    var posicao = normalizarPosicao_(v.posicao) || athlete.posicao;
-    if (!POSICOES_VALIDAS_2026_2[posicao]) continue;
+    if (athleteKey === avaliadorKey) {
+      return { status: 'erro', message: 'O avaliador não pode enviar voto para si próprio.' };
+    }
+
+    var athlete = allowed[athleteKey];
+    var requestedPosition = normalizarPosicao_(v.posicao);
+    var posicao = athlete.posicao === 'G'
+      ? 'G'
+      : (requestedPosition || athlete.posicao);
+
+    if (!POSICOES_VALIDAS_2026_2[posicao]) {
+      return { status: 'erro', message: 'Posição inválida para ' + athlete.nome + '.' };
+    }
 
     var nota = clampInt_(v.nota, 0, 10);
     var velocidade = clampInt_(v.velocidade, 0, 5);
     var movimentacao = clampInt_(v.movimentacao, 0, 5);
-    if (nota <= 0 || velocidade <= 0 || movimentacao <= 0) continue;
+    if (nota <= 0 || velocidade <= 0 || movimentacao <= 0) {
+      return { status: 'erro', message: 'O envio contém avaliação incompleta para ' + athlete.nome + '.' };
+    }
 
-    rows.push([ts, avaliadorLabel, athlete.nome, posicao, nota, velocidade, movimentacao, CONFIG_2026_2.RODADA]);
+    rows.push([
+      ts,
+      avaliadorLabel,
+      athlete.nome,
+      posicao,
+      nota,
+      velocidade,
+      movimentacao,
+      CONFIG_2026_2.RODADA,
+      submissionId
+    ]);
   }
 
   if (rows.length === 0) {
-    return json_({ status: 'erro', message: 'Nenhum voto válido foi recebido.' });
+    return { status: 'erro', message: 'Nenhum voto válido foi recebido.' };
   }
 
-  var start = sheetRespostas.getLastRow() + 1;
-  sheetRespostas.getRange(start, 1, rows.length, 8).setValues(rows);
-  sheetControle.appendRow([ts, avaliadorLabel, 'Finalizado', CONFIG_2026_2.RODADA]);
-  deleteDraftRow_(ss, avaliadorKey);
+  setSubmissionState_(
+    sheetSubmissoes,
+    existingSubmissionRow,
+    submissionId,
+    avaliadorLabel,
+    avaliadorKey,
+    'Processando',
+    0,
+    '',
+    ts
+  );
 
-  // Intencionalmente não executa ranking/outliers/BT/comparativos no submit.
-  // Essas rotinas ficam para o encerramento da votação.
-  return json_({ status: 'sucesso', savedAt: toIsoString_(ts), votosValidos: rows.length });
+  rollbackSubmissionWrites_(sheetRespostas, sheetControle, submissionId);
+
+  try {
+    var start = sheetRespostas.getLastRow() + 1;
+    sheetRespostas.getRange(start, 1, rows.length, 9).setValues(rows);
+    sheetControle.appendRow([ts, avaliadorLabel, 'Finalizado', CONFIG_2026_2.RODADA, submissionId]);
+    deleteDraftRow_(ss, avaliadorKey);
+
+    var completedAt = new Date();
+    var submissionRow = findSubmissionRow_(sheetSubmissoes, submissionId);
+    setSubmissionState_(
+      sheetSubmissoes,
+      submissionRow,
+      submissionId,
+      avaliadorLabel,
+      avaliadorKey,
+      'Finalizado',
+      rows.length,
+      '',
+      completedAt
+    );
+
+    return {
+      status: 'sucesso',
+      submissionId: submissionId,
+      savedAt: toIsoString_(completedAt),
+      votosValidos: rows.length,
+      idempotent: false
+    };
+  } catch (err) {
+    rollbackSubmissionWrites_(sheetRespostas, sheetControle, submissionId);
+    var failedAt = new Date();
+    var failedRow = findSubmissionRow_(sheetSubmissoes, submissionId);
+    setSubmissionState_(
+      sheetSubmissoes,
+      failedRow,
+      submissionId,
+      avaliadorLabel,
+      avaliadorKey,
+      'Erro',
+      0,
+      err.message || String(err),
+      failedAt
+    );
+    throw err;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -765,7 +834,8 @@ function diagnostico2026_2() {
       CONFIG_2026_2.ABA_CONTROLE,
       CONFIG_2026_2.ABA_RASCUNHO,
       CONFIG_2026_2.ABA_RANKING,
-      CONFIG_2026_2.ABA_CREDENCIAIS
+      CONFIG_2026_2.ABA_CREDENCIAIS,
+      CONFIG_2026_2.ABA_SUBMISSOES
     ];
 
     for (var i = 0; i < requiredSheets.length; i++) {
@@ -901,6 +971,7 @@ function ensureOperationalStructure_(ss) {
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_SUBMISSOES);
 }
 
 function ensureOperationalSheet_(ss, name) {
@@ -909,15 +980,17 @@ function ensureOperationalSheet_(ss, name) {
 
   var headers = null;
   if (name === CONFIG_2026_2.ABA_RESPOSTAS) {
-    headers = ['timestamp', 'avaliador', 'atleta_avaliado', 'posicao', 'nota', 'velocidade', 'movimentacao', 'rodada'];
+    headers = ['timestamp', 'avaliador', 'atleta_avaliado', 'posicao', 'nota', 'velocidade', 'movimentacao', 'rodada', 'submission_id'];
   } else if (name === CONFIG_2026_2.ABA_CONTROLE) {
-    headers = ['timestamp', 'avaliador', 'status', 'rodada'];
+    headers = ['timestamp', 'avaliador', 'status', 'rodada', 'submission_id'];
   } else if (name === CONFIG_2026_2.ABA_RASCUNHO) {
     headers = ['timestamp', 'avaliador', 'draft_json', 'rodada'];
   } else if (name === CONFIG_2026_2.ABA_RANKING) {
     headers = ['Atleta', 'Nº Votos', 'Posição (Moda)', 'Média Técnica', 'Média Velocidade', 'Média Movimentação', 'Mediana Técnica', 'Mediana Velocidade', 'Mediana Movimentação', 'Moda Técnica', 'Moda Velocidade', 'Moda Movimentação', 'CV Técnica (%)', 'CV Velocidade (%)', 'CV Movimentação (%)'];
   } else if (name === CONFIG_2026_2.ABA_CREDENCIAIS) {
     headers = ['timestamp', 'avaliador', 'avaliador_key', 'salt', 'codigo_hash', 'status', 'ultimo_login'];
+  } else if (name === CONFIG_2026_2.ABA_SUBMISSOES) {
+    headers = ['timestamp', 'submission_id', 'avaliador', 'avaliador_key', 'status', 'rodada', 'votos_validos', 'message', 'updated_at'];
   }
 
   if (headers) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
@@ -952,6 +1025,64 @@ function deleteDraftRow_(ss, evaluatorKey) {
   var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
   var row = findDraftRow_(sheet, evaluatorKey);
   if (row > 0) sheet.deleteRow(row);
+}
+
+
+function findSubmissionRow_(sheet, submissionId) {
+  var last = sheet.getLastRow();
+  if (last < 2) return -1;
+  var values = sheet.getRange(2, 1, last - 1, 9).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][1] || '') === submissionId && String(values[i][5] || '') === CONFIG_2026_2.RODADA) {
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
+function readSubmissionResult_(sheet, row) {
+  var values = sheet.getRange(row, 1, 1, 9).getValues()[0];
+  return {
+    submissionId: String(values[1] || ''),
+    avaliador: String(values[2] || ''),
+    avaliadorKey: String(values[3] || ''),
+    status: String(values[4] || '').trim().toLowerCase(),
+    rodada: String(values[5] || ''),
+    votosValidos: Number(values[6]) || 0,
+    message: String(values[7] || ''),
+    updatedAt: toIsoString_(values[8] || values[0])
+  };
+}
+
+function setSubmissionState_(sheet, row, submissionId, avaliador, avaliadorKey, status, votosValidos, message, updatedAt) {
+  var ts = updatedAt instanceof Date ? updatedAt : new Date();
+  var values = [[
+    ts,
+    submissionId,
+    avaliador,
+    avaliadorKey,
+    status,
+    CONFIG_2026_2.RODADA,
+    Number(votosValidos) || 0,
+    String(message || ''),
+    ts
+  ]];
+  if (row > 0) sheet.getRange(row, 1, 1, 9).setValues(values);
+  else sheet.appendRow(values[0]);
+}
+
+function deleteRowsBySubmissionId_(sheet, submissionId, columnIndex) {
+  var last = sheet.getLastRow();
+  if (last < 2) return;
+  var values = sheet.getRange(2, columnIndex, last - 1, 1).getValues();
+  for (var i = values.length - 1; i >= 0; i--) {
+    if (String(values[i][0] || '') === submissionId) sheet.deleteRow(i + 2);
+  }
+}
+
+function rollbackSubmissionWrites_(sheetRespostas, sheetControle, submissionId) {
+  deleteRowsBySubmissionId_(sheetRespostas, submissionId, 9);
+  deleteRowsBySubmissionId_(sheetControle, submissionId, 5);
 }
 
 function countCurrentRoundVotes_() {
@@ -1029,11 +1160,6 @@ function nameKey_(v) {
   var s = normalizeText_(v);
   if (!s) return '';
   s = s.replace(/\(goleiro\)/g, '').replace(/goleiro/g, '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
-
-  // Aliases entre primeira rodada e planilha atual.
-  if (s === 'joao vitor baju' || s === 'baju') return 'baju';
-  if (s === 'joao marcelo' || s === 'jm') return 'joao marcelo';
-  if (s === 'matheus goleiro' || s === 'matheus batalha' || s === 'matheus batalha matheus') return 'matheus goleiro';
 
   return s;
 }

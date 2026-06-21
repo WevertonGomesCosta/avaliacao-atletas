@@ -1029,6 +1029,7 @@
   let draftSaveInFlight = null;
   let lastDraftSavedAt = null;
   let finalSubmissionInProgress = false;
+  let activeSubmissionId = '';
   let lastDraftHash = '';
   let hasUnsavedChanges = false;
   let sessionToken = '';
@@ -1078,7 +1079,10 @@
     return JSON.stringify(value);
   }
   function draftStateHash(state) { return stableStringify(state || {}); }
-  function tokenParam() { return `token=${encodeURIComponent(sessionToken)}`; }
+  function generateRequestId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'req_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2);
+  }
 
   function showToast(msg, type = 'info', duration = 3200) {
     const wrap = document.getElementById('toastContainer');
@@ -1138,43 +1142,31 @@
     });
   }
 
-  async function waitForFinalSubmissionConfirmation(avaliador) {
-    const delays = [900, 1200, 1600, 2200, 3000, 4200, 5600, 7200];
-    const status = document.getElementById('sendingStatus');
-    let lastError = '';
+  
+  async function waitForRequestResult(requestId, timeoutMs = 60000) {
+    const deadline = Date.now() + timeoutMs;
+    let delay = 300;
 
-    for (let attempt = 0; attempt < delays.length; attempt++) {
-      if (status) status.innerText = attempt === 0
-        ? 'Confirmando gravação...'
-        : `Confirmando gravação... (${attempt + 1}/${delays.length})`;
-
-      await wait(delays[attempt]);
-      try {
-        const check = await apiGet(`check=${encodeURIComponent(avaliador)}&${tokenParam()}`);
-        if (check.exists) return { status:'sucesso', confirmed:true };
-      } catch (e) {
-        lastError = e.message || '';
-        if (/sessão expirada|token/i.test(lastError)) throw e;
+    while (Date.now() < deadline) {
+      await wait(delay);
+      const result = await apiGet(`requestStatus=${encodeURIComponent(requestId)}`);
+      if (!result || result.status === 'pending') {
+        delay = Math.min(1400, delay + 180);
+        continue;
       }
+      if (result.status === 'erro') throw new Error(result.message || 'A operação foi rejeitada pelo servidor.');
+      return result;
     }
 
-    throw new Error(lastError || 'O envio foi disparado, mas a confirmação ainda não ficou disponível. Verifique a aba Controle antes de tentar novamente.');
+    throw new Error('Tempo esgotado ao aguardar a confirmação do servidor. A operação pode ainda estar em processamento.');
   }
 
-  async function apiPost(payload) {
+  async function apiPost(payload, options = {}) {
     if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
 
-    await postViaHiddenForm(payload);
-
-    if (payload.action === 'auth' || payload.action === 'saveDraft' || payload.action === 'clearDraft') {
-      return { status:'sucesso', formPost:true };
-    }
-
-    if (payload.avaliador && Array.isArray(payload.votos)) {
-      return waitForFinalSubmissionConfirmation(payload.avaliador);
-    }
-
-    return { status:'sucesso', formPost:true };
+    const requestId = options.requestId || generateRequestId();
+    await postViaHiddenForm({ ...payload, requestId });
+    return waitForRequestResult(requestId, options.timeoutMs || 60000);
   }
 
   function postViaHiddenForm(payload) {
@@ -1218,9 +1210,12 @@
   }
 
   async function authenticateEvaluator(nome, codigo, createIfMissing) {
-    const result = await apiGet(
-      `auth=1&avaliador=${encodeURIComponent(nome)}&codigo=${encodeURIComponent(codigo)}&createIfMissing=${createIfMissing ? 'true' : 'false'}`
-    );
+    const result = await apiPost({
+      action:'auth',
+      avaliador:nome,
+      codigo,
+      createIfMissing
+    }, { timeoutMs:45000 });
 
     if (result.status === 'ok') return result;
     throw new Error(result.message || 'Falha na autenticação.');
@@ -1439,13 +1434,13 @@
       sessionToken = auth.sessionToken || '';
       if (!sessionToken) throw new Error('Token de sessão não recebido.');
 
-      const dup = await apiGet(`check=${encodeURIComponent(name)}&${tokenParam()}`);
+      const dup = await apiPost({ action:'checkFinalized', avaliador:name, sessionToken });
       if (dup.exists) {
         showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
         return;
       }
 
-      const draft = await apiGet(`draft=${encodeURIComponent(name)}&${tokenParam()}`);
+      const draft = await apiPost({ action:'getDraft', avaliador:name, sessionToken });
 
       if (draft.draft) {
         closeIdentityModal();
@@ -1455,7 +1450,7 @@
 
       let state = null;
       let source = 'blank';
-      const defaults = await apiGet(`defaults=${encodeURIComponent(name)}&${tokenParam()}`);
+      const defaults = await apiPost({ action:'getDefaults', avaliador:name, sessionToken });
       if (defaults.defaults && Object.keys(defaults.defaults).length) {
         state = defaults.defaults;
         source = 'default';
@@ -1476,6 +1471,7 @@
     clearTimeout(draftSaveTimer);
     draftSaveTimer = null;
     finalSubmissionInProgress = false;
+    activeSubmissionId = '';
     currentEvaluator = name;
     lastDraftHash = '';
     lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
@@ -1804,7 +1800,7 @@
   async function verifyDraftSaved(expectedHash, tries = 5) {
     for (let i = 0; i < tries; i++) {
       await wait(700 + i * 350);
-      const result = await apiGet(`draft=${encodeURIComponent(currentEvaluator)}&${tokenParam()}`);
+      const result = await apiPost({ action:'getDraft', avaliador:currentEvaluator, sessionToken });
       const remoteHash = draftStateHash(result.draft || {});
       if (remoteHash === expectedHash) return { confirmed:true, savedAt: result.savedAt || null };
     }
@@ -1815,7 +1811,7 @@
     await apiPost({ action:'clearDraft', avaliador:evaluator, sessionToken });
     for (let i = 0; i < tries; i++) {
       await wait(650 + i * 300);
-      const result = await apiGet(`draft=${encodeURIComponent(evaluator)}&${tokenParam()}`);
+      const result = await apiPost({ action:'getDraft', avaliador:evaluator, sessionToken });
       if (!result.draft) return true;
     }
     return false;
@@ -2045,10 +2041,18 @@
       clearTimeout(draftSaveTimer);
       draftSaveTimer = null;
       if (draftSaveInFlight) await draftSaveInFlight;
-      await apiPost({ avaliador:currentEvaluator, sessionToken, votos });
+      if (!activeSubmissionId) activeSubmissionId = generateRequestId();
+      await apiPost({
+        action:'submitVotes',
+        submissionId:activeSubmissionId,
+        avaliador:currentEvaluator,
+        sessionToken,
+        votos
+      }, { timeoutMs:90000 });
 
       if (sendingStatus) sendingStatus.innerText = 'Avaliação confirmada!';
       hasUnsavedChanges = false;
+      activeSubmissionId = '';
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
       document.getElementById('step2').classList.add('hidden');
