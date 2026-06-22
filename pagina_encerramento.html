@@ -338,6 +338,7 @@
   <style id="wc26-global-background-style">
     html {
       min-height:100%;
+      background-color:#f3f4f6;
     }
 
     body.wc26-global-background {
@@ -348,7 +349,23 @@
 
     @media (max-width:767px) {
       body.wc26-global-background {
+        position:relative;
+        isolation:isolate;
+        background-image:none!important;
+        background-color:transparent!important;
         background-attachment:scroll!important;
+      }
+
+      body.wc26-global-background::after {
+        content:"";
+        position:fixed;
+        inset:0;
+        z-index:-1;
+        pointer-events:none;
+        background-image:var(--wc26-mobile-page-bg-image);
+        background-position:center top;
+        background-size:cover;
+        background-repeat:no-repeat;
       }
     }
 
@@ -393,6 +410,8 @@
     const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
+  let closedBannerBackgroundLoadSequence = 0;
+  let closedBannerLastMobileMode = window.matchMedia('(max-width: 767px)').matches;
 
     function apiGet(params) {
       return new Promise((resolve, reject) => {
@@ -452,34 +471,82 @@
   }
 
     async function loadClosedBannerBackground() {
+      const requestSequence = ++closedBannerBackgroundLoadSequence;
       const status = document.getElementById('backgroundStatus');
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const size = mobile ? 'w1200' : 'w1600';
 
       try {
-        const result = await apiGet(`background=${encodeURIComponent(PANEL_BACKGROUND_FILE)}`);
-        if (!result || !result.backgroundUrl) {
-          if (status) status.textContent = '';
-          console.warn('Imagem de fundo não retornada pelo Apps Script.');
-          return;
-        }
+        const result = await apiGet(
+          `background=${encodeURIComponent(PANEL_BACKGROUND_FILE)}&size=${encodeURIComponent(size)}`
+        );
+
+        if (requestSequence !== closedBannerBackgroundLoadSequence) return;
+
+        const backgroundUrl = result && result.backgroundUrl
+          ? result.backgroundUrl
+          : '';
 
         document.querySelectorAll('.closed-banner').forEach(el => {
-          el.style.backgroundImage =
-            `linear-gradient(rgba(5,7,11,.46),rgba(5,7,11,.58)), url('${result.backgroundUrl}')`;
-          el.style.backgroundPosition = 'center';
-          el.style.backgroundSize = 'cover';
-          el.style.backgroundRepeat = 'no-repeat';
+          if (!backgroundUrl) {
+            el.style.backgroundImage = '';
+            el.style.backgroundPosition = '';
+            el.style.backgroundSize = '';
+            el.style.backgroundRepeat = '';
+            return;
+          }
+
+          const url = `url(${JSON.stringify(backgroundUrl)})`;
+
+          if (mobile) {
+            el.style.backgroundImage = [
+              'linear-gradient(rgba(5,7,11,.38), rgba(5,7,11,.56))',
+              url,
+              'linear-gradient(rgba(5,7,11,.64), rgba(5,7,11,.78))',
+              url
+            ].join(', ');
+            el.style.backgroundPosition = 'center, center top, center, center';
+            el.style.backgroundSize =
+              '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
+            el.style.backgroundRepeat =
+              'no-repeat, no-repeat, no-repeat, no-repeat';
+          } else {
+            el.style.backgroundImage =
+              `linear-gradient(rgba(5,7,11,.54),rgba(5,7,11,.68)), ${url}`;
+            el.style.backgroundPosition = 'center';
+            el.style.backgroundSize = 'cover';
+            el.style.backgroundRepeat = 'no-repeat';
+          }
         });
+
+        if (!backgroundUrl) {
+          console.warn('Imagem de fundo do painel não retornada pelo Apps Script.');
+        }
 
         if (status) status.textContent = '';
       } catch (err) {
+        if (requestSequence !== closedBannerBackgroundLoadSequence) return;
         if (status) status.textContent = '';
-        console.warn('Falha ao carregar imagem de fundo do Drive:', err);
+        console.warn('Falha ao carregar imagem de fundo do painel:', err);
       }
     }
 
     checkBackendVersion();
     loadPageBackground();
     loadClosedBannerBackground();
+
+    window.addEventListener('resize', () => {
+      const mobileNow = window.matchMedia('(max-width: 767px)').matches;
+
+      if (mobileNow !== closedBannerLastMobileMode) {
+        closedBannerLastMobileMode = mobileNow;
+        loadClosedBannerBackground();
+      }
+    }, { passive:true });
+
+    window.addEventListener('orientationchange', () => {
+      setTimeout(loadClosedBannerBackground, 300);
+    });
   </script>
 
   <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->
@@ -491,6 +558,7 @@
 
     let wc26BgLastMode = null;
     let wc26BgLastUrl = '';
+    let wc26BgLoadSequence = 0;
 
     function wc26IsMobile(){
       return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
@@ -560,33 +628,45 @@
       return '';
     }
 
-    function wc26ApplyBg(url){
-      if (!url) return;
+    function wc26ClearBodyBackground(){
+      document.body.style.backgroundImage = '';
+      document.body.style.backgroundPosition = '';
+      document.body.style.backgroundSize = '';
+      document.body.style.backgroundRepeat = '';
+      document.body.style.backgroundAttachment = '';
+    }
 
-      const mobile = wc26IsMobile();
+    function wc26ClearMobileBackground(){
+      document.body.style.removeProperty('--wc26-mobile-page-bg-image');
+    }
+
+    function wc26ApplyBg(url, mobile){
+      if (!url) {
+        wc26ClearMobileBackground();
+        wc26ClearBodyBackground();
+        return;
+      }
+
       const mode = mobile ? 'mobile' : 'desktop';
       const image = wc26CssUrl(url);
 
       document.body.classList.add('wc26-global-background');
 
       if (mobile) {
-        /*
-          Mobile:
-          - 1ª camada: véu leve para leitura;
-          - 2ª camada: imagem completa em 100vw repetida verticalmente;
-          - 3ª camada: véu de preenchimento;
-          - 4ª camada: cover fraco para evitar áreas vazias.
-        */
-        document.body.style.backgroundImage = [
-          'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
-          image
-        ].join(', ');
+        const gradient =
+          'linear-gradient(180deg, ' +
+          'rgba(248,250,252,.20) 0%, ' +
+          'rgba(248,250,252,.46) 52%, ' +
+          'rgba(248,250,252,.82) 100%)';
 
-        document.body.style.backgroundPosition = 'center top, center top';
-        document.body.style.backgroundSize = '100% 100%, 100% auto';
-        document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
-        document.body.style.backgroundAttachment = 'scroll, scroll';
+        wc26ClearBodyBackground();
+        document.body.style.setProperty(
+          '--wc26-mobile-page-bg-image',
+          `${gradient}, ${image}`
+        );
       } else {
+        wc26ClearMobileBackground();
+
         document.body.style.backgroundImage =
           `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
         document.body.style.backgroundPosition = 'center top';
@@ -601,15 +681,22 @@
     }
 
     async function wc26LoadBg(){
-      const mode = wc26IsMobile() ? 'mobile' : 'desktop';
+      const requestSequence = ++wc26BgLoadSequence;
+      const mobile = wc26IsMobile();
+      const mode = mobile ? 'mobile' : 'desktop';
+
+      if (!mobile) wc26ClearMobileBackground();
 
       if (wc26BgLastUrl && wc26BgLastMode === mode) {
-        wc26ApplyBg(wc26BgLastUrl);
+        wc26ApplyBg(wc26BgLastUrl, mobile);
         return;
       }
 
       const url = await wc26ResolveBgUrl();
-      wc26ApplyBg(url);
+
+      if (requestSequence !== wc26BgLoadSequence) return;
+
+      wc26ApplyBg(url, mobile);
     }
 
     window.wc26LoadGlobalBackground = wc26LoadBg;
