@@ -807,74 +807,13 @@ function versaoOperacional2026_2() {
 }
 
 function diagnostico2026_2() {
-  var report = {
-    rodada: CONFIG_2026_2.RODADA,
-    timestamp: toIsoString_(new Date()),
-    ok: true,
-    checks: []
-  };
-
-  function addCheck(name, ok, detail) {
-    report.checks.push({
-      name: name,
-      ok: !!ok,
-      detail: detail || ''
-    });
-    if (!ok) report.ok = false;
+  if (typeof diagnosticoSomenteLeitura2026_2 !== 'function') {
+    throw new Error(
+      'Diagnóstico seguro ausente. Adicione o arquivo Diagnostico.gs ao projeto.'
+    );
   }
 
-  try {
-    addCheck('Versão operacional', !!CONFIG_2026_2.VERSAO_OPERACIONAL, CONFIG_2026_2.VERSAO_OPERACIONAL || 'Versão ausente.');
-
-    var ss = getOperationalSpreadsheet_();
-    ensureOperationalStructure_(ss);
-
-    var requiredSheets = [
-      CONFIG_2026_2.ABA_RESPOSTAS,
-      CONFIG_2026_2.ABA_CONTROLE,
-      CONFIG_2026_2.ABA_RASCUNHO,
-      CONFIG_2026_2.ABA_RANKING,
-      CONFIG_2026_2.ABA_CREDENCIAIS,
-      CONFIG_2026_2.ABA_SUBMISSOES
-    ];
-
-    for (var i = 0; i < requiredSheets.length; i++) {
-      var sheetName = requiredSheets[i];
-      addCheck('Aba operacional: ' + sheetName, !!ss.getSheetByName(sheetName), 'Planilha operacional 2026.2');
-    }
-
-    addCheck('Aba Eventos não obrigatória', !ss.getSheetByName('Eventos'), 'Se existir, é resíduo antigo e não é usada pelo sistema.');
-
-    var atletas = readCurrentAthletes_();
-    addCheck('Atletas carregados da fonte', atletas.length > 0, atletas.length + ' atleta(s) encontrados na aba Notas pelada.');
-
-    var goleiros = atletas.filter(function(a) {
-      return String(a.posicao || '').toUpperCase() === 'G';
-    });
-    addCheck('Regra de goleiros por posição G', true, goleiros.length + ' goleiro(s) identificado(s) por posição G.');
-
-    var fotos = getDrivePhotoMap_();
-    var nFotos = Object.keys(fotos).length;
-    addCheck('Fotos dinâmicas do Drive', nFotos >= 0, nFotos + ' foto(s) mapeada(s) por nome normalizado.');
-
-    var backgroundUrl = getDriveImageUrlByFileName_('churrasco-2025-07.jpg', 'w1600');
-    addCheck('Imagem de fundo do Drive', !!backgroundUrl, backgroundUrl ? 'backgroundUrl retornada. Execute prepararImagemFundo2026_2() se a imagem não abrir no navegador.' : 'Arquivo churrasco-2025-07.jpg não encontrado na pasta oficial.');
-
-    var pageBackgroundUrl = getDriveImageUrlByFileName_('background-avaliacao-atletas-2026-2.png', 'w2000');
-    addCheck('Background global da página', !!pageBackgroundUrl, pageBackgroundUrl ? 'backgroundUrl global retornada. Execute prepararBackgroundPagina2026_2() se a imagem não abrir no navegador.' : 'Arquivo background-avaliacao-atletas-2026-2.png não encontrado na pasta oficial.');
-
-    var controle = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CONTROLE);
-    var totalFinalizados = countCurrentRoundVotes_();
-    addCheck('Contagem de finalizados', totalFinalizados >= 0, totalFinalizados + ' avaliador(es) finalizado(s) com status Finalizado e rodada 2026_2.');
-
-    var rascunho = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
-    addCheck('Aba Rascunho acessível', !!rascunho, 'Rascunhos são identificados por avaliador + rodada.');
-  } catch (err) {
-    addCheck('Diagnóstico executado sem exceção', false, err.message || String(err));
-  }
-
-  Logger.log(JSON.stringify(report, null, 2));
-  return report;
+  return diagnosticoSomenteLeitura2026_2();
 }
 
 function prepararPlanilhaOperacional2026_2() {
