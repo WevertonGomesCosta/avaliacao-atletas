@@ -6,19 +6,20 @@ path = Path('index.html')
 text = path.read_text(encoding='utf-8')
 
 
-def replace_once(old: str, new: str, label: str) -> None:
+def sub_once(pattern: str, replacement: str, label: str, flags: int = 0) -> None:
     global text
-    count = text.count(old)
+    text, count = re.subn(pattern, replacement, text, count=1, flags=flags)
     if count != 1:
         raise SystemExit(f'{label}: esperado 1 trecho, encontrado {count}')
-    text = text.replace(old, new, 1)
 
 
-# Retry curto apenas para leituras públicas iniciais.
-replace_once(
-    """  async function waitForRequestResult(requestId, timeoutMs = 60000) {
-""",
-    """  async function apiGetWithRetry(params, retries = 2, baseDelayMs = 700) {
+# 1. Retry curto para leituras públicas iniciais.
+if 'async function apiGetWithRetry(params, retries = 2, baseDelayMs = 700)' not in text:
+    sub_once(
+        r"(\n\s*async function waitForRequestResult\(requestId, timeoutMs = 60000\) \{)",
+        """
+
+  async function apiGetWithRetry(params, retries = 2, baseDelayMs = 700) {
     let lastError = null;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -33,33 +34,17 @@ replace_once(
 
     throw lastError || new Error('Falha ao consultar o Apps Script.');
   }
+\1""",
+        'inserção de apiGetWithRetry',
+    )
 
-  async function waitForRequestResult(requestId, timeoutMs = 60000) {
-""",
-    'helper de retry para GET público',
-)
+# 2. Incompatibilidade de versão vira aviso, sem bloquear atletas e imagens.
+if 'function reportBackendCompatibilityIssue(result)' not in text:
+    sub_once(
+        r"\n\s*function blockIncompatibleBackend\(result\) \{.*?\n\s*\}\n\n\s*async function checkBackendVersion\(\)",
+        """
 
-# Versão divergente vira aviso operacional; não impede carregar atletas/assets.
-old_block = """  function blockIncompatibleBackend(result) {
-    backendCompatibility = 'incompatible';
-    const actualRound = result && result.rodada ? result.rodada : 'ausente';
-    const actualVersion = result && result.versao ? result.versao : 'ausente';
-    const backendError = result && result.error ? ` Erro retornado: ${result.error}.` : '';
-    const alert = document.getElementById('configAlert');
-    if (alert) {
-      alert.textContent = `Sistema temporariamente indisponível: backend incompatível. Rodada recebida: ${actualRound}; versão recebida: ${actualVersion}; versão esperada: ${EXPECTED_BACKEND_VERSION}.${backendError}`;
-      alert.classList.remove('hidden');
-    }
-    const enterBtn = document.getElementById('enterBtn');
-    if (enterBtn) enterBtn.disabled = true;
-    if (sel) {
-      sel.disabled = true;
-      sel.innerHTML = '<option value="">Backend incompatível — aguarde a atualização</option>';
-    }
-    showToast('Sistema temporariamente indisponível por incompatibilidade entre a página e o servidor.', 'error', 8000);
-  }
-"""
-new_block = """  function reportBackendCompatibilityIssue(result) {
+  function reportBackendCompatibilityIssue(result) {
     backendCompatibility = 'incompatible';
     const actualRound = result && result.rodada ? result.rodada : 'ausente';
     const actualVersion = result && result.versao ? result.versao : 'ausente';
@@ -71,14 +56,16 @@ new_block = """  function reportBackendCompatibilityIssue(result) {
     }
     showToast('A versão do servidor diverge da página. Atletas e imagens continuarão sendo carregados para diagnóstico.', 'warning', 8000);
   }
-"""
-replace_once(old_block, new_block, 'aviso não bloqueante de versão')
+
+  async function checkBackendVersion()""",
+        'substituição do bloqueio de versão',
+        flags=re.S,
+    )
 
 text = text.replace("const result = await apiGet('ping=1');", "const result = await apiGetWithRetry('ping=1', 1);")
-text = text.replace('blockIncompatibleBackend(result || {});', 'reportBackendCompatibilityIssue(result || {});')
-text = text.replace("blockIncompatibleBackend(err.responsePayload || { error:err.message || 'Resposta de erro do backend.' });", "reportBackendCompatibilityIssue(err.responsePayload || { error:err.message || 'Resposta de erro do backend.' });")
+text = text.replace('blockIncompatibleBackend(', 'reportBackendCompatibilityIssue(')
 
-# Backgrounds e atletas recebem retry limitado.
+# 3. Retry limitado em backgrounds e atletas.
 text = text.replace(
     "const primary = await apiGet(`background=${encodeURIComponent(primaryFile)}&size=${encodeURIComponent(size)}`);",
     "const primary = await apiGetWithRetry(`background=${encodeURIComponent(primaryFile)}&size=${encodeURIComponent(size)}`, 2);",
@@ -88,34 +75,33 @@ text = text.replace(
     "const fallback = await apiGetWithRetry(`background=${encodeURIComponent(fallbackFile)}&size=${encodeURIComponent(fallbackSize)}`, 1);",
 )
 text = text.replace("const result = await apiGet('athletes=1');", "const result = await apiGetWithRetry('athletes=1', 2);")
-text = text.replace("      if (backendCompatibility === 'incompatible') return;\n", '')
+text = re.sub(r"\n\s*if \(backendCompatibility === 'incompatible'\) return;", '', text)
 
-# Fundo global sempre contínuo: imagem repetida verticalmente em desktop e mobile.
-old_page = """    document.body.classList.remove('mobile-bg-fallback');
+# 4. Fundo global contínuo, repetido verticalmente em desktop e mobile.
+new_page_loader = r'''
+  async function loadPageBackground() {
+    const mobile = isMobileViewport();
+    const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
+    const fallback = mobile ? PAGE_BACKGROUND_FILE : '';
+    const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w2000', {
+      context: 'background geral',
+      expectedMobileFile: mobile ? PAGE_BACKGROUND_MOBILE_FILE : '',
+      fallbackSize: mobile ? 'w1600' : 'w2000'
+    });
 
-    if (mobile) {
-      const url = cssBackgroundUrl(backgroundUrl);
-      const isMobileAsset = result.file === PAGE_BACKGROUND_MOBILE_FILE && result.source === 'primary';
+    const backgroundUrl = result.url;
 
-      document.body.style.backgroundImage = [
-        'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)',
-        url
-      ].join(', ');
-      document.body.style.backgroundPosition = 'center top, center top';
-      document.body.style.backgroundSize = isMobileAsset ? '100% 100%, 100% auto' : '100% 100%, cover';
-      document.body.style.backgroundRepeat = isMobileAsset ? 'no-repeat, repeat-y' : 'no-repeat, no-repeat';
-      document.body.style.backgroundAttachment = 'scroll, scroll';
-    } else {
-      document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
-      document.body.style.backgroundPosition = 'center top';
-      document.body.style.backgroundSize = 'cover';
-      document.body.style.backgroundRepeat = 'no-repeat';
-      document.body.style.backgroundAttachment = 'fixed';
+    if (!backgroundUrl) {
+      document.body.classList.toggle('mobile-bg-fallback', mobile);
+      document.body.style.backgroundImage = '';
+      document.body.style.backgroundPosition = '';
+      document.body.style.backgroundSize = '';
+      document.body.style.backgroundRepeat = '';
+      document.body.style.backgroundAttachment = '';
+      return;
     }
 
-    document.body.style.backgroundColor = '#f3f4f6';
-"""
-new_page = """    document.body.classList.remove('mobile-bg-fallback');
+    document.body.classList.remove('mobile-bg-fallback');
 
     const url = cssBackgroundUrl(backgroundUrl);
     const overlay = mobile
@@ -128,17 +114,20 @@ new_page = """    document.body.classList.remove('mobile-bg-fallback');
     document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
     document.body.style.backgroundAttachment = 'scroll, scroll';
     document.body.style.backgroundColor = '#f3f4f6';
-"""
-replace_once(old_page, new_page, 'background global contínuo')
+  }
 
-# Inicialização explícita, concorrente e independente de falhas individuais.
-old_init = """  checkBackendVersion();
-  loadPageBackground();
-  loadHeroBackground();
-  loadAthletes();
-  setupFixedVotingOffsets();
-"""
-new_init = """  async function initializePublicPage() {
+
+  async function loadHeroBackground()'''
+sub_once(
+    r"\n\s*async function loadPageBackground\(\) \{.*?\n\s*async function loadHeroBackground\(\)",
+    new_page_loader,
+    'substituição do carregador de background global',
+    flags=re.S,
+)
+
+# 5. Inicialização independente: uma falha não cancela as demais tarefas.
+new_init = r'''
+  async function initializePublicPage() {
     setupFixedVotingOffsets();
 
     const tasks = [
@@ -157,8 +146,12 @@ new_init = """  async function initializePublicPage() {
   }
 
   initializePublicPage();
-"""
-replace_once(old_init, new_init, 'inicialização pública isolada')
+'''
+sub_once(
+    r"\n\s*checkBackendVersion\(\);\s*\n\s*loadPageBackground\(\);\s*\n\s*loadHeroBackground\(\);\s*\n\s*loadAthletes\(\);\s*\n\s*setupFixedVotingOffsets\(\);\s*\n",
+    new_init,
+    'substituição da inicialização pública',
+)
 
 path.write_text(text, encoding='utf-8', newline='\n')
 
@@ -166,7 +159,7 @@ required = [
     'async function apiGetWithRetry(params, retries = 2, baseDelayMs = 700)',
     'function reportBackendCompatibilityIssue(result)',
     "apiGetWithRetry('athletes=1', 2)",
-    "backgroundRepeat = 'no-repeat, repeat-y'",
+    "document.body.style.backgroundRepeat = 'no-repeat, repeat-y'",
     'async function initializePublicPage()',
     'Promise.allSettled(tasks)',
 ]
@@ -177,7 +170,6 @@ for marker in required:
 for forbidden in [
     'function blockIncompatibleBackend(result)',
     "if (backendCompatibility === 'incompatible') return;",
-    "document.body.style.backgroundRepeat = 'no-repeat';",
 ]:
     if forbidden in text:
         raise SystemExit(f'Trecho antigo ainda presente: {forbidden}')
