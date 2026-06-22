@@ -1,0 +1,39 @@
+name: Diagnosticar patch v2 do carregamento público
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    if: github.head_ref == 'fix/etapa-2-diagnostico-versionamento'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/etapa-2-diagnostico-versionamento
+          fetch-depth: 0
+      - run: |
+          cp tools/fix_index_public_loading.py /tmp/fix_index_public_loading.py
+          cp tools/run_index_public_loading_patch_v2.py /tmp/run_index_public_loading_patch_v2.py
+      - run: |
+          git fetch origin fix/etapa-2-diagnostico-final-v2
+          git checkout -B fix/etapa-2-diagnostico-final-v2 origin/fix/etapa-2-diagnostico-final-v2
+          set +e
+          python /tmp/run_index_public_loading_patch_v2.py > /tmp/patch-output-v2.txt 2>&1
+          code=$?
+          echo "exit_code=$code" >> /tmp/patch-output-v2.txt
+          cat /tmp/patch-output-v2.txt
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index-public-loading-patch-debug-v2
+          path: /tmp/patch-output-v2.txt
