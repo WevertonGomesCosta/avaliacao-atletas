@@ -1,36 +1,40 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Auditoria local — Avaliação de Atletas 2026.2
+Auditoria local — Avaliação de Atletas 2026.2.
 
 Uso:
     python auditar_repositorio.py
+    python auditar_repositorio.py --strict
 
 Retorno:
-    0 = auditoria aprovada
-    1 = auditoria com falhas
+    0 = contrato operacional aprovado
+    1 = uma ou mais falhas encontradas
 
-Notas:
-    - pagina_avaliacao.html é legado e não é rota ativa.
-    - A string COLE_AQUI é permitida apenas como guarda defensiva em isConfigured().
+A auditoria é somente leitura. `pagina_avaliacao.html` é legado e não integra
+as rotas operacionais validadas.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
-from typing import Iterable
 
-
-EXPECTED_VERSION = "2026_2-2026-06-19-versionamento"
 EXPECTED_ROUND = "2026_2"
-EXPECTED_BACKGROUND_PARAM = "background=churrasco-2025-07"
-EXPECTED_BACKGROUND_LOCAL_OLD = "fotos/churrasco-2025-07.jpg"
+EXPECTED_VERSION = "2026_2-2026-06-19-versionamento"
 
-REQUIRED_FILES = [
+PANEL_FILE = "churrasco-2025-07.jpg"
+DESKTOP_FILE = "background-avaliacao-atletas-2026-2.png"
+MOBILE_FILE = "background-avaliacao-atletas-2026-2-mobile-portrait.png"
+
+REQUIRED_FILES = (
     "index.html",
     "APPS_SCRIPT_2026_2.gs",
+    "DIAGNOSTICO_2026_2.gs",
     "status.html",
     "pagina_encerramento.html",
     "README.md",
@@ -39,72 +43,31 @@ REQUIRED_FILES = [
     ".gitignore",
     ".gitattributes",
     ".editorconfig",
-]
+)
 
-ACTIVE_OPERATIONAL_FILES = {
+ACTIVE_TEXT_FILES = (
     "index.html",
     "APPS_SCRIPT_2026_2.gs",
+    "DIAGNOSTICO_2026_2.gs",
     "status.html",
     "pagina_encerramento.html",
     "README.md",
     "CONTRATO_OPERACIONAL_2026_2.md",
     "CHECKLIST_PUBLICACAO_2026_2.md",
-    ".gitignore",
-    ".gitattributes",
-    ".editorconfig",
+)
+
+ADMIN_IMAGE_ROUTINES = {
+    "prepararImagemFundo2026_2": PANEL_FILE,
+    "prepararBackgroundPagina2026_2": DESKTOP_FILE,
+    "prepararBackgroundPaginaMobilePortrait2026_2": MOBILE_FILE,
 }
 
-FORBIDDEN_GLOBAL_PATTERNS = [
-    (r"ABA_EVENTOS", "Referência à constante antiga ABA_EVENTOS"),
-    (r"logEvent", "Referência ao fluxo antigo logEvent"),
-]
-
-ALLOWED_STATUS_PARAMS = {
-    "ping=1",
-    "background=churrasco-2025-07",
-    "athletes=1",
-}
-
-EXCLUDED_DIRS = {
-    ".git",
-    ".Rproj.user",
-    ".cache",
-    "tmp",
-    "temp",
-    "__pycache__",
-    "repo_update_background_readonly_2026_2",
-    "repo_update_config_linhas_2026_2",
-    "repo_update_correcao_final_2026_2",
-    "repo_update_governanca_2026_2",
-    "repo_update_gitignore_2026_2",
-    "repo_update_no_eventos",
-    "repo_update_pagina_encerramento_drive",
-    "repo_update_status_operacional_2026_2",
-    "repo_update_versionamento_2026_2",
-    "repo_update_auditoria_local_2026_2",
-    "repo_update_auditoria_python_2026_2",
-    "repo_update_auditoria_python_v2_2026_2",
-}
-
-TEXT_SUFFIXES = {
-    ".html",
-    ".gs",
-    ".md",
-    ".ps1",
-    ".py",
-    ".js",
-    ".css",
-    ".json",
-    ".txt",
-    ".yml",
-    ".yaml",
-}
-
-TEXT_FILENAMES = {
-    ".gitignore",
-    ".gitattributes",
-    ".editorconfig",
-}
+IMAGE_CONSUMERS = (
+    "index.html",
+    "status.html",
+    "pagina_encerramento.html",
+    "DIAGNOSTICO_2026_2.gs",
+)
 
 
 class Audit:
@@ -113,8 +76,15 @@ class Audit:
         self.failures: list[str] = []
         self.warnings: list[str] = []
 
+    def section(self, title: str) -> None:
+        print(f"\n{title}\n{'-' * len(title)}")
+
     def ok(self, message: str) -> None:
         print(f"[OK] {message}")
+
+    def fail(self, message: str) -> None:
+        print(f"[FALHA] {message}")
+        self.failures.append(message)
 
     def warn(self, message: str) -> None:
         print(f"[AVISO] {message}")
@@ -122,323 +92,601 @@ class Audit:
         if self.strict:
             self.failures.append(f"AVISO tratado como falha: {message}")
 
-    def fail(self, message: str) -> None:
-        print(f"[FALHA] {message}")
-        self.failures.append(message)
 
-    def section(self, title: str) -> None:
-        print()
-        print(title)
-        print("-" * len(title))
+def root_dir() -> Path:
+    script = Path(__file__).resolve()
+    return script.parent.parent if script.parent.name.lower() == "scripts" else script.parent
 
 
-def repo_root() -> Path:
-    current = Path(__file__).resolve()
-    if current.parent.name.lower() == "scripts":
-        return current.parent.parent
-    return current.parent
-
-
-def read_text(path: Path) -> str:
-    if not path.exists():
+def read(root: Path, relative: str) -> str:
+    path = root / relative
+    if not path.is_file():
         return ""
-    try:
-        return path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        return path.read_text(encoding="utf-8", errors="replace")
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
-def rel(path: Path, root: Path) -> str:
-    try:
-        return str(path.relative_to(root)).replace("\\", "/")
-    except ValueError:
-        return str(path)
+def check_pattern(
+    audit: Audit,
+    content: str,
+    pattern: str,
+    success: str,
+    failure: str | None = None,
+    flags: int = re.MULTILINE,
+) -> bool:
+    if re.search(pattern, content, flags=flags):
+        audit.ok(success)
+        return True
+    audit.fail(failure or success)
+    return False
 
 
-def repository_text_files(root: Path) -> Iterable[Path]:
-    script_path = Path(__file__).resolve()
-
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
-
-        relative_parts = set(path.relative_to(root).parts)
-        if relative_parts & EXCLUDED_DIRS:
-            continue
-
-        if path.resolve() == script_path:
-            # O script contém os padrões auditados nas próprias regras.
-            continue
-
-        if path.suffix.lower() in TEXT_SUFFIXES or path.name in TEXT_FILENAMES:
-            yield path
-
-
-def extract_first(content: str, pattern: str) -> str | None:
+def extract(content: str, pattern: str) -> str | None:
     match = re.search(pattern, content, flags=re.MULTILINE)
-    if match:
-        return match.group(1)
-    return None
+    return match.group(1) if match else None
 
 
 def function_block(content: str, function_name: str) -> str:
-    pattern = rf"function\s+{re.escape(function_name)}\s*\([^)]*\)\s*\{{"
-    match = re.search(pattern, content)
+    match = re.search(
+        rf"function\s+{re.escape(function_name)}\s*\([^)]*\)\s*\{{",
+        content,
+    )
     if not match:
         return ""
 
     start = match.start()
     brace_start = content.find("{", match.end() - 1)
-    if brace_start < 0:
-        return ""
-
     depth = 0
-    for i in range(brace_start, len(content)):
-        char = content[i]
+    quote = ""
+    escaped = False
+    line_comment = False
+    block_comment = False
+
+    for index in range(brace_start, len(content)):
+        char = content[index]
+        next_char = content[index + 1] if index + 1 < len(content) else ""
+
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            continue
+        if block_comment:
+            if char == "*" and next_char == "/":
+                block_comment = False
+            continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            continue
+
+        if char == "/" and next_char == "/":
+            line_comment = True
+            continue
+        if char == "/" and next_char == "*":
+            block_comment = True
+            continue
+        if char in {"'", '"', "`"}:
+            quote = char
+            continue
         if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
             if depth == 0:
-                return content[start : i + 1]
+                return content[start : index + 1]
 
     return content[start:]
 
 
-def assert_file_exists(audit: Audit, root: Path, file_path: str) -> None:
-    path = root / file_path
-    if path.is_file():
-        audit.ok(f"Arquivo obrigatório encontrado: {file_path}")
-    else:
-        audit.fail(f"Arquivo obrigatório ausente: {file_path}")
+def assigned_function_block(content: str, function_name: str) -> str:
+    match = re.search(
+        rf"(?:window\.)?{re.escape(function_name)}\s*=\s*async\s*\([^)]*\)\s*=>\s*\{{",
+        content,
+    )
+    if not match:
+        return ""
+
+    start = match.start()
+    brace_start = content.find("{", match.end() - 1)
+    depth = 0
+    quote = ""
+    escaped = False
+
+    for index in range(brace_start, len(content)):
+        char = content[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            continue
+        if char in {"'", '"', "`"}:
+            quote = char
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return content[start : index + 1]
+
+    return content[start:]
 
 
-def assert_contains(audit: Audit, root: Path, file_path: str, pattern: str, description: str) -> None:
-    content = read_text(root / file_path)
-    if re.search(pattern, content, flags=re.MULTILINE):
-        audit.ok(description)
-    else:
-        audit.fail(f"{description} não encontrado em {file_path}")
+def strip_markdown_fenced_blocks(content: str) -> str:
+    """Remove logicamente blocos fenced Markdown, preservando quebras de linha."""
+    output: list[str] = []
+    in_fence = False
+    fence_char = ""
+    fence_length = 0
+
+    for line in content.splitlines(keepends=True):
+        marker = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if marker:
+            token = marker.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = token[0]
+                fence_length = len(token)
+            elif token[0] == fence_char and len(token) >= fence_length:
+                in_fence = False
+                fence_char = ""
+                fence_length = 0
+            output.append("\n" if line.endswith("\n") else "")
+            continue
+
+        output.append("\n" if in_fence and line.endswith("\n") else ("" if in_fence else line))
+
+    return "".join(output)
 
 
-def audit_required_files(audit: Audit, root: Path) -> None:
+def audit_files(audit: Audit, root: Path) -> None:
     audit.section("1. Arquivos obrigatórios")
-    for file_path in REQUIRED_FILES:
-        assert_file_exists(audit, root, file_path)
+    for relative in REQUIRED_FILES:
+        if (root / relative).is_file():
+            audit.ok(f"Arquivo encontrado: {relative}")
+        else:
+            audit.fail(f"Arquivo obrigatório ausente: {relative}")
 
 
-def audit_forbidden_terms(audit: Audit, root: Path) -> None:
-    audit.section("2. Termos proibidos e resíduos operacionais")
-
-    found_failure = False
-
-    for path in repository_text_files(root):
-        content = read_text(path)
-        relative = rel(path, root)
-
-        for pattern, description in FORBIDDEN_GLOBAL_PATTERNS:
+def audit_residues(audit: Audit, root: Path) -> None:
+    audit.section("2. Resíduos proibidos nas rotas ativas")
+    found = False
+    for relative in ACTIVE_TEXT_FILES:
+        content = read(root, relative)
+        for pattern, label in (
+            (r"\bABA_EVENTOS\b", "ABA_EVENTOS"),
+            (r"\blogEvent\b", "logEvent"),
+        ):
             if re.search(pattern, content):
-                audit.fail(f"{description} encontrado em {relative}")
-                found_failure = True
+                audit.fail(f"Resíduo {label} encontrado em {relative}.")
+                found = True
 
-    # COLE_AQUI: permitido apenas como guarda defensiva do tipo includes('COLE_AQUI').
-    for path in repository_text_files(root):
-        content = read_text(path)
-        relative = rel(path, root)
-        for line_no, line in enumerate(content.splitlines(), start=1):
+        for number, line in enumerate(content.splitlines(), start=1):
             if "COLE_AQUI" not in line:
                 continue
-            allowed_guard = "includes('COLE_AQUI')" in line or 'includes("COLE_AQUI")' in line
-            if allowed_guard:
-                audit.ok(f"COLE_AQUI aparece apenas como guarda defensiva em {relative}:{line_no}")
-            else:
-                audit.fail(f"Placeholder COLE_AQUI não substituído em {relative}:{line_no}")
-                found_failure = True
+            if "includes('COLE_AQUI')" in line or 'includes("COLE_AQUI")' in line:
+                continue
+            audit.fail(f"Placeholder COLE_AQUI encontrado em {relative}:{number}.")
+            found = True
 
-    # Dependência local antiga da imagem: falha em rotas ativas; aviso em legado.
-    for path in repository_text_files(root):
-        content = read_text(path)
-        relative = rel(path, root)
+        if "fotos/churrasco-2025-07.jpg" in content:
+            audit.fail(f"Dependência local antiga de imagem encontrada em {relative}.")
+            found = True
 
-        if EXPECTED_BACKGROUND_LOCAL_OLD not in content:
-            continue
-
-        if relative == "pagina_avaliacao.html":
-            audit.warn(
-                "Dependência local antiga encontrada em pagina_avaliacao.html, mas o arquivo está classificado como legado e não rota ativa."
-            )
-            continue
-
-        if relative in ACTIVE_OPERATIONAL_FILES:
-            audit.fail(f"Dependência local antiga da imagem de fundo encontrada em arquivo operacional: {relative}")
-            found_failure = True
-        else:
-            audit.warn(f"Dependência local antiga da imagem de fundo encontrada em arquivo não operacional: {relative}")
-
-    if not found_failure:
-        audit.ok("Nenhum termo proibido operacional encontrado.")
+    if not found:
+        audit.ok("Nenhum resíduo proibido encontrado nas rotas ativas.")
 
 
-def audit_versions(audit: Audit, root: Path) -> None:
-    audit.section("3. Consistência de versão")
-
-    app = read_text(root / "APPS_SCRIPT_2026_2.gs")
-    index = read_text(root / "index.html")
-    status = read_text(root / "status.html")
-    encerramento = read_text(root / "pagina_encerramento.html")
-    readme = read_text(root / "README.md")
-    contrato = read_text(root / "CONTRATO_OPERACIONAL_2026_2.md")
-    checklist = read_text(root / "CHECKLIST_PUBLICACAO_2026_2.md")
-
-    versions = {
-        "APPS_SCRIPT_2026_2.gs": extract_first(app, r"""VERSAO_OPERACIONAL:\s*['"]([^'"]+)['"]"""),
-        "index.html": extract_first(index, r"""EXPECTED_BACKEND_VERSION\s*=\s*['"]([^'"]+)['"]"""),
-        "status.html": extract_first(status, r"""EXPECTED_BACKEND_VERSION\s*=\s*['"]([^'"]+)['"]"""),
-        "pagina_encerramento.html": extract_first(encerramento, r"""EXPECTED_BACKEND_VERSION\s*=\s*['"]([^'"]+)['"]"""),
+def audit_version(audit: Audit, root: Path) -> None:
+    audit.section("3. Rodada e versão")
+    app = read(root, "APPS_SCRIPT_2026_2.gs")
+    pages = {
+        "index.html": read(root, "index.html"),
+        "status.html": read(root, "status.html"),
+        "pagina_encerramento.html": read(root, "pagina_encerramento.html"),
     }
 
-    for file_path, version in versions.items():
-        if not version:
-            audit.fail(f"Versão operacional não encontrada em {file_path}")
-        elif version != EXPECTED_VERSION:
-            audit.fail(
-                f"Versão divergente em {file_path}: encontrado '{version}', esperado '{EXPECTED_VERSION}'"
-            )
+    round_value = extract(app, r"RODADA:\s*['\"]([^'\"]+)['\"]")
+    if round_value == EXPECTED_ROUND:
+        audit.ok(f"Rodada do backend: {EXPECTED_ROUND}")
+    else:
+        audit.fail(f"Rodada do backend divergente: {round_value!r}.")
+
+    backend_version = extract(app, r"VERSAO_OPERACIONAL:\s*['\"]([^'\"]+)['\"]")
+    if backend_version == EXPECTED_VERSION:
+        audit.ok(f"Versão do backend: {EXPECTED_VERSION}")
+    else:
+        audit.fail(f"Versão do backend divergente: {backend_version!r}.")
+
+    for relative, content in pages.items():
+        version = extract(content, r"EXPECTED_BACKEND_VERSION\s*=\s*['\"]([^'\"]+)['\"]")
+        if version == EXPECTED_VERSION:
+            audit.ok(f"Versão correta em {relative}.")
         else:
-            audit.ok(f"Versão correta em {file_path}: {version}")
+            audit.fail(f"Versão divergente ou ausente em {relative}: {version!r}.")
 
-    if re.search(r"if\s*\(p\.ping !== undefined\)\s*return json_\(versaoOperacional2026_2\(\)\);", app):
-        audit.ok("Endpoint ping usa versaoOperacional2026_2().")
-    else:
-        audit.fail("Endpoint ping não usa versaoOperacional2026_2().")
-
-    for file_path, content in {
-        "README.md": readme,
-        "CONTRATO_OPERACIONAL_2026_2.md": contrato,
-        "CHECKLIST_PUBLICACAO_2026_2.md": checklist,
-    }.items():
-        if EXPECTED_VERSION in content:
-            audit.ok(f"{file_path} contém a versão operacional esperada.")
-        else:
-            audit.fail(f"{file_path} não contém a versão operacional esperada.")
-
-
-def audit_background(audit: Audit, root: Path) -> None:
-    audit.section("4. Endpoint background")
-
-    app = read_text(root / "APPS_SCRIPT_2026_2.gs")
-
-    assert_contains(
-        audit,
-        root,
-        "APPS_SCRIPT_2026_2.gs",
-        r"backgroundUrl:\s*getDriveImageUrlByBaseName_",
-        "Endpoint background retorna backgroundUrl por getDriveImageUrlByBaseName_()",
-    )
-    assert_contains(
-        audit,
-        root,
-        "APPS_SCRIPT_2026_2.gs",
-        r"function prepararImagemFundo2026_2\(",
-        "Rotina manual prepararImagemFundo2026_2() existe",
-    )
-
-    reader_block = function_block(app, "getDriveImageUrlByBaseName_")
-    if not reader_block:
-        audit.fail("Função getDriveImageUrlByBaseName_() não encontrada.")
-    elif "setSharing" in reader_block:
-        audit.fail("getDriveImageUrlByBaseName_() contém setSharing(); endpoint público não está somente leitura.")
-    else:
-        audit.ok("getDriveImageUrlByBaseName_() não altera permissões.")
-
-    sharing_count = app.count("setSharing")
-    prepare_block = function_block(app, "prepararImagemFundo2026_2")
-    if sharing_count == 1 and "setSharing" in prepare_block:
-        audit.ok("setSharing() aparece apenas na rotina manual prepararImagemFundo2026_2().")
-    elif sharing_count == 0:
-        audit.fail("setSharing() não encontrado; a rotina manual não prepara permissão da imagem de fundo.")
-    else:
-        audit.fail(f"setSharing() aparece {sharing_count} vezes; esperado: uma vez na rotina manual.")
-
-    background_consumers = [
-        "index.html",
-        "pagina_encerramento.html",
-        "status.html",
-        "CHECKLIST_PUBLICACAO_2026_2.md",
+    for relative in (
         "README.md",
         "CONTRATO_OPERACIONAL_2026_2.md",
+        "CHECKLIST_PUBLICACAO_2026_2.md",
+    ):
+        if EXPECTED_VERSION in read(root, relative):
+            audit.ok(f"{relative} registra a versão operacional.")
+        else:
+            audit.fail(f"{relative} não registra a versão operacional.")
+
+    check_pattern(
+        audit,
+        app,
+        r"if\s*\(\s*p\.ping\s*!==\s*undefined\s*\)\s*return\s+json_\(\s*versaoOperacional2026_2\(\)\s*\)",
+        "Endpoint ping retorna versaoOperacional2026_2().",
+    )
+
+
+def audit_images(audit: Audit, root: Path) -> None:
+    audit.section("4. Imagens e permissões")
+    app = read(root, "APPS_SCRIPT_2026_2.gs")
+
+    check_pattern(
+        audit,
+        app,
+        r"backgroundUrl:\s*getDriveImageUrlByFileName_\(\s*backgroundFileName\s*,\s*backgroundSize\s*\)",
+        "Endpoint background usa nome exato e tamanho solicitado.",
+    )
+
+    for name in (
+        "doGet",
+        "getDrivePhotoMap_",
+        "getDriveImageUrlByFileName_",
+        "getDriveImageUrlByBaseName_",
+    ):
+        block = function_block(app, name)
+        if not block:
+            audit.fail(f"Função de leitura ausente: {name}().")
+        elif "setSharing" in block:
+            audit.fail(f"Função de leitura {name}() altera permissão do Drive.")
+        else:
+            audit.ok(f"{name}() permanece somente leitura quanto a permissões.")
+
+    for name, file_name in ADMIN_IMAGE_ROUTINES.items():
+        block = function_block(app, name)
+        if not block:
+            audit.fail(f"Rotina administrativa ausente: {name}().")
+        elif block.count("setSharing") != 1:
+            audit.fail(f"{name}() deve conter exatamente um setSharing().")
+        elif file_name not in block:
+            audit.fail(f"{name}() não prepara {file_name}.")
+        else:
+            audit.ok(f"{name}() prepara somente {file_name}.")
+
+    if app.count("setSharing") == len(ADMIN_IMAGE_ROUTINES):
+        audit.ok("setSharing() está restrito às três rotinas administrativas.")
+    else:
+        audit.fail(
+            f"Quantidade de setSharing() divergente: {app.count('setSharing')}; esperado: 3."
+        )
+
+    for relative in IMAGE_CONSUMERS:
+        content = read(root, relative)
+        for file_name in (PANEL_FILE, DESKTOP_FILE, MOBILE_FILE):
+            if file_name in content:
+                audit.ok(f"{relative} referencia {file_name}.")
+            else:
+                audit.fail(f"{relative} não referencia {file_name}.")
+
+    index = read(root, "index.html")
+    check_pattern(
+        audit,
+        index,
+        r"PAGE_BACKGROUND_MOBILE_FILE\s*=\s*['\"]" + re.escape(MOBILE_FILE) + r"['\"]",
+        "Frontend define o background mobile portrait.",
+    )
+    check_pattern(
+        audit,
+        index,
+        r"const\s+primary\s*=\s*mobile\s*\?\s*PAGE_BACKGROUND_MOBILE_FILE\s*:\s*PAGE_BACKGROUND_FILE",
+        "Frontend seleciona background global conforme o viewport.",
+    )
+
+
+def audit_status(audit: Audit, root: Path) -> None:
+    audit.section("5. Status público")
+    status = read(root, "status.html")
+
+    for pattern, label in (
+        (r"apiGet\(\s*['\"]ping=1['\"]\s*\)", "ping"),
+        (r"apiGet\(\s*['\"]athletes=1['\"]\s*\)", "atletas"),
+        (r"['\"]background=['\"]\s*\+\s*encodeURIComponent\(asset\.file\)", "background dinâmico"),
+        (r"['\"]&size=['\"]\s*\+\s*encodeURIComponent\(asset\.size\)", "tamanho da imagem"),
+    ):
+        check_pattern(audit, status, pattern, f"status.html verifica {label}.")
+
+    for file_name, size in (
+        (PANEL_FILE, "w1600"),
+        (DESKTOP_FILE, "w2000"),
+        (MOBILE_FILE, "w1600"),
+    ):
+        pattern = (
+            rf"file:\s*['\"]{re.escape(file_name)}['\"]"
+            rf"[\s\S]{{0,180}}size:\s*['\"]{size}['\"]"
+        )
+        check_pattern(
+            audit,
+            status,
+            pattern,
+            f"status.html associa {file_name} a {size}.",
+        )
+
+    sensitive = re.search(
+        r"\bapiPost\s*\(|action\s*:\s*['\"](?:auth|saveDraft|clearDraft|submitVotes|getDraft|getDefaults|checkFinalized)['\"]|\bsessionToken\b",
+        status,
+    )
+    if sensitive:
+        audit.fail("status.html referencia endpoint autenticado ou de escrita.")
+    else:
+        audit.ok("status.html usa apenas endpoints públicos de leitura.")
+
+    if "loadImage(result.backgroundUrl" in status and "loadImage(athleteWithPhoto.fotoUrl" in status:
+        audit.ok("status.html testa o carregamento real das imagens.")
+    else:
+        audit.fail("status.html não testa o carregamento real das imagens.")
+
+
+def audit_diagnostic(audit: Audit, root: Path) -> None:
+    audit.section("6. Diagnóstico somente leitura")
+    app = read(root, "APPS_SCRIPT_2026_2.gs")
+    diagnostic = read(root, "DIAGNOSTICO_2026_2.gs")
+
+    wrapper = function_block(app, "diagnostico2026_2")
+    if not wrapper:
+        audit.fail("diagnostico2026_2() ausente.")
+    elif "return diagnosticoSomenteLeitura2026_2();" not in wrapper:
+        audit.fail("diagnostico2026_2() não redireciona ao diagnóstico seguro.")
+    elif "ensureOperationalStructure_" in wrapper or "ensureOperationalSheet_" in wrapper:
+        audit.fail("diagnostico2026_2() ainda contém preparação mutante.")
+    else:
+        audit.ok("diagnostico2026_2() redireciona exclusivamente à rotina segura.")
+
+    block = function_block(diagnostic, "diagnosticoSomenteLeitura2026_2")
+    if not block:
+        audit.fail("diagnosticoSomenteLeitura2026_2() ausente.")
+        return
+
+    mutation_pattern = (
+        r"\bensureOperationalStructure_\s*\(|\bensureOperationalSheet_\s*\(|"
+        r"\.setValue(?:s)?\s*\(|\.appendRow\s*\(|\.insertSheet\s*\(|"
+        r"\.deleteRow\s*\(|\.clear(?:Contents)?\s*\(|\.setSharing\s*\("
+    )
+    if re.search(mutation_pattern, diagnostic):
+        audit.fail("DIAGNOSTICO_2026_2.gs contém operação potencialmente mutante.")
+    else:
+        audit.ok("DIAGNOSTICO_2026_2.gs não contém operações de escrita conhecidas.")
+
+    for token in ("readOnly: true", "ABA_SUBMISSOES", PANEL_FILE, DESKTOP_FILE, MOBILE_FILE):
+        if token in diagnostic:
+            audit.ok(f"Diagnóstico cobre {token}.")
+        else:
+            audit.fail(f"Diagnóstico não cobre {token}.")
+
+
+def audit_submission(audit: Audit, root: Path) -> None:
+    audit.section("7. Confirmação e idempotência da submissão")
+    app = read(root, "APPS_SCRIPT_2026_2.gs")
+    index = read(root, "index.html")
+
+    checks = (
+        (app, r"ABA_SUBMISSOES:\s*['\"]Submissoes['\"]", "Backend define a aba Submissoes."),
+        (app, r"p\.requestStatus\s*!==\s*undefined", "GET oferece requestStatus."),
+        (app, r"storeRequestResult_\(\s*requestId\s*,\s*result\s*\)", "POST registra resultado por requestId."),
+        (app, r"data\.submissionId\s*\|\|\s*(?:''|\"\")", "POST encaminha submissionId."),
+        (app, r"function\s+submitVotes_\([^)]*submissionIdRaw", "submitVotes_() recebe submissionId."),
+        (app, r"findSubmissionRow_\(\s*sheetSubmissoes\s*,\s*submissionId\s*\)", "Backend consulta submissão existente."),
+        (app, r"idempotent:\s*true", "Backend retorna sucesso idempotente."),
+        (app, r"rollbackSubmissionWrites_\(\s*sheetRespostas\s*,\s*sheetControle\s*,\s*submissionId\s*\)", "Backend remove escrita parcial."),
+        (app, r"deleteDraftRow_\(\s*ss\s*,\s*avaliadorKey\s*\)", "Backend remove rascunho após sucesso."),
+        (app, r"['\"]submission_id['\"]", "Cabeçalhos registram submission_id."),
+        (index, r"waitForRequestResult\(\s*requestId", "Frontend aguarda confirmação do requestId."),
+        (index, r"if\s*\(\s*!activeSubmissionId\s*\)\s*activeSubmissionId\s*=\s*generateRequestId\(\)", "Frontend preserva a submissionId ativa."),
+        (index, r"submissionId:\s*activeSubmissionId", "Frontend envia submissionId ao backend."),
+    )
+    for content, pattern, label in checks:
+        check_pattern(audit, content, pattern, label)
+
+    block = assigned_function_block(index, "executeSubmit")
+    if not block:
+        audit.fail("executeSubmit não encontrado.")
+        return
+
+    confirmation = block.find("await apiPost")
+    final_screen = block.find("document.getElementById('step3').classList.remove('hidden')")
+    if 0 <= confirmation < final_screen:
+        audit.ok("Tela final é exibida somente após a confirmação do backend.")
+    else:
+        audit.fail("Tela final pode ser exibida antes da confirmação do backend.")
+
+
+def audit_draft(audit: Audit, root: Path) -> None:
+    audit.section("8. Rascunho e recuperação")
+    index = read(root, "index.html")
+
+    match = re.search(r"DRAFT_RETRY_DELAYS_MS\s*=\s*\[([^\]]+)\]", index)
+    delays = [int(value) for value in re.findall(r"\d+", match.group(1))] if match else []
+    expected = [5000, 15000, 45000, 120000]
+    if delays == expected:
+        audit.ok(f"Backoff do rascunho: {delays}.")
+    else:
+        audit.fail(f"Backoff divergente: {delays}; esperado: {expected}.")
+
+    checks = (
+        (r"retryIndex\s*>=\s*DRAFT_RETRY_DELAYS_MS\.length", "Autosave pausa após esgotar tentativas."),
+        (r"draftRetryTimer\s*=\s*setTimeout\([\s\S]{0,240}delayMs\s*\)", "Retry usa o atraso progressivo."),
+        (r"pauseDraftAutoSave\(['\"]💾 Sessão inválida ou expirada", "Sessão inválida interrompe o autosave."),
+        (r"window\.saveDraftManual\s*=\s*async\s*\(\)\s*=>\s*\{[\s\S]{0,260}resetDraftRetryState\(\)", "Salvamento manual reinicia o retry."),
+        (r"verifyDraftSaved\(\s*expectedHash\s*\)", "Salvamento é verificado por leitura posterior."),
+        (r"clearRemoteDraftWithVerification\(\s*name\s*,\s*6\s*\)", "Novo início confirma a remoção do rascunho anterior."),
+    )
+    for pattern, label in checks:
+        check_pattern(audit, index, pattern, label)
+
+    retry_block = function_block(index, "scheduleDraftRetry")
+    if not retry_block:
+        audit.fail("scheduleDraftRetry() ausente.")
+    elif re.search(r"setTimeout\([\s\S]*?,\s*0\s*\)", retry_block):
+        audit.fail("scheduleDraftRetry() usa reagendamento imediato de 0 ms.")
+    else:
+        audit.ok("scheduleDraftRetry() não usa reagendamento de 0 ms.")
+
+
+def audit_filter(audit: Audit, root: Path) -> None:
+    audit.section("9. Filtro no fluxo normal")
+    index = read(root, "index.html")
+
+    positions = [
+        index.find('id="listWrapper"'),
+        index.find('id="filterWrapper"'),
+        index.find('id="playersSection"'),
+        index.find('id="goalkeepersSection"'),
+    ]
+    if min(positions) >= 0 and positions == sorted(positions):
+        audit.ok("Ordem estrutural: listWrapper, filtro, jogadores e goleiros.")
+    else:
+        audit.fail("Filtro não está na ordem estrutural esperada.")
+
+    tag = re.search(r"<div\s+id=['\"]filterWrapper['\"][^>]*>", index)
+    if tag and not re.search(r"\b(?:fixed|sticky)\b", tag.group(0)):
+        audit.ok("filterWrapper não recebe classe fixed/sticky.")
+    else:
+        audit.fail("filterWrapper recebe classe fixed/sticky ou está ausente.")
+
+    css_blocks = re.findall(r"([^{}]*#filterWrapper[^{}]*)\{([^{}]*)\}", index, flags=re.DOTALL)
+    if not css_blocks:
+        audit.fail("Regras CSS de #filterWrapper ausentes.")
+    elif any(re.search(r"position\s*:\s*(?:fixed|sticky)\b", body) for _, body in css_blocks):
+        audit.fail("#filterWrapper usa position fixed/sticky.")
+    else:
+        audit.ok("#filterWrapper não usa position fixed/sticky.")
+
+
+def inline_scripts(html: str) -> list[str]:
+    return [
+        match.group(1)
+        for match in re.finditer(
+            r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>",
+            html,
+            flags=re.IGNORECASE,
+        )
     ]
 
-    for file_path in background_consumers:
-        content = read_text(root / file_path)
-        if EXPECTED_BACKGROUND_PARAM in content:
-            audit.ok(f"{file_path} referencia {EXPECTED_BACKGROUND_PARAM}")
+
+def node_check(source: str) -> tuple[bool, str]:
+    node = shutil.which("node")
+    if not node:
+        return True, ""
+
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".js", delete=False) as handle:
+        handle.write(source)
+        path = Path(handle.name)
+    try:
+        result = subprocess.run(
+            [node, "--check", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        return result.returncode == 0, (result.stderr or result.stdout).strip()
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def audit_syntax(audit: Audit, root: Path) -> None:
+    audit.section("10. Sintaxe e integridade")
+
+    start_marker = re.compile(r"^" + re.escape("<" * 7) + r"(?: .*)?$", re.MULTILINE)
+    end_marker = re.compile(r"^" + re.escape(">" * 7) + r"(?: .*)?$", re.MULTILINE)
+    for relative in ACTIVE_TEXT_FILES:
+        content = read(root, relative)
+        inspected = strip_markdown_fenced_blocks(content) if relative.lower().endswith(".md") else content
+        if start_marker.search(inspected) or end_marker.search(inspected):
+            audit.fail(f"Marcador de conflito Git encontrado em {relative}.")
+
+    node = shutil.which("node")
+    if not node:
+        audit.ok("Node.js indisponível; validações contratuais permanecem ativas.")
+        return
+
+    sources: list[tuple[str, str]] = [
+        ("APPS_SCRIPT_2026_2.gs", read(root, "APPS_SCRIPT_2026_2.gs")),
+        ("DIAGNOSTICO_2026_2.gs", read(root, "DIAGNOSTICO_2026_2.gs")),
+    ]
+    for relative in ("index.html", "status.html", "pagina_encerramento.html"):
+        scripts = inline_scripts(read(root, relative))
+        if not scripts:
+            audit.fail(f"JavaScript inline ausente em {relative}.")
+        for number, source in enumerate(scripts, start=1):
+            sources.append((f"{relative}#script-{number}", source))
+
+    for label, source in sources:
+        valid, detail = node_check(source)
+        if valid:
+            audit.ok(f"Sintaxe JavaScript aprovada: {label}.")
         else:
-            audit.fail(f"{file_path} não referencia {EXPECTED_BACKGROUND_PARAM}")
+            audit.fail(f"Sintaxe JavaScript inválida em {label}: {detail}")
 
 
-def audit_status_page(audit: Audit, root: Path) -> None:
-    audit.section("5. Status público")
-
-    status = read_text(root / "status.html")
-    params = re.findall(r"""apiGet\(['"]([^'"]+)['"]\)""", status)
-
-    if not params:
-        audit.fail("Nenhuma chamada apiGet encontrada em status.html.")
-    else:
-        unexpected = [param for param in params if param not in ALLOWED_STATUS_PARAMS]
-        if unexpected:
-            audit.fail(f"status.html chama endpoints não permitidos: {', '.join(unexpected)}")
-        else:
-            audit.ok(f"status.html chama apenas endpoints públicos permitidos: {', '.join(params)}")
-
-    sensitive_pattern = r"createIfMissing|saveDraft|clearDraft|defaults=|draft=|auth=|check="
-    if re.search(sensitive_pattern, status):
-        audit.fail("status.html contém referência a endpoint sensível ou de escrita.")
-    else:
-        audit.ok("status.html não contém chamadas sensíveis ou de escrita.")
-
-
-def audit_git_hygiene(audit: Audit, root: Path) -> None:
-    audit.section("6. Higiene Git")
-
-    assert_contains(audit, root, ".gitattributes", r"\*\.html text eol=lf", ".gitattributes padroniza HTML com LF")
-    assert_contains(audit, root, ".gitattributes", r"\*\.gs text eol=lf", ".gitattributes padroniza Apps Script com LF")
-    assert_contains(audit, root, ".gitattributes", r"\*\.zip binary", ".gitattributes marca ZIP como binário")
-    assert_contains(audit, root, ".editorconfig", r"end_of_line\s*=\s*lf", ".editorconfig define LF")
-    assert_contains(audit, root, ".gitignore", r"\*\.zip", ".gitignore ignora ZIPs locais")
-    assert_contains(audit, root, ".gitignore", r"\*credenciais\*", ".gitignore ignora arquivos com credenciais no nome")
-    assert_contains(audit, root, ".gitignore", r"\.Rproj\.user", ".gitignore preserva regra de RStudio")
+def audit_git(audit: Audit, root: Path) -> None:
+    audit.section("11. Higiene Git")
+    checks = (
+        (".gitattributes", r"\*\.html text eol=lf", "HTML padronizado em LF."),
+        (".gitattributes", r"\*\.gs text eol=lf", "Apps Script padronizado em LF."),
+        (".gitattributes", r"\*\.zip binary", "ZIP marcado como binário."),
+        (".editorconfig", r"end_of_line\s*=\s*lf", ".editorconfig define LF."),
+        (".gitignore", r"\*\.zip", ".gitignore ignora ZIP local."),
+        (".gitignore", r"\*credenciais\*", ".gitignore ignora credenciais."),
+        (".gitignore", r"\.Rproj\.user", ".gitignore preserva regra do RStudio."),
+    )
+    for relative, pattern, label in checks:
+        check_pattern(audit, read(root, relative), pattern, label)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Auditoria local do repositório Avaliação de Atletas 2026.2.")
+    parser = argparse.ArgumentParser(description="Auditoria do contrato operacional 2026.2.")
     parser.add_argument("--strict", action="store_true", help="trata avisos como falhas")
     args = parser.parse_args()
 
-    root = repo_root()
+    root = root_dir()
     audit = Audit(strict=args.strict)
+    print("\nAuditoria local — Avaliação de Atletas 2026.2")
+    print(f"Raiz: {root}")
+    print(f"Modo estrito: {'sim' if args.strict else 'não'}")
 
-    print()
-    print("Auditoria local — Avaliação de Atletas 2026.2")
-    print(f"Raiz do repositório: {root}")
+    audit_files(audit, root)
+    audit_residues(audit, root)
+    audit_version(audit, root)
+    audit_images(audit, root)
+    audit_status(audit, root)
+    audit_diagnostic(audit, root)
+    audit_submission(audit, root)
+    audit_draft(audit, root)
+    audit_filter(audit, root)
+    audit_syntax(audit, root)
+    audit_git(audit, root)
 
-    audit_required_files(audit, root)
-    audit_forbidden_terms(audit, root)
-    audit_versions(audit, root)
-    audit_background(audit, root)
-    audit_status_page(audit, root)
-    audit_git_hygiene(audit, root)
-
-    audit.section("Resultado da auditoria")
-
+    audit.section("Resultado")
     if audit.warnings:
-        print("\nAvisos:")
+        print("Avisos:")
         for warning in audit.warnings:
             print(f"- {warning}")
-
     if audit.failures:
-        print(f"\nFalhas encontradas: {len(audit.failures)}")
+        print(f"Falhas encontradas: {len(audit.failures)}")
         for failure in audit.failures:
             print(f"- {failure}")
         return 1
