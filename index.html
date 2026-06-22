@@ -1027,6 +1027,11 @@
   let currentFilter = 'TODOS';
   let draftSaveTimer = null;
   let draftSaveInFlight = null;
+  let draftRetryTimer = null;
+  let draftConsecutiveFailures = 0;
+  let draftAutoSavePaused = false;
+  let lastDraftSaveError = '';
+  const DRAFT_RETRY_DELAYS_MS = [5000, 15000, 45000, 120000];
   let lastDraftSavedAt = null;
   let finalSubmissionInProgress = false;
   let activeSubmissionId = '';
@@ -1079,6 +1084,46 @@
     return JSON.stringify(value);
   }
   function draftStateHash(state) { return stableStringify(state || {}); }
+  function isSessionExpiredError(message) {
+    return /sess[aã]o expirada|token.*inv[aá]lido|token.*expirado/i.test(String(message || ''));
+  }
+  function clearDraftRetryTimer() {
+    if (draftRetryTimer) clearTimeout(draftRetryTimer);
+    draftRetryTimer = null;
+  }
+  function resetDraftRetryState() {
+    clearDraftRetryTimer();
+    draftConsecutiveFailures = 0;
+    draftAutoSavePaused = false;
+    lastDraftSaveError = '';
+  }
+  function pauseDraftAutoSave(message) {
+    clearDraftRetryTimer();
+    draftAutoSavePaused = true;
+    hasUnsavedChanges = true;
+    const status = document.getElementById('draftStatus');
+    if (status) status.innerText = message || '💾 Salvamento automático pausado';
+  }
+  function scheduleDraftRetry() {
+    if (!currentEvaluator || !sessionToken || finalSubmissionInProgress || draftAutoSavePaused) return;
+    if (!hasUnsavedChanges || draftStateHash(collectState()) === lastDraftHash) return;
+
+    const retryIndex = draftConsecutiveFailures - 1;
+    if (retryIndex >= DRAFT_RETRY_DELAYS_MS.length) {
+      pauseDraftAutoSave('💾 Salvamento automático pausado — use “Salvar rascunho”');
+      showToast('O salvamento automático foi pausado após falhas consecutivas. Use “Salvar rascunho” para tentar novamente.', 'warning', 7000);
+      return;
+    }
+
+    const delayMs = DRAFT_RETRY_DELAYS_MS[Math.max(0, retryIndex)];
+    clearDraftRetryTimer();
+    const status = document.getElementById('draftStatus');
+    if (status) status.innerText = `💾 Nova tentativa automática em ${Math.ceil(delayMs / 1000)} s`;
+    draftRetryTimer = setTimeout(() => {
+      draftRetryTimer = null;
+      saveDraft({ automatic:true });
+    }, delayMs);
+  }
   function generateRequestId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
     return 'req_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2);
@@ -1470,6 +1515,7 @@
   function beginSession(name, initialState = null, source = 'blank', savedAt = null) {
     clearTimeout(draftSaveTimer);
     draftSaveTimer = null;
+    resetDraftRetryState();
     finalSubmissionInProgress = false;
     activeSubmissionId = '';
     currentEvaluator = name;
@@ -1785,15 +1831,22 @@
 
     if (currentHash === lastDraftHash) {
       hasUnsavedChanges = false;
+      resetDraftRetryState();
       showDraftBar(lastDraftSavedAt);
       return;
     }
 
     hasUnsavedChanges = true;
+    if (draftAutoSavePaused) {
+      document.getElementById('draftStatus').innerText = '💾 Salvamento automático pausado — use “Salvar rascunho”';
+      return;
+    }
+
+    clearDraftRetryTimer();
     document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
     draftSaveTimer = setTimeout(() => {
       draftSaveTimer = null;
-      saveDraft();
+      saveDraft({ automatic:true });
     }, 2200);
   }
 
@@ -1817,7 +1870,7 @@
     return false;
   }
 
-  async function saveDraftWithVerification(retries = 3) {
+  async function saveDraftWithVerification(retries = 3, options = {}) {
     if (!currentEvaluator || !sessionToken) return false;
 
     const state = collectState();
@@ -1825,11 +1878,13 @@
 
     if (expectedHash === lastDraftHash) {
       hasUnsavedChanges = false;
+      resetDraftRetryState();
       showDraftBar(lastDraftSavedAt);
       return true;
     }
 
     let lastError = '';
+    let sessionExpired = false;
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
         await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
@@ -1839,6 +1894,7 @@
           lastDraftHash = expectedHash;
           lastDraftSavedAt = verification.savedAt || new Date().toISOString();
           hasUnsavedChanges = draftStateHash(collectState()) !== lastDraftHash;
+          resetDraftRetryState();
           if (hasUnsavedChanges) scheduleDraftSave();
           else showDraftBar(lastDraftSavedAt);
           return true;
@@ -1847,32 +1903,43 @@
         lastError = 'O rascunho foi enviado, mas a leitura de confirmação ainda não corresponde ao estado atual.';
       } catch (e) {
         lastError = e.message || 'Falha ao salvar rascunho.';
+        sessionExpired = isSessionExpiredError(lastError);
+        if (sessionExpired) break;
       }
 
       if (attempt < retries) await wait(900 * attempt);
     }
 
+    lastDraftSaveError = lastError;
+    draftConsecutiveFailures += 1;
     hasUnsavedChanges = true;
+
+    if (sessionExpired) {
+      sessionToken = '';
+      pauseDraftAutoSave('💾 Sessão expirada — entre novamente para salvar');
+      showToast('Sua sessão expirou. As alterações permanecem nesta tela, mas é necessário entrar novamente para salvá-las.', 'warning', 7500);
+      return false;
+    }
+
     document.getElementById('draftStatus').innerText = '💾 Rascunho com confirmação pendente';
-    showToast(`Rascunho não confirmado: ${lastError}`, 'warning', 6000);
+    if (!options.silent) showToast(`Rascunho não confirmado: ${lastError}`, 'warning', 6000);
     return false;
   }
 
-  async function saveDraft() {
+  async function saveDraft(options = {}) {
     if (draftSaveInFlight) return draftSaveInFlight;
 
-    draftSaveInFlight = saveDraftWithVerification(3);
+    draftSaveInFlight = saveDraftWithVerification(3, { silent:options.automatic === true });
     try {
       return await draftSaveInFlight;
     } finally {
       draftSaveInFlight = null;
-      if (!finalSubmissionInProgress && currentEvaluator && sessionToken && draftStateHash(collectState()) !== lastDraftHash) {
+      const pending = !finalSubmissionInProgress && currentEvaluator && draftStateHash(collectState()) !== lastDraftHash;
+      if (pending) {
         hasUnsavedChanges = true;
         clearTimeout(draftSaveTimer);
-        draftSaveTimer = setTimeout(() => {
-          draftSaveTimer = null;
-          saveDraft();
-        }, 0);
+        draftSaveTimer = null;
+        if (sessionToken && !draftAutoSavePaused) scheduleDraftRetry();
       }
     }
   }
@@ -1880,6 +1947,7 @@
   window.saveDraftManual = async () => {
     if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
 
+    resetDraftRetryState();
     const btn = document.getElementById('saveDraftBtn');
     const oldText = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
