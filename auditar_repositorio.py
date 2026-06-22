@@ -218,6 +218,33 @@ def assigned_function_block(content: str, function_name: str) -> str:
     return content[start:]
 
 
+def strip_markdown_fenced_blocks(content: str) -> str:
+    """Remove logicamente blocos fenced Markdown, preservando quebras de linha."""
+    output: list[str] = []
+    in_fence = False
+    fence_char = ""
+    fence_length = 0
+
+    for line in content.splitlines(keepends=True):
+        marker = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if marker:
+            token = marker.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = token[0]
+                fence_length = len(token)
+            elif token[0] == fence_char and len(token) >= fence_length:
+                in_fence = False
+                fence_char = ""
+                fence_length = 0
+            output.append("\n" if line.endswith("\n") else "")
+            continue
+
+        output.append("\n" if in_fence and line.endswith("\n") else ("" if in_fence else line))
+
+    return "".join(output)
+
+
 def audit_files(audit: Audit, root: Path) -> None:
     audit.section("1. Arquivos obrigatórios")
     for relative in REQUIRED_FILES:
@@ -583,11 +610,12 @@ def node_check(source: str) -> tuple[bool, str]:
 def audit_syntax(audit: Audit, root: Path) -> None:
     audit.section("10. Sintaxe e integridade")
 
-    start_marker = re.compile(r"^<<<<<<<(?: .*)?$", re.MULTILINE)
-    end_marker = re.compile(r"^>>>>>>>(?: .*)?$", re.MULTILINE)
+    start_marker = re.compile(r"^" + re.escape("<" * 7) + r"(?: .*)?$", re.MULTILINE)
+    end_marker = re.compile(r"^" + re.escape(">" * 7) + r"(?: .*)?$", re.MULTILINE)
     for relative in ACTIVE_TEXT_FILES:
         content = read(root, relative)
-        if start_marker.search(content) or end_marker.search(content):
+        inspected = strip_markdown_fenced_blocks(content) if relative.lower().endswith(".md") else content
+        if start_marker.search(inspected) or end_marker.search(inspected):
             audit.fail(f"Marcador de conflito Git encontrado em {relative}.")
 
     node = shutil.which("node")
