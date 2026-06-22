@@ -62,7 +62,7 @@ A aba `Controle` só deve bloquear reenvio quando houver `status = Finalizado` e
 
 ## 6. Versionamento
 
-Versão operacional esperada: `2026_2-2026-06-22-diagnostico-v1`.
+Versão operacional esperada: `2026_2-2026-06-22-diagnostico-v2`.
 
 O endpoint `ping=1` deve retornar essa versão, e os frontends públicos devem manter `EXPECTED_BACKEND_VERSION` com o mesmo valor.
 

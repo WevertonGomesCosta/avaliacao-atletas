@@ -15,7 +15,7 @@
 
 var CONFIG_2026_2 = {
   RODADA: '2026_2',
-  VERSAO_OPERACIONAL: '2026_2-2026-06-22-diagnostico-v1',
+  VERSAO_OPERACIONAL: '2026_2-2026-06-22-diagnostico-v2',
   URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1XS8kSPTD7H7uc7_fbQs4THWW7OuFT9FcjsA8rY1nHIs/edit?usp=sharing',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit?usp=sharing',
@@ -515,29 +515,6 @@ function prepararImagemFundo2026_2() {
 }
 
 
-function prepararImagemFundoMobile2026_2() {
-  var fileName = 'churrasco-2025-07-mobile.jpg';
-  var found = findDriveImageFileByFileName_(fileName);
-  if (!found || !found.file) {
-    throw new Error('Imagem mobile do painel não encontrada no Drive: ' + fileName);
-  }
-
-  found.file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  var updated = found.file.getLastUpdated ? found.file.getLastUpdated() : null;
-  var result = {
-    status: 'sucesso',
-    rodada: CONFIG_2026_2.RODADA,
-    fileName: found.file.getName(),
-    fileId: found.file.getId(),
-    updatedAt: updated ? toIsoString_(updated) : '',
-    backgroundUrl: buildDriveThumbnailUrl_(found.file.getId(), 'w1200', found.updatedMs),
-    message: 'Imagem mobile do painel preparada com permissão ANYONE_WITH_LINK.'
-  };
-
-  Logger.log(JSON.stringify(result, null, 2));
-  return result;
-}
-
 function prepararBackgroundPagina2026_2() {
   var found = findDriveImageFileByFileName_('background-avaliacao-atletas-2026-2.png');
   if (!found || !found.file) throw new Error('Imagem de fundo da página background-avaliacao-atletas-2026-2.png não encontrada na pasta oficial do Drive.');
@@ -930,8 +907,7 @@ function diagnostico2026_2() {
     addCheck('Ao menos um atleta com foto', atletasComFoto > 0, atletasComFoto + ' atleta(s) com URL de foto disponível.');
 
     var assets = [
-      { name: 'Painel desktop', file: 'churrasco-2025-07.jpg', size: 'w1600' },
-      { name: 'Painel mobile', file: 'churrasco-2025-07-mobile.jpg', size: 'w1200' },
+      { name: 'Painel compartilhado desktop/mobile', file: 'churrasco-2025-07.jpg', size: 'w1600' },
       { name: 'Fundo global desktop', file: 'background-avaliacao-atletas-2026-2.png', size: 'w2000' },
       { name: 'Fundo global mobile', file: 'background-avaliacao-atletas-2026-2-mobile-portrait.png', size: 'w1600' }
     ];

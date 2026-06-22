@@ -30,8 +30,7 @@
       <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
         <h2 class="font-black text-gray-800 mb-3">Arquivos esperados</h2>
         <div class="space-y-2 text-xs text-gray-700 mono">
-          <p>churrasco-2025-07.jpg</p>
-          <p>churrasco-2025-07-mobile.jpg</p>
+          <p>churrasco-2025-07.jpg — painel desktop e mobile</p>
           <p>background-avaliacao-atletas-2026-2.png</p>
           <p>background-avaliacao-atletas-2026-2-mobile-portrait.png</p>
         </div>
@@ -69,7 +68,7 @@
       </article>
 
       <article class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">3. Painel mobile</h2><span id="panelMobileDot" class="status-dot warn"></span></div>
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">3. Painel mobile — mesma imagem</h2><span id="panelMobileDot" class="status-dot warn"></span></div>
         <pre id="panelMobileResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
         <div id="panelMobilePreview" class="hidden mt-3"><img id="panelMobileImage" class="preview-img" alt="Prévia do painel mobile" /></div>
       </article>
@@ -107,10 +106,10 @@
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
     const EXPECTED_ROUND = '2026_2';
-    const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-22-diagnostico-v1';
+    const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-22-diagnostico-v2';
     const ASSETS = Object.freeze({
       panelDesktop: { file:'churrasco-2025-07.jpg', size:'w1600' },
-      panelMobile: { file:'churrasco-2025-07-mobile.jpg', size:'w1200' },
+      panelMobile: { file:'churrasco-2025-07.jpg', size:'w1200' },
       pageDesktop: { file:'background-avaliacao-atletas-2026-2.png', size:'w2000' },
       pageMobile: { file:'background-avaliacao-atletas-2026-2-mobile-portrait.png', size:'w1600' }
     });
@@ -269,7 +268,7 @@
       setStatus('summaryDot', ok ? 'ok' : 'err');
       document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
       document.getElementById('summaryText').textContent = ok
-        ? 'Web App, versão, quatro backgrounds, atletas e foto real foram validados.'
+        ? 'Web App, versão, painel compartilhado nos dois modos, dois fundos globais, atletas e foto real foram validados.'
         : 'Revise os blocos vermelhos. Em janela anônima, falha no ping normalmente indica publicação restrita ou deployment incorreto.';
       button.disabled = false;
     }

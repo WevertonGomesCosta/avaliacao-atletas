@@ -9,7 +9,7 @@ Use este checklist após qualquer alteração relevante, após atualizar o Googl
 - [ ] `pagina_avaliacao.html` permanece somente como histórico.
 - [ ] `pagina_encerramento.html` será usada apenas após o encerramento.
 - [ ] `status.html` está disponível para diagnóstico público.
-- [ ] A versão esperada em todos os arquivos é `2026_2-2026-06-22-diagnostico-v1`.
+- [ ] A versão esperada em todos os arquivos é `2026_2-2026-06-22-diagnostico-v2`.
 - [ ] Não existe dependência operacional da aba `Eventos`.
 
 ## 2. Estrutura operacional da planilha
@@ -31,7 +31,7 @@ Executar `diagnostico2026_2()` e confirmar:
 - [ ] todos os cabeçalhos exatamente compatíveis;
 - [ ] atletas carregados;
 - [ ] ao menos uma foto mapeada e associada a atleta;
-- [ ] quatro backgrounds localizados;
+- [ ] imagem compartilhada do painel e os dois fundos globais localizados;
 - [ ] nenhum erro no Logger.
 
 ## 3. Preparação das imagens no Apps Script
@@ -40,19 +40,17 @@ Executar manualmente:
 
 ```js
 prepararImagemFundo2026_2()
-prepararImagemFundoMobile2026_2()
 prepararBackgroundPagina2026_2()
 prepararBackgroundPaginaMobilePortrait2026_2()
 ```
 
 Confirmar:
 
-- [ ] painel desktop preparado;
-- [ ] painel mobile preparado;
+- [ ] imagem `churrasco-2025-07.jpg` preparada para o painel desktop e mobile;
 - [ ] fundo global desktop preparado;
 - [ ] fundo global mobile preparado;
 - [ ] cada rotina retorna `status: "sucesso"` e `backgroundUrl`;
-- [ ] as quatro URLs abrem no navegador.
+- [ ] as três URLs únicas abrem no navegador.
 
 ## 4. Publicação do Web App
 
@@ -63,7 +61,7 @@ Confirmar:
 - [ ] Configurar **Quem pode acessar: Qualquer pessoa**.
 - [ ] Confirmar que não está selecionado “Qualquer pessoa com uma Conta do Google”.
 - [ ] Confirmar que a URL `/exec` é a mesma usada em `index.html`, `status.html` e `pagina_encerramento.html`.
-- [ ] Registrar a versão implantada: `2026_2-2026-06-22-diagnostico-v1`.
+- [ ] Registrar a versão implantada: `2026_2-2026-06-22-diagnostico-v2`.
 
 ## 5. Teste anônimo obrigatório
 
@@ -77,7 +75,7 @@ SEU_WEB_APP/exec?ping=1&callback=teste
 
 - [ ] retorna `ok: true`;
 - [ ] retorna `rodada: "2026_2"`;
-- [ ] retorna `versao: "2026_2-2026-06-22-diagnostico-v1"`;
+- [ ] retorna `versao: "2026_2-2026-06-22-diagnostico-v2"`;
 - [ ] não redireciona para login.
 
 ### 5.2 Atletas
@@ -98,7 +96,6 @@ Testar individualmente:
 
 ```text
 SEU_WEB_APP/exec?background=churrasco-2025-07.jpg&callback=teste
-SEU_WEB_APP/exec?background=churrasco-2025-07-mobile.jpg&callback=teste
 SEU_WEB_APP/exec?background=background-avaliacao-atletas-2026-2.png&callback=teste
 SEU_WEB_APP/exec?background=background-avaliacao-atletas-2026-2-mobile-portrait.png&callback=teste
 ```
@@ -116,7 +113,7 @@ Abrir `status.html` em janela anônima.
 
 - [ ] ping e versão aprovados;
 - [ ] painel desktop aprovado após carregamento real da imagem;
-- [ ] painel mobile aprovado após carregamento real da imagem;
+- [ ] painel mobile aprovado usando a mesma imagem `churrasco-2025-07.jpg`;
 - [ ] fundo global desktop aprovado após carregamento real da imagem;
 - [ ] fundo global mobile aprovado após carregamento real da imagem;
 - [ ] atletas carregados;

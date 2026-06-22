@@ -1008,11 +1008,10 @@
 
 <script>
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-22-diagnostico-v1';
+  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-22-diagnostico-v2';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
   const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
-  const PANEL_BACKGROUND_MOBILE_FILE = 'churrasco-2025-07-mobile.jpg';
   const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
   const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
   const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
@@ -2349,12 +2348,10 @@
 
   async function loadHeroBackground() {
     const mobile = isMobileViewport();
-    const primary = mobile ? PANEL_BACKGROUND_MOBILE_FILE : PANEL_BACKGROUND_FILE;
-    const fallback = mobile ? PANEL_BACKGROUND_FILE : '';
-    const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w1600', {
-    context: 'background do painel',
-    fallbackSize: mobile ? 'w1600' : 'w1600'
-  });
+    const result = await resolveBackgroundUrl(PANEL_BACKGROUND_FILE, '', mobile ? 'w1200' : 'w1600', {
+      context: 'background do painel compartilhado',
+      fallbackSize: mobile ? 'w1200' : 'w1600'
+    });
   const backgroundUrl = result.url;
 
   document.querySelectorAll('.hero, .closed-banner').forEach(el => {

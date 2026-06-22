@@ -207,7 +207,7 @@ O backend publica a versão operacional pelo endpoint `ping`.
 Versão esperada desta rodada:
 
 ```text
-2026_2-2026-06-22-diagnostico-v1
+2026_2-2026-06-22-diagnostico-v2
 ```
 
 Teste direto:
@@ -222,7 +222,7 @@ Retorno esperado:
 teste({
   ok: true,
   rodada: "2026_2",
-  versao: "2026_2-2026-06-22-diagnostico-v1"
+  versao: "2026_2-2026-06-22-diagnostico-v2"
 })
 ```
 
