@@ -1083,8 +1083,8 @@
     return JSON.stringify(value);
   }
   function draftStateHash(state) { return stableStringify(state || {}); }
-  function isSessionExpiredError(message) {
-    return /sess[aã]o expirada|token.*inv[aá]lido|token.*expirado/i.test(String(message || ''));
+  function isSessionInvalidError(message) {
+    return /sess[aã]o (?:ausente|expirada|inv[aá]lida|n[aã]o corresponde)|token.*(?:inv[aá]lido|expirado)/i.test(String(message || ''));
   }
   function clearDraftRetryTimer() {
     if (draftRetryTimer) clearTimeout(draftRetryTimer);
@@ -1887,7 +1887,7 @@
     }
 
     let lastError = '';
-    let sessionExpired = false;
+    let sessionInvalid = false;
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
         await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
@@ -1906,8 +1906,8 @@
         lastError = 'O rascunho foi enviado, mas a leitura de confirmação ainda não corresponde ao estado atual.';
       } catch (e) {
         lastError = e.message || 'Falha ao salvar rascunho.';
-        sessionExpired = isSessionExpiredError(lastError);
-        if (sessionExpired) break;
+        sessionInvalid = isSessionInvalidError(lastError);
+        if (sessionInvalid) break;
       }
 
       if (attempt < retries) await wait(900 * attempt);
@@ -1916,10 +1916,10 @@
     draftConsecutiveFailures += 1;
     hasUnsavedChanges = true;
 
-    if (sessionExpired) {
+    if (sessionInvalid) {
       sessionToken = '';
-      pauseDraftAutoSave('💾 Sessão expirada — alterações pendentes não salvas');
-      showToast('Sua sessão expirou. As alterações pendentes desta tela não foram salvas. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
+      pauseDraftAutoSave('💾 Sessão inválida ou expirada — alterações não salvas');
+      showToast('Sua sessão ficou inválida ou expirou. As alterações pendentes desta tela não foram salvas. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
       return false;
     }
 
