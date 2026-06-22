@@ -2,22 +2,29 @@
 
 Sistema web para avaliação coletiva de atletas da pelada, com frontend estático em HTML e backend em Google Apps Script integrado a Google Sheets e Google Drive.
 
-A versão ativa do repositório é a rodada **2026.2**.
+A versão ativa é a rodada **2026.2**, com versão operacional:
 
-## Estado operacional atual
+```text
+2026_2-2026-06-19-versionamento
+```
+
+## Arquitetura atual
 
 | Componente | Arquivo / aba | Função |
 |---|---|---|
-| Página ativa | `index.html` | Interface pública de votação da rodada 2026.2. |
-| Backend | `APPS_SCRIPT_2026_2.gs` | Web App em Google Apps Script responsável por autenticação, leitura de atletas, rascunhos, votos e imagens. |
-| Contrato operacional | `CONTRATO_OPERACIONAL_2026_2.md` | Documento de referência para regras da rodada, planilhas, abas e fluxo de publicação. |
-| Página de encerramento | `pagina_encerramento.html` | Página preservada para substituir a votação ativa após encerramento da coleta. |
-| Status operacional | `status.html` | Página auxiliar para validar versão do Web App, imagens de fundo e atletas carregados. |
-| Página legada | `pagina_avaliacao.html` | Versão histórica mantida como referência, não usada como rota ativa. |
+| Página ativa | `index.html` | Interface pública de votação. |
+| Backend | `APPS_SCRIPT_2026_2.gs` | Autenticação, atletas, imagens, rascunhos e submissões. |
+| Diagnóstico | `DIAGNOSTICO_2026_2.gs` | Verificação somente leitura do ambiente operacional. |
+| Status público | `status.html` | Testes públicos de versão, atletas e imagens. |
+| Página de encerramento | `pagina_encerramento.html` | Página reservada para depois do encerramento da coleta. |
+| Página legada | `pagina_avaliacao.html` | Referência histórica, fora da rota ativa. |
+| Contrato | `CONTRATO_OPERACIONAL_2026_2.md` | Regras normativas da rodada. |
+| Checklist | `CHECKLIST_PUBLICACAO_2026_2.md` | Validação antes de abrir, atualizar ou encerrar. |
+| Auditor local | `auditar_repositorio.py` | Gate estrutural e contratual do repositório. |
 
 ## Fonte oficial de atletas
 
-A lista de atletas disponíveis para votação deve vir exclusivamente da planilha-fonte oficial, aba:
+A lista de atletas vem exclusivamente da aba:
 
 ```text
 Notas pelada
@@ -25,157 +32,104 @@ Notas pelada
 
 Regras:
 
-- somente nomes presentes na aba `Notas pelada` são exibidos para votação;
-- fotos existentes na pasta do Drive não criam atletas novos;
-- atletas removidos da planilha-fonte deixam de aparecer na votação;
-- o frontend ativo não deve manter lista fixa de atletas no código.
+- fotos no Drive não criam atletas;
+- atletas removidos da planilha-fonte deixam de aparecer;
+- o frontend não mantém lista fixa de atletas;
+- goleiros são identificados pela posição `G` informada na fonte.
 
 ## Fotos dinâmicas
 
-As fotos dos atletas são lidas dinamicamente da pasta oficial no Google Drive.
+As fotos são lidas da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
 
-Regras:
+A associação usa o nome do arquivo sem extensão, com normalização simples de acento, caixa e espaçamento. Quando houver mais de uma foto compatível com o mesmo atleta, prevalece a imagem mais recentemente atualizada.
 
-- a associação é feita pelo nome do arquivo sem extensão;
-- a normalização ignora diferenças simples de acento, caixa e espaçamento;
-- quando houver mais de uma foto compatível com o mesmo atleta, deve prevalecer a imagem mais recentemente atualizada;
-- novas fotos adicionadas à pasta devem aparecer no próximo carregamento da página;
-- fotos sem atleta correspondente na planilha-fonte são ignoradas;
-- a foto do atleta pode ser ampliada na própria página para facilitar identificação visual.
+## Imagens de fundo
 
-## Imagens de fundo dinâmicas
+Os três recursos visuais oficiais são:
 
-As imagens de fundo são lidas da mesma pasta oficial do Google Drive usada para as fotos dos atletas.
+| Uso | Arquivo exato | Thumbnail |
+|---|---|---|
+| Painel principal e banner de encerramento | `churrasco-2025-07.jpg` | `w1600` |
+| Fundo global desktop | `background-avaliacao-atletas-2026-2.png` | `w2000` |
+| Fundo global mobile retrato | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
 
-Contrato atual, com nomes **exatos**:
+O endpoint público usa o nome exato:
 
-| Camada visual | Arquivo exato | Endpoint Apps Script | Thumbnail |
-|---|---|---|---|
-| Fundo global da página | `background-avaliacao-atletas-2026-2.png` | `background=background-avaliacao-atletas-2026-2.png` | `w2000` |
-| Fundo do painel principal e banner de encerramento | `churrasco-2025-07.jpg` | `background=churrasco-2025-07.jpg` | `w1600` |
+```text
+?background=NOME_DO_ARQUIVO&size=TAMANHO
+```
 
-Aplicação no frontend:
+Ele é somente leitura e não altera permissões no Drive.
 
-- `index.html` aplica `background-avaliacao-atletas-2026-2.png` ao `body` e `churrasco-2025-07.jpg` ao painel `.hero`;
-- `pagina_encerramento.html` aplica `background-avaliacao-atletas-2026-2.png` ao `body` e `churrasco-2025-07.jpg` ao banner `.closed-banner`;
-- `status.html` valida separadamente os dois endpoints de imagem;
-- se o Drive falhar, as páginas mantêm fallback visual em gradiente.
-
-O endpoint `background` é somente leitura. Ele não deve alterar permissões no Drive.
-
-Antes de abrir a votação ou após trocar alguma imagem de fundo, execute manualmente no Apps Script:
+Antes de liberar a votação ou após substituir uma imagem, execute manualmente:
 
 ```js
 prepararImagemFundo2026_2()
 prepararBackgroundPagina2026_2()
+prepararBackgroundPaginaMobilePortrait2026_2()
 ```
 
-`prepararImagemFundo2026_2()` localiza `churrasco-2025-07.jpg`, aplica permissão `ANYONE_WITH_LINK` e registra no `Logger` a URL da imagem. `prepararBackgroundPagina2026_2()` faz o mesmo para `background-avaliacao-atletas-2026-2.png`.
+Somente essas três rotinas administrativas podem usar `setSharing()`.
 
-Testes diretos:
-
-```text
-https://script.google.com/macros/s/SEU_WEB_APP/exec?background=churrasco-2025-07.jpg&callback=teste
-https://script.google.com/macros/s/SEU_WEB_APP/exec?background=background-avaliacao-atletas-2026-2.png&callback=teste
-```
-
-O retorno esperado é:
-
-```js
-teste({
-  backgroundUrl: "https://drive.google.com/thumbnail?id=..."
-})
-```
-
-## Goleiros
-
-Goleiros só aparecem como goleiros se estiverem presentes na aba `Notas pelada` da planilha-fonte e com posição `G`.
-
-Regras:
-
-- se não houver goleiros na planilha-fonte, o sistema não cria goleiros artificialmente;
-- se houver goleiros na planilha-fonte, eles também podem ser avaliados;
-- a classificação como goleiro depende da posição informada na fonte de dados.
-
-Na tela, os goleiros usam rótulos próprios para facilitar a avaliação:
-
-| Campo interno | Rótulo para jogadores de linha | Rótulo para goleiros |
-|---|---|---|
-| `nota` | Nota Técnica | Técnica de Goleiro |
-| `velocidade` | Velocidade | Reflexo / Agilidade |
-| `movimentacao` | Movimentação | Jogo com os pés |
-
-O campo interno `movimentacao` é preservado para compatibilidade com a estrutura da planilha, ranking e exportação.
-
-## Abas operacionais da planilha 2026.2
+## Abas operacionais
 
 | Aba | Papel |
 |---|---|
-| `Credenciais` | Armazena credenciais por avaliador com salt e hash do código. |
-| `Rascunho` | Guarda o estado parcial da votação por avaliador e rodada. |
-| `Controle` | Registra apenas avaliadores que finalizaram a votação. Usada para bloqueio de duplicidade. |
-| `Respostas` | Recebe os votos finais enviados. |
-| `Ranking` | Recebe ranking recalculado no encerramento da votação. |
+| `Credenciais` | Salt e hash do código dos avaliadores. |
+| `Rascunho` | Estado parcial por avaliador e rodada. |
+| `Controle` | Finalizações válidas usadas para bloquear reenvio. |
+| `Respostas` | Votos finais. |
+| `Submissoes` | Estado idempotente das submissões. |
+| `Ranking` | Resultado recalculado no encerramento. |
 
-## Regra da aba Controle
-
-A aba `Controle` é decisória e restrita a finalizações.
-
-Estrutura esperada:
-
-```text
-timestamp | avaliador | status | rodada
-```
-
-Uso permitido:
-
-- bloquear reenvio;
-- contar avaliadores que finalizaram;
-- registrar `Finalizado` após envio válido.
-
-A lógica deve considerar apenas linhas com:
+A aba `Controle` considera somente:
 
 ```text
 status = Finalizado
 rodada = 2026_2
 ```
 
-## Rascunho
+Não existe dependência operacional da aba `Eventos`.
 
-A votação possui salvamento automático de rascunho.
+## Autenticação
+
+O avaliador cria ou usa um código pessoal. A credencial é armazenada com salt e hash. Login não registra finalização em `Controle`.
+
+## Rascunho e recuperação
+
+Alterações em posição, nota, velocidade ou movimentação acionam salvamento automático.
 
 Contrato atual:
 
-- alterações em posição, nota, velocidade ou movimentação disparam agendamento de salvamento;
-- o timer de salvamento usa debounce de aproximadamente 1,8 segundo;
-- o salvamento é confirmado por leitura posterior do endpoint `draft`;
-- o sucesso só é informado após confirmação do conteúdo salvo;
-- o botão manual **Salvar rascunho** usa a mesma rotina de verificação.
+- debounce aproximado de 1,8 segundo;
+- confirmação do salvamento por leitura posterior;
+- atrasos de retry `[5000, 15000, 45000, 120000]`;
+- pausa após esgotar as tentativas;
+- sessão inválida interrompe o autosave;
+- o botão manual reinicia o estado de retry;
+- começar do zero confirma a remoção remota do rascunho.
 
-Quando existir rascunho salvo, o avaliador deve escolher explicitamente:
+Quando houver rascunho, o avaliador escolhe entre continuar, começar do zero ou selecionar outro nome.
 
-```text
-Continuar rascunho
-Começar do zero
-Escolher outro nome
-```
+## Envio final e idempotência
 
-## Envio final
+O fluxo usa:
 
-O envio final registra apenas avaliações completas.
+- `requestId` para acompanhar a execução e consultar `requestStatus`;
+- `submissionId` para identificar a submissão lógica e impedir duplicidade.
 
 Regras:
 
-- avaliações incompletas não são enviadas;
-- se houver avaliações pendentes, o avaliador recebe confirmação antes do envio incompleto;
-- se não houver nenhuma avaliação completa, o envio é bloqueado;
-- após envio válido, o backend grava respostas, registra `Finalizado` em `Controle` e remove o rascunho.
+- a tela final só aparece após confirmação do backend;
+- uma `submissionId` já processada retorna sucesso idempotente;
+- falhas após escrita parcial acionam rollback em `Respostas` e `Controle`;
+- `submission_id` é registrado nos cabeçalhos aplicáveis;
+- o rascunho é removido somente após sucesso confirmado;
+- avaliações incompletas não são gravadas como completas.
 
 ## Processamento pesado
 
-Durante o envio individual, o Apps Script não deve executar rotinas pesadas.
-
-Não executar durante o submit:
+Durante submissões individuais não são executados:
 
 - ranking completo;
 - consistência de avaliadores;
@@ -184,165 +138,84 @@ Não executar durante o submit:
 - comparativos;
 - exportação XLSX.
 
-Essas rotinas ficam para o encerramento da votação.
+Essas rotinas ficam para o encerramento.
+
+## Diagnóstico somente leitura
+
+A função pública manual é:
+
+```js
+diagnostico2026_2()
+```
+
+Ela redireciona para `diagnosticoSomenteLeitura2026_2()`.
+
+O diagnóstico:
+
+- retorna `readOnly: true`;
+- não escreve em planilhas;
+- não altera permissões;
+- verifica as abas operacionais, inclusive `Submissoes`;
+- verifica atletas, goleiros e fotos;
+- verifica os três arquivos de imagem.
+
+## Status público
+
+`status.html` consulta somente:
+
+- `ping=1`;
+- `athletes=1`;
+- `background=churrasco-2025-07.jpg&size=w1600`;
+- `background=background-avaliacao-atletas-2026-2.png&size=w2000`;
+- `background=background-avaliacao-atletas-2026-2-mobile-portrait.png&size=w1600`.
+
+A aprovação exige o carregamento real das imagens, não apenas a presença de uma URL no JSON.
+
+## Versionamento
+
+O endpoint `ping=1` deve retornar:
+
+```js
+{
+  ok: true,
+  rodada: "2026_2",
+  versao: "2026_2-2026-06-19-versionamento"
+}
+```
+
+`index.html`, `status.html` e `pagina_encerramento.html` mantêm `EXPECTED_BACKEND_VERSION` com o mesmo valor.
 
 ## Encerramento da rodada
 
-Ao encerrar a coleta, executar manualmente no Apps Script:
+Ao finalizar a coleta, execute manualmente:
 
 ```js
 encerrarVotacao2026_2()
 ```
 
-Essa rotina deve:
+A rotina recalcula o ranking da rodada, exporta `AvaliacaoAtletas_2026_2.xlsx` e preserva os dados operacionais necessários para conferência.
 
-1. recalcular ranking da rodada `2026_2`;
-2. gerar/exportar o arquivo XLSX final;
-3. preservar os dados operacionais necessários para conferência.
+## Auditoria obrigatória
 
-## Versionamento operacional
+Após qualquer alteração relevante:
 
-O backend publica a versão operacional pelo endpoint `ping`.
+```bash
+python auditar_repositorio.py
+python auditar_repositorio.py --strict
+```
 
-Versão esperada desta rodada:
+Os dois comandos devem terminar com:
 
 ```text
-2026_2-2026-06-19-versionamento
+Auditoria aprovada. Nenhuma falha encontrada.
 ```
 
-Teste direto:
-
-```text
-https://script.google.com/macros/s/SEU_WEB_APP/exec?ping=1&callback=teste
-```
-
-Retorno esperado:
-
-```js
-teste({
-  ok: true,
-  rodada: "2026_2",
-  versao: "2026_2-2026-06-19-versionamento"
-})
-```
-
-O `index.html` também verifica essa versão ao carregar. Se o Web App publicado estiver desatualizado ou sem versão, a interface exibe aviso operacional ao avaliador.
-
-## Diagnóstico operacional
-
-O Apps Script contém as funções manuais:
-
-```js
-prepararImagemFundo2026_2()
-prepararBackgroundPagina2026_2()
-diagnostico2026_2()
-```
-
-`prepararImagemFundo2026_2()` prepara a permissão pública por link da imagem do painel. `prepararBackgroundPagina2026_2()` prepara a permissão pública por link do fundo global da página. `diagnostico2026_2()` deve ser usada antes de abrir a votação, após republicar o Web App e antes do encerramento.
-
-O diagnóstico verifica:
-
-- versão operacional do backend;
-- abas operacionais esperadas;
-- ausência operacional da aba `Eventos`;
-- carregamento de atletas da fonte;
-- identificação de goleiros por posição `G`;
-- mapeamento de fotos no Drive;
-- imagem de fundo do painel `churrasco-2025-07.jpg`;
-- background global da página `background-avaliacao-atletas-2026-2.png`;
-- contagem de finalizados por `status = Finalizado` e `rodada = 2026_2`.
-
-O checklist operacional completo está em:
-
-```text
-CHECKLIST_PUBLICACAO_2026_2.md
-```
-
-## Página de status operacional
-
-O arquivo `status.html` é uma página auxiliar de diagnóstico público. Ele não grava dados e não substitui o checklist manual.
-
-A página consulta:
-
-- `ping=1`;
-- `background=churrasco-2025-07.jpg`;
-- `background=background-avaliacao-atletas-2026-2.png`;
-- `athletes=1`.
-
-Ela valida:
-
-- se a rodada retornada é `2026_2`;
-- se a versão do backend é a esperada;
-- se os dois endpoints de background retornam `backgroundUrl`;
-- se a lista de atletas é carregada;
-- quantidade de atletas por posição e presença de fotos.
-
-Uso recomendado:
-
-```text
-https://wevertongomescosta.github.io/avaliacao-atletas/status.html
-```
-
-Use essa página após publicar uma nova versão do Apps Script e antes de liberar a votação.
+Quando Node.js estiver instalado, o auditor também executa `node --check` nos scripts JavaScript. Sem Node.js, as validações contratuais e estruturais permanecem ativas.
 
 ## Publicação
 
-Depois de mudanças no backend, atualizar o código no editor do Google Apps Script e publicar uma nova versão do Web App.
+Mudanças somente em HTML ou documentação não exigem nova implantação do Apps Script.
 
-Fluxo recomendado após mudanças no frontend:
+Mudanças em `APPS_SCRIPT_2026_2.gs` ou `DIAGNOSTICO_2026_2.gs` exigem atualização do projeto Google Apps Script e, quando aplicável, nova implantação do Web App.
 
-```bash
-git checkout main
-git pull origin main
-
-git add index.html status.html pagina_encerramento.html
-git commit -m "Descreva a alteração"
-git push origin main
-```
-
-Fluxo recomendado após mudanças no backend:
-
-```bash
-git checkout main
-git pull origin main
-
-git add APPS_SCRIPT_2026_2.gs
-git commit -m "Descreva a alteração"
-git push origin main
-```
-
-## Validação mínima após publicação
-
-Após cada atualização relevante, validar:
-
-1. carregamento da página;
-2. lista de atletas vinda da aba `Notas pelada`;
-3. fotos dinâmicas vindas da pasta do Drive;
-4. status público em `status.html`;
-5. criação/login por código;
-6. salvamento e restauração de rascunho;
-7. escolha entre continuar rascunho e começar do zero;
-8. ausência de registro em `Controle` antes do envio final;
-9. envio completo;
-10. envio incompleto controlado;
-11. bloqueio de reenvio após finalização.
-
-## Arquivos que não devem ser usados como rota ativa
-
-| Arquivo | Status |
-|---|---|
-| `pagina_avaliacao.html` | Legado preservado. |
-| `pagina_encerramento.html` | Usar apenas quando a votação estiver encerrada. |
-| scripts antigos de análise | Referência histórica, não rota de envio da votação 2026.2. |
-
-## Princípio operacional
-
-A rota oficial da rodada 2026.2 é:
-
-```text
-index.html
-→ APPS_SCRIPT_2026_2.gs
-→ planilha operacional AvaliacaoAtletas_2026_2
-```
-
-A lista de atletas vem da planilha-fonte. As fotos e imagens de fundo vêm da pasta oficial do Drive. A aba `Controle` registra apenas finalização.
+Antes de abrir ou encerrar a votação, siga integralmente `CHECKLIST_PUBLICACAO_2026_2.md`.
