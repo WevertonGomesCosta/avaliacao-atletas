@@ -1,0 +1,57 @@
+name: Aplicar correção do painel compartilhado
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: github.head_ref == 'fix/etapa-2-diagnostico-versionamento'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter branch de preparação
+        uses: actions/checkout@v4
+        with:
+          ref: fix/etapa-2-diagnostico-versionamento
+          fetch-depth: 0
+
+      - name: Preservar script corretivo
+        run: cp tools/fix_shared_panel_background.py /tmp/fix_shared_panel_background.py
+
+      - name: Aplicar no branch canônico do PR 13
+        run: |
+          git fetch origin fix/etapa-2-diagnostico-final-v2
+          git checkout -B fix/etapa-2-diagnostico-final-v2 origin/fix/etapa-2-diagnostico-final-v2
+          python /tmp/fix_shared_panel_background.py
+
+      - name: Validar sintaxe e referências
+        run: |
+          node --check /tmp/index.html.shared-panel.js
+          node --check /tmp/status.html.shared-panel.js
+          node --check /tmp/pagina_encerramento.html.shared-panel.js
+          cp APPS_SCRIPT_2026_2.gs /tmp/APPS_SCRIPT_2026_2.shared-panel.js
+          node --check /tmp/APPS_SCRIPT_2026_2.shared-panel.js
+          python -m py_compile auditar_repositorio.py
+          ! grep -R "churrasco-2025-07-mobile.jpg\|prepararImagemFundoMobile2026_2\|PANEL_BACKGROUND_MOBILE_FILE" \
+            APPS_SCRIPT_2026_2.gs index.html status.html CHECKLIST_PUBLICACAO_2026_2.md
+          grep -R "2026_2-2026-06-22-diagnostico-v2" \
+            APPS_SCRIPT_2026_2.gs index.html status.html pagina_encerramento.html \
+            CHECKLIST_PUBLICACAO_2026_2.md README.md CONTRATO_OPERACIONAL_2026_2.md auditar_repositorio.py
+          git diff --check
+
+      - name: Registrar correção
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add APPS_SCRIPT_2026_2.gs index.html status.html pagina_encerramento.html \
+            CHECKLIST_PUBLICACAO_2026_2.md README.md CONTRATO_OPERACIONAL_2026_2.md auditar_repositorio.py
+          git commit -m "fix: usa a mesma imagem do painel no desktop e mobile"
+          git push origin HEAD:fix/etapa-2-diagnostico-final-v2
