@@ -1,0 +1,54 @@
+name: Aplicar Etapa 2 — diagnóstico e versionamento
+
+on:
+  push:
+    branches:
+      - fix/etapa-2-diagnostico-versionamento
+    paths:
+      - .github/workflows/apply-etapa2-diagnostico.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/etapa-2-diagnostico-versionamento
+          fetch-depth: 0
+
+      - name: Aplicar correções da Etapa 2
+        run: python tools/apply_etapa2_diagnostico.py
+
+      - name: Validar JavaScript e Python
+        run: |
+          node --check /tmp/index.html.js
+          node --check /tmp/status.html.js
+          node --check /tmp/pagina_encerramento.html.js
+          node --check APPS_SCRIPT_2026_2.gs
+          python -m py_compile auditar_repositorio.py
+
+      - name: Validar documentação e escopo
+        run: |
+          grep -R "2026_2-2026-06-22-diagnostico-v1" \
+            APPS_SCRIPT_2026_2.gs index.html status.html pagina_encerramento.html \
+            CHECKLIST_PUBLICACAO_2026_2.md README.md CONTRATO_OPERACIONAL_2026_2.md auditar_repositorio.py
+          ! grep -R "2026_2-2026-06-19-versionamento" \
+            APPS_SCRIPT_2026_2.gs index.html status.html pagina_encerramento.html \
+            CHECKLIST_PUBLICACAO_2026_2.md README.md CONTRATO_OPERACIONAL_2026_2.md auditar_repositorio.py
+          git diff --check
+
+      - name: Remover artefatos temporários e registrar implementação
+        run: |
+          rm tools/apply_etapa2_diagnostico.py
+          rm .github/workflows/apply-etapa2-diagnostico.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add APPS_SCRIPT_2026_2.gs index.html status.html pagina_encerramento.html \
+            CHECKLIST_PUBLICACAO_2026_2.md README.md CONTRATO_OPERACIONAL_2026_2.md auditar_repositorio.py \
+            tools/apply_etapa2_diagnostico.py .github/workflows/apply-etapa2-diagnostico.yml
+          git commit -m "fix: implementa diagnóstico e versionamento operacional da etapa 2"
+          git push origin HEAD:fix/etapa-2-diagnostico-versionamento
