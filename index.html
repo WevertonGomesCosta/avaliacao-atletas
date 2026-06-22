@@ -45,6 +45,28 @@
       -webkit-tap-highlight-color:transparent;
     }
 
+    @media (max-width: 767px) {
+      body.mobile-page-bg-active {
+        position:relative;
+        min-height:100vh;
+        isolation:isolate;
+        background-image:none!important;
+        background-color:transparent!important;
+      }
+
+      body.mobile-page-bg-active::after {
+        content:"";
+        position:fixed;
+        inset:0;
+        z-index:-1;
+        pointer-events:none;
+        background-image:var(--mobile-page-bg-image);
+        background-position:center top;
+        background-size:cover;
+        background-repeat:no-repeat;
+      }
+    }
+
     body::before {
       content:"26";
       position:fixed;
@@ -1042,6 +1064,7 @@
   let pendingDraftSavedAt = null;
   let pendingDraftEvaluator = '';
   let lastMobileMode = window.matchMedia('(max-width: 767px)').matches;
+  let pageBackgroundLoadSequence = 0;
 
   const sel = document.getElementById('evaluatorName');
 
@@ -2273,44 +2296,77 @@
     return `url(${JSON.stringify(url)})`;
   }
 
+  function clearBodyBackgroundInlineStyles() {
+    [
+      'backgroundImage',
+      'backgroundPosition',
+      'backgroundSize',
+      'backgroundRepeat',
+      'backgroundAttachment'
+    ].forEach(property => {
+      document.body.style[property] = '';
+    });
+  }
+
+  function clearMobilePageBackgroundLayer() {
+    document.body.classList.remove('mobile-page-bg-active');
+    document.body.style.removeProperty('--mobile-page-bg-image');
+  }
+
   async function loadPageBackground() {
+    const requestSequence = ++pageBackgroundLoadSequence;
     const mobile = isMobileViewport();
     const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
     const fallback = mobile ? PAGE_BACKGROUND_FILE : '';
-    const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w2000', {
-      context: 'background geral',
-      expectedMobileFile: mobile ? PAGE_BACKGROUND_MOBILE_FILE : '',
-      fallbackSize: mobile ? 'w1600' : 'w2000'
-    });
+
+    if (!mobile) clearMobilePageBackgroundLayer();
+
+    const result = await resolveBackgroundUrl(
+      primary,
+      fallback,
+      mobile ? 'w1200' : 'w2000',
+      {
+        context: 'background geral',
+        expectedMobileFile: mobile ? PAGE_BACKGROUND_MOBILE_FILE : '',
+        fallbackSize: mobile ? 'w1600' : 'w2000'
+      }
+    );
+
+    if (requestSequence != pageBackgroundLoadSequence) return;
 
     const backgroundUrl = result.url;
 
     if (!backgroundUrl) {
+      clearMobilePageBackgroundLayer();
+      clearBodyBackgroundInlineStyles();
+
       document.body.classList.toggle('mobile-bg-fallback', mobile);
-      document.body.style.backgroundImage = '';
-      document.body.style.backgroundPosition = '';
-      document.body.style.backgroundSize = '';
-      document.body.style.backgroundRepeat = '';
-      document.body.style.backgroundAttachment = '';
+      document.body.style.backgroundColor = '#f3f4f6';
       return;
     }
 
     document.body.classList.remove('mobile-bg-fallback');
 
     if (mobile) {
-      const url = cssBackgroundUrl(backgroundUrl);
-      const isMobileAsset = result.file === PAGE_BACKGROUND_MOBILE_FILE && result.source === 'primary';
+      const gradient =
+        'linear-gradient(180deg, ' +
+        'rgba(248,250,252,.20) 0%, ' +
+        'rgba(248,250,252,.48) 48%, ' +
+        'rgba(248,250,252,.86) 100%)';
 
-      document.body.style.backgroundImage = [
-        'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)',
-        url
-      ].join(', ');
-      document.body.style.backgroundPosition = 'center top, center top';
-      document.body.style.backgroundSize = isMobileAsset ? '100% 100%, 100% auto' : '100% 100%, cover';
-      document.body.style.backgroundRepeat = isMobileAsset ? 'no-repeat, repeat-y' : 'no-repeat, no-repeat';
-      document.body.style.backgroundAttachment = 'scroll, scroll';
+      clearBodyBackgroundInlineStyles();
+
+      document.body.style.setProperty(
+        '--mobile-page-bg-image',
+        `${gradient}, ${cssBackgroundUrl(backgroundUrl)}`
+      );
+      document.body.classList.add('mobile-page-bg-active');
     } else {
-      document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
+      clearMobilePageBackgroundLayer();
+
+      document.body.style.backgroundImage =
+        `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ` +
+        `${cssBackgroundUrl(backgroundUrl)}`;
       document.body.style.backgroundPosition = 'center top';
       document.body.style.backgroundSize = 'cover';
       document.body.style.backgroundRepeat = 'no-repeat';
