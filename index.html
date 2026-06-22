@@ -1030,7 +1030,6 @@
   let draftRetryTimer = null;
   let draftConsecutiveFailures = 0;
   let draftAutoSavePaused = false;
-  let lastDraftSaveError = '';
   const DRAFT_RETRY_DELAYS_MS = [5000, 15000, 45000, 120000];
   let lastDraftSavedAt = null;
   let finalSubmissionInProgress = false;
@@ -1095,7 +1094,6 @@
     clearDraftRetryTimer();
     draftConsecutiveFailures = 0;
     draftAutoSavePaused = false;
-    lastDraftSaveError = '';
   }
   function pauseDraftAutoSave(message) {
     clearDraftRetryTimer();
@@ -1910,14 +1908,13 @@
       if (attempt < retries) await wait(900 * attempt);
     }
 
-    lastDraftSaveError = lastError;
     draftConsecutiveFailures += 1;
     hasUnsavedChanges = true;
 
     if (sessionExpired) {
       sessionToken = '';
-      pauseDraftAutoSave('💾 Sessão expirada — entre novamente para salvar');
-      showToast('Sua sessão expirou. As alterações permanecem nesta tela, mas é necessário entrar novamente para salvá-las.', 'warning', 7500);
+      pauseDraftAutoSave('💾 Sessão expirada — recarregue para entrar novamente');
+      showToast('Sua sessão expirou. As alterações permanecem nesta tela. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
       return false;
     }
 
@@ -1945,7 +1942,7 @@
   }
 
   window.saveDraftManual = async () => {
-    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
 
     resetDraftRetryState();
     const btn = document.getElementById('saveDraftBtn');
@@ -2108,6 +2105,7 @@
     try {
       clearTimeout(draftSaveTimer);
       draftSaveTimer = null;
+      clearDraftRetryTimer();
       if (draftSaveInFlight) await draftSaveInFlight;
       if (!activeSubmissionId) activeSubmissionId = generateRequestId();
       await apiPost({
