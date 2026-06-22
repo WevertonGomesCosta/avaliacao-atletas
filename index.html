@@ -2192,7 +2192,7 @@
   async function checkBackendVersion() {
     if (!isConfigured()) return;
     try {
-      const result = await apiGet('action=version');
+      const result = await apiGet('ping=1');
 
       if (!result || !result.ok) {
         console.warn('Versão operacional não confirmada.');
