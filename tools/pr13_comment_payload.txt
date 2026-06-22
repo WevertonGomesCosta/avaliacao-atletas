@@ -1,0 +1,1 @@
+Correção aplicada no PR 13: o painel usa apenas churrasco-2025-07.jpg em desktop e mobile; referências à imagem inexistente e à rotina prepararImagemFundoMobile2026_2 foram removidas; versão atualizada para diagnostico-v2.
