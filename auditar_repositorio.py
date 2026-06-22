@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Iterable
 
 
-EXPECTED_VERSION = "2026_2-2026-06-19-versionamento"
+EXPECTED_VERSION = "2026_2-2026-06-22-diagnostico-v1"
 EXPECTED_ROUND = "2026_2"
 EXPECTED_BACKGROUND_PARAM = "background=churrasco-2025-07"
 EXPECTED_BACKGROUND_LOCAL_OLD = "fotos/churrasco-2025-07.jpg"

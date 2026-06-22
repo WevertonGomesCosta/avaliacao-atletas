@@ -1,185 +1,206 @@
 # Checklist de publicação — Avaliação de Atletas 2026.2
 
-Use este checklist após qualquer alteração relevante no repositório, após atualizar o código no Google Apps Script e antes de abrir ou encerrar a votação.
+Use este checklist após qualquer alteração relevante, após atualizar o Google Apps Script e antes de abrir ou encerrar a votação.
 
 ## 1. Conferência do repositório
 
-- [ ] `main` está atualizado localmente.
-- [ ] `index.html` é a rota ativa da votação.
-- [ ] `pagina_encerramento.html` só será usada após encerramento.
-- [ ] `pagina_avaliacao.html` permanece apenas como legado.
-- [ ] `status.html` está disponível como página auxiliar de diagnóstico.
-- [ ] `README.md` e `CONTRATO_OPERACIONAL_2026_2.md` estão consistentes com a rodada `2026_2`.
+- [ ] `main` está atualizada localmente.
+- [ ] `index.html` é a votação ativa.
+- [ ] `pagina_avaliacao.html` permanece somente como histórico.
+- [ ] `pagina_encerramento.html` será usada apenas após o encerramento.
+- [ ] `status.html` está disponível para diagnóstico público.
+- [ ] A versão esperada em todos os arquivos é `2026_2-2026-06-22-diagnostico-v1`.
 - [ ] Não existe dependência operacional da aba `Eventos`.
 
-## 2. Publicação do Apps Script
+## 2. Estrutura operacional da planilha
 
-- [ ] Copiar o conteúdo atual de `APPS_SCRIPT_2026_2.gs` para o editor do Google Apps Script.
-- [ ] Salvar o projeto.
-- [ ] Executar `prepararImagemFundo2026_2()` para preparar a permissão pública por link da foto do painel.
-- [ ] Executar `prepararBackgroundPagina2026_2()` para preparar a permissão pública por link do fundo global da página.
-- [ ] Executar `diagnostico2026_2()` e confirmar `ok: true`.
-- [ ] Publicar nova versão do Web App.
-- [ ] Confirmar que a URL publicada é a mesma configurada em `index.html`.
-- [ ] Confirmar que a URL publicada é a mesma configurada em `pagina_encerramento.html`.
-- [ ] Confirmar que `EXPECTED_BACKEND_VERSION` em `index.html` e `pagina_encerramento.html` é `2026_2-2026-06-19-versionamento`.
+Confirmar as abas:
 
-## 3. Testes diretos do Web App
+- [ ] `Respostas`;
+- [ ] `Controle`;
+- [ ] `Rascunho`;
+- [ ] `Ranking`;
+- [ ] `Credenciais`;
+- [ ] `Submissoes`.
 
-Substitua `SEU_WEB_APP` pela URL publicada.
+Executar `diagnostico2026_2()` e confirmar:
 
-### 3.1 Ping
+- [ ] `readOnly: true`;
+- [ ] `ok: true`;
+- [ ] todas as abas presentes;
+- [ ] todos os cabeçalhos exatamente compatíveis;
+- [ ] atletas carregados;
+- [ ] ao menos uma foto mapeada e associada a atleta;
+- [ ] quatro backgrounds localizados;
+- [ ] nenhum erro no Logger.
 
-```text
-https://script.google.com/macros/s/SEU_WEB_APP/exec?ping=1&callback=teste
-```
-
-Resultado esperado:
-
-- [ ] retorno contém `ok: true`;
-- [ ] retorno contém `rodada: "2026_2"`;
-- [ ] retorno contém `versao: "2026_2-2026-06-19-versionamento"`.
-
-### 3.2 Atletas
-
-```text
-https://script.google.com/macros/s/SEU_WEB_APP/exec?athletes=1&callback=teste
-```
-
-Resultado esperado:
-
-- [ ] retorno contém lista `athletes`;
-- [ ] atletas vêm da aba `Notas pelada`;
-- [ ] atletas removidos da planilha-fonte não aparecem;
-- [ ] fotos extras no Drive não criam atletas.
-
-### 3.3 Imagem de fundo
-
-```text
-https://script.google.com/macros/s/SEU_WEB_APP/exec?background=churrasco-2025-07.jpg&callback=teste
-```
-
-Resultado esperado:
-
-- [ ] retorno contém `backgroundUrl`;
-- [ ] o endpoint apenas retorna a URL e não altera permissões no Drive;
-- [ ] a URL abre uma imagem do Drive;
-- [ ] `index.html` mostra a imagem no painel inicial;
-- [ ] `pagina_encerramento.html` mostra a imagem no banner de encerramento.
-
-## 3.4 Página de status operacional
-
-Abrir:
-
-```text
-https://wevertongomescosta.github.io/avaliacao-atletas/status.html
-```
-
-Resultado esperado:
-
-- [ ] bloco `Ping e versão` aprovado;
-- [ ] bloco `Imagem de fundo` aprovado;
-- [ ] bloco `Atletas carregados` aprovado;
-- [ ] versão retornada igual à versão esperada;
-- [ ] resumo de atletas por posição exibido;
-- [ ] prévia da imagem de fundo exibida.
-
-## 4. Rotinas manuais no Apps Script
+## 3. Preparação das imagens no Apps Script
 
 Executar manualmente:
 
 ```js
 prepararImagemFundo2026_2()
+prepararImagemFundoMobile2026_2()
 prepararBackgroundPagina2026_2()
-diagnostico2026_2()
+prepararBackgroundPaginaMobilePortrait2026_2()
 ```
 
-Resultado esperado:
+Confirmar:
 
-- [ ] `prepararImagemFundo2026_2()` retorna `status: "sucesso"`;
-- [ ] `prepararBackgroundPagina2026_2()` retorna `status: "sucesso"`;
-- [ ] a rotina retorna `backgroundUrl`;
-- [ ] a URL da imagem de fundo abre no navegador;
-- [ ] `diagnostico2026_2()` retorna `ok: true`;
-- [ ] o diagnóstico informa versão operacional `2026_2-2026-06-19-versionamento`;
-- [ ] abas operacionais verificadas;
+- [ ] painel desktop preparado;
+- [ ] painel mobile preparado;
+- [ ] fundo global desktop preparado;
+- [ ] fundo global mobile preparado;
+- [ ] cada rotina retorna `status: "sucesso"` e `backgroundUrl`;
+- [ ] as quatro URLs abrem no navegador.
+
+## 4. Publicação do Web App
+
+- [ ] Copiar o conteúdo atual de `APPS_SCRIPT_2026_2.gs` para o editor do Apps Script.
+- [ ] Salvar o projeto.
+- [ ] Criar uma nova versão do Web App.
+- [ ] Configurar **Executar como: Eu**.
+- [ ] Configurar **Quem pode acessar: Qualquer pessoa**.
+- [ ] Confirmar que não está selecionado “Qualquer pessoa com uma Conta do Google”.
+- [ ] Confirmar que a URL `/exec` é a mesma usada em `index.html`, `status.html` e `pagina_encerramento.html`.
+- [ ] Registrar a versão implantada: `2026_2-2026-06-22-diagnostico-v1`.
+
+## 5. Teste anônimo obrigatório
+
+Abrir uma janela anônima sem login no Google. Todos os testes abaixo devem funcionar sem solicitar autenticação.
+
+### 5.1 Ping
+
+```text
+SEU_WEB_APP/exec?ping=1&callback=teste
+```
+
+- [ ] retorna `ok: true`;
+- [ ] retorna `rodada: "2026_2"`;
+- [ ] retorna `versao: "2026_2-2026-06-22-diagnostico-v1"`;
+- [ ] não redireciona para login.
+
+### 5.2 Atletas
+
+```text
+SEU_WEB_APP/exec?athletes=1&callback=teste
+```
+
+- [ ] retorna lista `athletes`;
+- [ ] atletas vêm da aba `Notas pelada`;
+- [ ] atletas removidos da fonte não aparecem;
+- [ ] fotos extras no Drive não criam atletas;
+- [ ] ao menos uma `fotoUrl` abre anonimamente.
+
+### 5.3 Backgrounds
+
+Testar individualmente:
+
+```text
+SEU_WEB_APP/exec?background=churrasco-2025-07.jpg&callback=teste
+SEU_WEB_APP/exec?background=churrasco-2025-07-mobile.jpg&callback=teste
+SEU_WEB_APP/exec?background=background-avaliacao-atletas-2026-2.png&callback=teste
+SEU_WEB_APP/exec?background=background-avaliacao-atletas-2026-2-mobile-portrait.png&callback=teste
+```
+
+Para cada endpoint:
+
+- [ ] retorna `backgroundUrl`;
+- [ ] a URL carrega a imagem real;
+- [ ] não solicita login;
+- [ ] o endpoint não altera permissões no Drive.
+
+## 6. Página de status operacional
+
+Abrir `status.html` em janela anônima.
+
+- [ ] ping e versão aprovados;
+- [ ] painel desktop aprovado após carregamento real da imagem;
+- [ ] painel mobile aprovado após carregamento real da imagem;
+- [ ] fundo global desktop aprovado após carregamento real da imagem;
+- [ ] fundo global mobile aprovado após carregamento real da imagem;
 - [ ] atletas carregados;
-- [ ] imagem de fundo encontrada;
-- [ ] contagem de finalizados executada;
-- [ ] nenhum erro no `Logger`.
+- [ ] foto real de um atleta carregada;
+- [ ] resumo final mostra “Diagnóstico público aprovado”.
 
-## 5. Fluxo de autenticação
+Teste negativo recomendado:
+
+- [ ] consultar temporariamente um nome de imagem inexistente e confirmar reprovação;
+- [ ] confirmar que receber apenas uma URL não é suficiente: a imagem precisa disparar `load`.
+
+## 7. Votação ativa e compatibilidade
+
+Abrir `index.html`.
+
+- [ ] `ping=1` é executado;
+- [ ] versão compatível não bloqueia o acesso;
+- [ ] falha transitória de rede não bloqueia definitivamente a página;
+- [ ] resposta JSONP de erro do backend bloqueia a entrada como incompatibilidade confirmada;
+- [ ] uma resposta válida com rodada ou versão divergente bloqueia a entrada e mostra mensagem visível;
+- [ ] lista de atletas é carregada normalmente após compatibilidade confirmada.
+
+## 8. Transporte POST e status da requisição
 
 Com um avaliador de teste:
 
+- [ ] autenticar;
+- [ ] confirmar que o POST recebe `requestId`;
+- [ ] confirmar consulta posterior por `requestStatus`;
+- [ ] confirmar que uma operação concluída deixa de retornar `pending`;
+- [ ] confirmar mensagem de erro quando o backend rejeita a operação.
+
+## 9. Autenticação
+
 - [ ] selecionar nome;
-- [ ] criar código no primeiro acesso, se não houver credencial;
+- [ ] criar código no primeiro acesso, se necessário;
 - [ ] autenticar com código existente;
-- [ ] tentar código errado e confirmar bloqueio;
+- [ ] tentar código incorreto e confirmar rejeição;
 - [ ] confirmar que login não grava linha em `Controle`.
 
-## 6. Rascunho
+## 10. Rascunho e retry estabilizado
 
-Com um avaliador de teste ainda não finalizado:
+- [ ] alterar uma avaliação e aguardar salvamento automático;
+- [ ] confirmar mensagem de rascunho salvo;
+- [ ] recarregar e recuperar o rascunho;
+- [ ] interromper a rede e confirmar retry progressivo, sem ciclo de 0 ms;
+- [ ] confirmar pausa após falhas consecutivas;
+- [ ] restabelecer a rede e usar `Salvar rascunho`;
+- [ ] confirmar que sessão inválida interrompe novas tentativas;
+- [ ] confirmar que `Começar do zero` remove apenas o rascunho correspondente.
 
-- [ ] alterar posição, nota, velocidade ou movimentação;
-- [ ] aguardar salvamento automático;
-- [ ] confirmar mensagem de rascunho salvo e confirmado;
-- [ ] recarregar página;
-- [ ] escolher `Continuar rascunho`;
-- [ ] confirmar restauração correta;
-- [ ] escolher `Começar do zero` em novo teste;
-- [ ] confirmar que rascunho é apagado apenas da aba `Rascunho`.
+## 11. Envio final
 
-## 7. Envio completo
-
-- [ ] preencher todos os atletas aplicáveis;
-- [ ] finalizar avaliação;
-- [ ] revisar modal de resumo;
+- [ ] preencher avaliações completas;
+- [ ] revisar o resumo;
 - [ ] confirmar envio;
 - [ ] verificar linhas em `Respostas`;
-- [ ] verificar uma linha em `Controle` com `status = Finalizado` e `rodada = 2026_2`;
-- [ ] confirmar remoção do rascunho.
+- [ ] verificar uma linha em `Controle` com `Finalizado` e rodada `2026_2`;
+- [ ] verificar uma linha em `Submissoes` com o mesmo `submission_id`;
+- [ ] confirmar remoção do rascunho;
+- [ ] repetir a mesma submissão e confirmar comportamento idempotente sem duplicação.
 
-## 8. Envio incompleto controlado
+## 12. Envio incompleto controlado
 
 - [ ] preencher apenas parte dos atletas;
-- [ ] clicar em finalizar;
-- [ ] confirmar alerta de avaliações pendentes;
-- [ ] voltar e completar, ou enviar apenas preenchidos;
-- [ ] confirmar que avaliações zeradas não são gravadas em `Respostas`.
+- [ ] confirmar o alerta;
+- [ ] enviar somente os preenchidos;
+- [ ] confirmar que avaliações incompletas não são gravadas.
 
-## 9. Bloqueio de reenvio
+## 13. Goleiros
 
-Após envio final:
+- [ ] posição oficial `G` produz rótulos de goleiro;
+- [ ] goleiro não recebe opção de troca de posição;
+- [ ] jogador de linha recebe somente `D`, `M` e `A` na interface;
+- [ ] ausência de atleta `G` não cria goleiro artificialmente.
 
-- [ ] tentar entrar novamente com o mesmo avaliador;
-- [ ] confirmar bloqueio de nova finalização;
-- [ ] confirmar que o bloqueio considera apenas `Controle` com `status = Finalizado` e `rodada = 2026_2`.
-
-## 10. Goleiros
-
-Se houver atleta com posição `G` na aba `Notas pelada`:
-
-- [ ] confirmar que aparece na votação;
-- [ ] confirmar que usa rótulos de goleiro;
-- [ ] confirmar que pode ser avaliado;
-- [ ] confirmar que a classificação como goleiro depende da posição `G`, não do nome.
-
-Se não houver posição `G`:
-
-- [ ] confirmar que o sistema não cria goleiro artificialmente.
-
-## 11. Página de encerramento
-
-Antes de substituir a votação ativa:
+## 14. Página de encerramento
 
 - [ ] abrir `pagina_encerramento.html`;
-- [ ] confirmar imagem de fundo;
-- [ ] confirmar texto de encerramento;
-- [ ] confirmar que não há formulário de envio ativo.
+- [ ] confirmar ping com a versão implantada;
+- [ ] confirmar fundos desktop e mobile;
+- [ ] confirmar que não existe formulário ativo.
 
-## 12. Encerramento operacional
+## 15. Encerramento operacional
 
 Executar manualmente:
 
@@ -187,9 +208,7 @@ Executar manualmente:
 encerrarVotacao2026_2()
 ```
 
-Resultado esperado:
-
-- [ ] ranking recalculado na aba `Ranking`;
+- [ ] ranking recalculado;
 - [ ] XLSX exportado;
-- [ ] nenhuma rotina pesada executada durante submits individuais;
-- [ ] dados preservados em `Respostas`, `Controle`, `Rascunho`, `Credenciais` e `Ranking`.
+- [ ] nenhuma rotina pesada executada durante submissões individuais;
+- [ ] dados preservados em todas as abas operacionais.
