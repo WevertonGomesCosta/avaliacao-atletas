@@ -1840,6 +1840,11 @@
       return;
     }
 
+    if (draftConsecutiveFailures > 0) {
+      scheduleDraftRetry();
+      return;
+    }
+
     clearDraftRetryTimer();
     document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
     draftSaveTimer = setTimeout(() => {
@@ -1913,8 +1918,8 @@
 
     if (sessionExpired) {
       sessionToken = '';
-      pauseDraftAutoSave('💾 Sessão expirada — recarregue para entrar novamente');
-      showToast('Sua sessão expirou. As alterações permanecem nesta tela. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
+      pauseDraftAutoSave('💾 Sessão expirada — alterações pendentes não salvas');
+      showToast('Sua sessão expirou. As alterações pendentes desta tela não foram salvas. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
       return false;
     }
 
@@ -2018,7 +2023,7 @@
   };
 
   window.preSubmitCheck = () => {
-    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
 
     const incompleteCount = getIncompleteCards().length;
     const completedCount = getCompletedCards().length;
@@ -2083,7 +2088,7 @@
   };
 
   window.executeSubmit = async () => {
-    if (!sessionToken) { showToast('Sessão expirada. Faça login novamente.', 'warning'); return; }
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
 
     closeSummaryModal();
     finalSubmissionInProgress = true;
