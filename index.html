@@ -1008,7 +1008,7 @@
 
 <script>
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-22-diagnostico-v1';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
   const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
@@ -1041,6 +1041,7 @@
   let pendingDraftState = null;
   let pendingDraftSavedAt = null;
   let pendingDraftEvaluator = '';
+  let backendCompatibility = 'unknown';
   let lastMobileMode = window.matchMedia('(max-width: 767px)').matches;
 
   const sel = document.getElementById('evaluatorName');
@@ -1273,6 +1274,7 @@
 
     try {
       const result = await apiGet('athletes=1');
+      if (backendCompatibility === 'incompatible') return;
       atletas = Array.isArray(result.athletes) ? result.athletes : [];
       if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
 
@@ -2189,29 +2191,40 @@
     }
   });
 
+  function blockIncompatibleBackend(result) {
+    backendCompatibility = 'incompatible';
+    const actualRound = result && result.rodada ? result.rodada : 'ausente';
+    const actualVersion = result && result.versao ? result.versao : 'ausente';
+    const alert = document.getElementById('configAlert');
+    if (alert) {
+      alert.textContent = `Sistema temporariamente indisponível: backend incompatível. Rodada recebida: ${actualRound}; versão recebida: ${actualVersion}; versão esperada: ${EXPECTED_BACKEND_VERSION}.`;
+      alert.classList.remove('hidden');
+    }
+    const enterBtn = document.getElementById('enterBtn');
+    if (enterBtn) enterBtn.disabled = true;
+    if (sel) {
+      sel.disabled = true;
+      sel.innerHTML = '<option value="">Backend incompatível — aguarde a atualização</option>';
+    }
+    showToast('Sistema temporariamente indisponível por incompatibilidade entre a página e o servidor.', 'error', 8000);
+  }
+
   async function checkBackendVersion() {
     if (!isConfigured()) return;
     try {
-      const result = await apiGet('action=version');
+      const result = await apiGet('ping=1');
+      const compatible = !!result && result.ok === true && result.rodada === '2026_2' && result.versao === EXPECTED_BACKEND_VERSION;
 
-      if (!result || !result.ok) {
-        console.warn('Versão operacional não confirmada.');
+      if (!compatible) {
+        console.error('Backend incompatível com o frontend ativo:', result);
+        blockIncompatibleBackend(result || {});
         return;
       }
 
-      if (result.rodada !== '2026_2') {
-        console.warn('Rodada operacional divergente:', result.rodada);
-      }
-
-      if (!result.versao) {
-        console.warn('Versão operacional ausente.');
-      }
-
-      if (result.versao && result.versao !== EXPECTED_BACKEND_VERSION) {
-        console.warn('Versão operacional divergente:', result.versao, 'esperada:', EXPECTED_BACKEND_VERSION);
-      }
+      backendCompatibility = 'compatible';
     } catch (err) {
-      console.warn('Falha ao verificar versão operacional:', err);
+      backendCompatibility = 'unknown';
+      console.warn('Não foi possível confirmar a versão operacional. O acesso não será bloqueado por uma falha transitória:', err);
     }
   }
 
