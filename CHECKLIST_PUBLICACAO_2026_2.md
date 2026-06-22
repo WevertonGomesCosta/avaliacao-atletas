@@ -52,7 +52,27 @@ Confirmar:
 - [ ] cada rotina retorna `status: "sucesso"` e `backgroundUrl`;
 - [ ] as três URLs únicas abrem no navegador.
 
-## 4. Publicação do Web App
+## 4. Validação do código antes de salvar no Apps Script
+
+Copiar exclusivamente o conteúdo **Raw** de `APPS_SCRIPT_2026_2.gs`. Não copiar a visualização de diff do pull request.
+
+Pesquisar no editor do Apps Script e confirmar ausência total de:
+
+```text
+<<<<<<<
+=======
+>>>>>>>
+@@
+```
+
+Também confirmar:
+
+- [ ] a primeira declaração operacional é `var CONFIG_2026_2 = {`;
+- [ ] não existem linhas adicionadas com `+` ou removidas com `-` provenientes de diff;
+- [ ] o editor salva sem erro de sintaxe;
+- [ ] `versaoOperacional2026_2()` executa antes da publicação.
+
+## 5. Publicação do Web App
 
 - [ ] Copiar o conteúdo atual de `APPS_SCRIPT_2026_2.gs` para o editor do Apps Script.
 - [ ] Salvar o projeto.
@@ -63,11 +83,11 @@ Confirmar:
 - [ ] Confirmar que a URL `/exec` é a mesma usada em `index.html`, `status.html` e `pagina_encerramento.html`.
 - [ ] Registrar a versão implantada: `2026_2-2026-06-22-diagnostico-v2`.
 
-## 5. Teste anônimo obrigatório
+## 6. Teste anônimo obrigatório
 
 Abrir uma janela anônima sem login no Google. Todos os testes abaixo devem funcionar sem solicitar autenticação.
 
-### 5.1 Ping
+### 6.1 Ping
 
 ```text
 SEU_WEB_APP/exec?ping=1&callback=teste
@@ -78,7 +98,7 @@ SEU_WEB_APP/exec?ping=1&callback=teste
 - [ ] retorna `versao: "2026_2-2026-06-22-diagnostico-v2"`;
 - [ ] não redireciona para login.
 
-### 5.2 Atletas
+### 6.2 Atletas
 
 ```text
 SEU_WEB_APP/exec?athletes=1&callback=teste
@@ -90,7 +110,7 @@ SEU_WEB_APP/exec?athletes=1&callback=teste
 - [ ] fotos extras no Drive não criam atletas;
 - [ ] ao menos uma `fotoUrl` abre anonimamente.
 
-### 5.3 Backgrounds
+### 6.3 Backgrounds
 
 Testar individualmente:
 
@@ -107,7 +127,7 @@ Para cada endpoint:
 - [ ] não solicita login;
 - [ ] o endpoint não altera permissões no Drive.
 
-## 6. Página de status operacional
+## 7. Página de status operacional
 
 Abrir `status.html` em janela anônima.
 
@@ -125,18 +145,19 @@ Teste negativo recomendado:
 - [ ] consultar temporariamente um nome de imagem inexistente e confirmar reprovação;
 - [ ] confirmar que receber apenas uma URL não é suficiente: a imagem precisa disparar `load`.
 
-## 7. Votação ativa e compatibilidade
+## 8. Votação ativa e compatibilidade
 
 Abrir `index.html`.
 
 - [ ] `ping=1` é executado;
-- [ ] versão compatível não bloqueia o acesso;
-- [ ] falha transitória de rede não bloqueia definitivamente a página;
-- [ ] resposta JSONP de erro do backend bloqueia a entrada como incompatibilidade confirmada;
-- [ ] uma resposta válida com rodada ou versão divergente bloqueia a entrada e mostra mensagem visível;
-- [ ] lista de atletas é carregada normalmente após compatibilidade confirmada.
+- [ ] versão compatível não mostra aviso;
+- [ ] versão divergente mostra aviso, mas não impede o carregamento público de atletas e imagens;
+- [ ] falha transitória recebe tentativas limitadas;
+- [ ] atletas são carregados independentemente do resultado do ping;
+- [ ] fundo global repete verticalmente de forma contínua em desktop e mobile;
+- [ ] painel usa `churrasco-2025-07.jpg` em desktop e mobile.
 
-## 8. Transporte POST e status da requisição
+## 9. Transporte POST e status da requisição
 
 Com um avaliador de teste:
 
@@ -146,7 +167,7 @@ Com um avaliador de teste:
 - [ ] confirmar que uma operação concluída deixa de retornar `pending`;
 - [ ] confirmar mensagem de erro quando o backend rejeita a operação.
 
-## 9. Autenticação
+## 10. Autenticação
 
 - [ ] selecionar nome;
 - [ ] criar código no primeiro acesso, se necessário;
@@ -154,7 +175,7 @@ Com um avaliador de teste:
 - [ ] tentar código incorreto e confirmar rejeição;
 - [ ] confirmar que login não grava linha em `Controle`.
 
-## 10. Rascunho e retry estabilizado
+## 11. Rascunho e retry estabilizado
 
 - [ ] alterar uma avaliação e aguardar salvamento automático;
 - [ ] confirmar mensagem de rascunho salvo;
@@ -165,7 +186,7 @@ Com um avaliador de teste:
 - [ ] confirmar que sessão inválida interrompe novas tentativas;
 - [ ] confirmar que `Começar do zero` remove apenas o rascunho correspondente.
 
-## 11. Envio final
+## 12. Envio final
 
 - [ ] preencher avaliações completas;
 - [ ] revisar o resumo;
@@ -176,28 +197,28 @@ Com um avaliador de teste:
 - [ ] confirmar remoção do rascunho;
 - [ ] repetir a mesma submissão e confirmar comportamento idempotente sem duplicação.
 
-## 12. Envio incompleto controlado
+## 13. Envio incompleto controlado
 
 - [ ] preencher apenas parte dos atletas;
 - [ ] confirmar o alerta;
 - [ ] enviar somente os preenchidos;
 - [ ] confirmar que avaliações incompletas não são gravadas.
 
-## 13. Goleiros
+## 14. Goleiros
 
 - [ ] posição oficial `G` produz rótulos de goleiro;
 - [ ] goleiro não recebe opção de troca de posição;
 - [ ] jogador de linha recebe somente `D`, `M` e `A` na interface;
 - [ ] ausência de atleta `G` não cria goleiro artificialmente.
 
-## 14. Página de encerramento
+## 15. Página de encerramento
 
 - [ ] abrir `pagina_encerramento.html`;
 - [ ] confirmar ping com a versão implantada;
 - [ ] confirmar fundos desktop e mobile;
 - [ ] confirmar que não existe formulário ativo.
 
-## 15. Encerramento operacional
+## 16. Encerramento operacional
 
 Executar manualmente:
 
