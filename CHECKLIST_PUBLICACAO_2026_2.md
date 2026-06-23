@@ -16,8 +16,7 @@ Versão esperada:
 - [ ] `pagina_avaliacao.html` permanece legado.
 - [ ] somente `README.md`, `CONTRATO_OPERACIONAL_2026_2.md` e este checklist atuam como documentação normativa.
 - [ ] não existem protocolos ou relatórios Markdown concorrentes.
-- [ ] `python auditar_repositorio.py` termina sem falhas.
-- [ ] `python auditar_repositorio.py --strict` termina sem falhas.
+- [ ] existe somente `auditar_repositorio.py` como script Python de auditoria.
 
 ```bash
 git switch main
@@ -36,11 +35,11 @@ python auditar_repositorio.py --strict
 - [ ] `status.html`;
 - [ ] `instrucoes.html`;
 - [ ] `pagina_encerramento.html`;
+- [ ] `pagina_avaliacao.html`;
 - [ ] `README.md`;
 - [ ] `CONTRATO_OPERACIONAL_2026_2.md`;
-- [ ] `auditar_repositorio.py`;
-- [ ] `auditar_pre_encerramento.py`;
-- [ ] `validar_implantacao_publica_2026_2.py`.
+- [ ] `CHECKLIST_PUBLICACAO_2026_2.md`;
+- [ ] `auditar_repositorio.py`.
 
 ## 3. Fundos e imagens
 
@@ -69,7 +68,63 @@ prepararBackgroundPagina2026_2()
 prepararBackgroundPaginaMobilePortrait2026_2()
 ```
 
-## 4. Configuração do Web App
+## 4. Auditor Python unificado
+
+### Auditoria local
+
+```bash
+python auditar_repositorio.py
+python auditar_repositorio.py --strict
+```
+
+- [ ] arquivos obrigatórios aprovados;
+- [ ] apenas três documentos Markdown normativos;
+- [ ] nenhum script Python redundante;
+- [ ] rodada e versão coerentes;
+- [ ] imagens, permissões e backgrounds aprovados;
+- [ ] autenticação, idempotência e rascunhos aprovados;
+- [ ] encerramento seguro aprovado;
+- [ ] pré-encerramento estático aprovado;
+- [ ] higiene Git sem `trailing whitespace`.
+
+### Pré-encerramento focado
+
+```bash
+python auditar_repositorio.py pre-encerramento
+```
+
+- [ ] `PRE_ENCERRAMENTO_2026_2.gs` não contém escrita nem trava;
+- [ ] `readOnly = true`;
+- [ ] `prontoParaSolicitarAutorizacao` permanece separado da autorização;
+- [ ] `autorizadoExecutarEncerramento = false`;
+- [ ] respostas, controle, submissões e rascunhos são conferidos;
+- [ ] snapshot estável e fingerprint são exigidos.
+
+### Validação pública
+
+```bash
+python auditar_repositorio.py publico --expected-state aberta
+```
+
+- [ ] usa exclusivamente GET/JSONP;
+- [ ] ping retorna rodada e versão corretas;
+- [ ] estado público é `aberta` durante a votação;
+- [ ] atletas e fotos carregam;
+- [ ] painel e fundos carregam;
+- [ ] `status.html` responde HTTP 200;
+- [ ] nenhum campo administrativo é exposto.
+
+### Execução integrada
+
+```bash
+python auditar_repositorio.py completo --strict --expected-state aberta
+```
+
+- [ ] auditoria local aprovada;
+- [ ] auditoria pré-encerramento aprovada;
+- [ ] validação pública aprovada.
+
+## 5. Configuração do Web App
 
 Ao publicar alteração em arquivo `.gs`:
 
@@ -87,19 +142,6 @@ Ao copiar código para o Apps Script:
 3. copiar integralmente;
 4. substituir o arquivo correspondente;
 5. salvar antes da implantação.
-
-## 5. Validação pública
-
-```bash
-python validar_implantacao_publica_2026_2.py --expected-state aberta
-```
-
-- [ ] ping retorna rodada e versão corretas;
-- [ ] estado público é `aberta` durante a votação;
-- [ ] atletas e fotos carregam;
-- [ ] painel e fundos carregam;
-- [ ] `status.html` responde HTTP 200;
-- [ ] nenhum campo administrativo é exposto.
 
 ## 6. Diagnóstico administrativo
 
@@ -125,17 +167,7 @@ diagnostico2026_2()
 - [ ] rascunho só é removido após sucesso;
 - [ ] ranking e XLSX não são produzidos por submissão individual.
 
-## 8. Auditoria final antes do encerramento
-
-Executar localmente:
-
-```bash
-python -m py_compile auditar_pre_encerramento.py
-python auditar_repositorio.py
-python auditar_repositorio.py --strict
-python auditar_pre_encerramento.py
-python validar_implantacao_publica_2026_2.py --expected-state aberta
-```
+## 8. Auditoria administrativa final antes do encerramento
 
 No Apps Script, executar somente:
 
@@ -185,7 +217,7 @@ encerrarVotacao2026_2()
 ## 11. Validação pós-encerramento
 
 ```bash
-python validar_implantacao_publica_2026_2.py --expected-state encerrada
+python auditar_repositorio.py publico --expected-state encerrada
 ```
 
 No Apps Script:
