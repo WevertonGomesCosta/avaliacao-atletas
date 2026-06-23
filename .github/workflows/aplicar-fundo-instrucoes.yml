@@ -1,9 +1,12 @@
 name: Aplicar fundo canônico em instruções
 
 on:
-  push:
+  pull_request:
     branches:
-      - fix/background-instrucoes-2026-2
+      - main
+    types:
+      - opened
+      - synchronize
 
 permissions:
   contents: write
