@@ -2,7 +2,8 @@
 
 Sistema web para avaliação coletiva dos atletas da pelada, com frontend estático em HTML e backend em Google Apps Script integrado ao Google Sheets e ao Google Drive.
 
-Rodada ativa: **2026.2**  
+Rodada ativa: **2026.2**
+
 Versão operacional:
 
 ```text
@@ -33,9 +34,7 @@ Relatórios históricos, protocolos transitórios e evidências pontuais devem p
 | Instruções | `instrucoes.html` | Orientação aos avaliadores. |
 | Página de encerramento | `pagina_encerramento.html` | Página reservada para depois do encerramento. |
 | Página legada | `pagina_avaliacao.html` | Referência histórica, fora da rota ativa. |
-| Auditor do repositório | `auditar_repositorio.py` | Gate estrutural e contratual. |
-| Auditor pré-encerramento | `auditar_pre_encerramento.py` | Gate estático da rotina administrativa de pré-encerramento. |
-| Validador público | `validar_implantacao_publica_2026_2.py` | Validação GET da implantação ativa. |
+| Auditor unificado | `auditar_repositorio.py` | Auditoria local, pré-encerramento e validação pública GET. |
 
 ## Rota oficial
 
@@ -116,23 +115,34 @@ Durante submissões individuais não são executados ranking, consistência, out
 
 O encerramento oficial executa somente o fluxo implementado em `encerrarVotacao2026_2()`: bloqueio da coleta, recálculo do ranking, exportação do XLSX e registro do relatório operacional.
 
-## Auditorias
+## Auditor unificado
 
-Após qualquer alteração relevante:
+Auditoria local completa:
 
 ```bash
 python auditar_repositorio.py
 python auditar_repositorio.py --strict
 ```
 
-Antes de uma decisão real de encerramento:
+Auditoria estática focada no pré-encerramento:
 
 ```bash
-python auditar_pre_encerramento.py
-python validar_implantacao_publica_2026_2.py --expected-state aberta
+python auditar_repositorio.py pre-encerramento
 ```
 
-No Apps Script, executar somente:
+Validação pública somente leitura:
+
+```bash
+python auditar_repositorio.py publico --expected-state aberta
+```
+
+Execução integrada local, pré-encerramento e pública:
+
+```bash
+python auditar_repositorio.py completo --strict --expected-state aberta
+```
+
+No Apps Script, a auditoria administrativa autorizada é:
 
 ```javascript
 auditoriaPreEncerramento2026_2()
@@ -151,14 +161,14 @@ encerrarVotacao2026_2()
 Depois, validar:
 
 ```bash
-python validar_implantacao_publica_2026_2.py --expected-state encerrada
+python auditar_repositorio.py publico --expected-state encerrada
 ```
 
 As regras completas estão no contrato e a sequência operacional está no checklist.
 
 ## Publicação
 
-Mudanças apenas em HTML ou documentação não exigem nova implantação do Apps Script.
+Mudanças apenas em HTML, Python ou documentação não exigem nova implantação do Apps Script.
 
 Mudanças em arquivos `.gs` exigem atualização do projeto Apps Script e, quando aplicável, nova versão da implantação existente.
 
