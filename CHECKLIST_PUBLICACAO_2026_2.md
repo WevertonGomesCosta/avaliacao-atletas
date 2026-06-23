@@ -53,9 +53,11 @@ background-avaliacao-atletas-2026-2-mobile-portrait.png
 ```
 
 - [ ] painel e banner usam `churrasco-2025-07.jpg`;
-- [ ] todas as páginas HTML usam o mesmo fundo geral desktop do `index.html`;
-- [ ] todas as páginas HTML usam o mesmo fundo geral mobile do `index.html`;
-- [ ] mobile usa camada fixa com `background-size: cover`;
+- [ ] todas as páginas HTML referenciam o mesmo arquivo de fundo geral desktop do `index.html`;
+- [ ] todas as páginas HTML referenciam o mesmo arquivo de fundo geral mobile do `index.html`;
+- [ ] cada página seleciona o arquivo coerente com o viewport;
+- [ ] `index.html` e `status.html` usam camada móvel fixa com `background-size: cover`;
+- [ ] as demais páginas não introduzem arquivo alternativo de fundo geral;
 - [ ] `status.html` aplica o fundo e também testa os três endpoints;
 - [ ] o endpoint público não altera permissões.
 
