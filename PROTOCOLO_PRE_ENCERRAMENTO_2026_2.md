@@ -6,15 +6,36 @@ Esta fase é estritamente somente leitura. Ela confere o estado da coleta, a int
 
 Não executar `encerrarVotacao2026_2()` nesta fase.
 
-## Procedimento
+## Procedimento local
 
-1. Atualizar a branch `audit/pre-encerramento-2026-2`.
-2. Executar as auditorias local e estrita.
-3. Confirmar publicamente que a coleta permanece `aberta`.
-4. Copiar `PRE_ENCERRAMENTO_2026_2.gs` para um arquivo `PreEncerramento.gs` no projeto Apps Script.
-5. Salvar sem criar nova implantação.
-6. Executar somente `auditoriaPreEncerramento2026_2()`.
-7. Copiar integralmente o JSON retornado e interromper o procedimento.
+```bash
+git switch main
+git pull --ff-only origin main
+git fetch origin
+git switch --track origin/audit/pre-encerramento-2026-2
+
+python -m py_compile auditar_pre_encerramento.py
+python auditar_repositorio.py
+python auditar_repositorio.py --strict
+python auditar_pre_encerramento.py
+python validar_implantacao_publica_2026_2.py --expected-state aberta
+
+git status -sb
+git log -3 --oneline
+```
+
+Todos os comandos devem terminar sem falhas e a coleta pública deve continuar `aberta`.
+
+## Execução manual no Apps Script
+
+1. Criar um arquivo chamado `PreEncerramento.gs` no projeto ativo.
+2. Copiar integralmente a visualização **Raw** de `PRE_ENCERRAMENTO_2026_2.gs`.
+3. Salvar o projeto sem criar nova implantação.
+4. Executar somente `auditoriaPreEncerramento2026_2()`.
+5. Copiar integralmente o JSON retornado no log.
+6. Interromper o procedimento.
+
+A rotina não adquire trava, não grava dados, não recalcula ranking e não exporta XLSX.
 
 ## Critério mínimo
 
