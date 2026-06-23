@@ -132,13 +132,13 @@ jobs:
           text = text.replace(old_style, new_style).replace(old_mobile, new_mobile)
           path.write_text(text, encoding="utf-8", newline="\n")
 
-          workflow = Path(".github/workflows/aplicar-fundo-instrucoes.yml")
-          workflow.unlink()
+          Path(".github/workflows/aplicar-fundo-instrucoes.yml").unlink()
+          Path(".github/bg-fix-trigger").unlink(missing_ok=True)
 
       - name: Registrar correção
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add instrucoes.html .github/workflows/aplicar-fundo-instrucoes.yml
+          git add instrucoes.html .github/workflows/aplicar-fundo-instrucoes.yml .github/bg-fix-trigger
           git commit -m "fix: padroniza fundo mobile da página de instruções"
           git push origin HEAD:fix/background-instrucoes-2026-2
