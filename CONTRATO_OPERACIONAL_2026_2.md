@@ -1,54 +1,65 @@
 # Contrato operacional — Avaliação de Atletas 2026.2
 
-## 1. Rota oficial e versão
+## 1. Hierarquia documental
 
-A rota ativa da rodada 2026.2 é:
+As únicas fontes documentais normativas são:
 
-`index.html → APPS_SCRIPT_2026_2.gs → AvaliacaoAtletas_2026_2`
+1. `CONTRATO_OPERACIONAL_2026_2.md` — regras obrigatórias;
+2. `CHECKLIST_PUBLICACAO_2026_2.md` — execução operacional;
+3. `README.md` — visão geral e arquitetura.
 
-A versão operacional esperada é `2026_2-2026-06-19-versionamento`.
+Protocolos transitórios, relatórios de auditoria e registros de publicação devem permanecer no histórico Git, nos pull requests e nos logs, sem criar documentos concorrentes.
 
-`pagina_avaliacao.html` permanece como legado e não integra a rota ativa. `pagina_encerramento.html` é a página reservada para o encerramento da coleta.
+## 2. Rota oficial e versão
 
-## 2. Fonte oficial de atletas
+A rota ativa é:
 
-A lista de atletas vem exclusivamente da aba `Notas pelada` da planilha-fonte.
+```text
+index.html → APPS_SCRIPT_2026_2.gs → AvaliacaoAtletas_2026_2
+```
 
-Regras obrigatórias:
+Versão operacional:
 
-- fotos existentes no Drive não criam atletas;
-- atletas removidos da planilha-fonte deixam de aparecer;
-- o frontend não mantém lista fixa de atletas;
-- goleiros são identificados somente pela posição `G` informada na fonte.
+```text
+2026_2-2026-06-19-versionamento
+```
 
-## 3. Fotos dos atletas
+`pagina_avaliacao.html` é legado. `pagina_encerramento.html` só pode substituir a votação após o encerramento validado.
 
-As fotos vêm da pasta Google Drive configurada em `DRIVE_FOTOS_FOLDER_ID`.
+## 3. Fonte oficial de atletas
 
-A associação usa o nome do arquivo sem extensão, com normalização simples de acento, caixa e espaçamento. Quando houver mais de uma foto compatível, prevalece a mais recentemente atualizada.
-
-## 4. Imagens de fundo
-
-As imagens também vêm da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
-
-| Camada visual | Arquivo exato | Endpoint | Thumbnail |
-|---|---|---|---|
-| Painel principal e banner de encerramento | `churrasco-2025-07.jpg` | `background=churrasco-2025-07.jpg` | `w1600` |
-| Fundo global desktop | `background-avaliacao-atletas-2026-2.png` | `background=background-avaliacao-atletas-2026-2.png` | `w2000` |
-| Fundo global mobile retrato | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `background=background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
+A lista vem exclusivamente da aba `Notas pelada`.
 
 Regras:
 
-- os nomes são usados com extensão e correspondência exata;
-- `index.html` seleciona o fundo global conforme o viewport;
-- `pagina_encerramento.html` referencia os três recursos visuais;
-- `status.html` valida os três endpoints e exige carregamento real da imagem;
+- fotos no Drive não criam atletas;
+- atletas removidos da fonte deixam de aparecer;
+- o frontend não mantém lista fixa;
+- goleiros dependem da posição `G` na fonte.
+
+## 4. Fotos e fundos
+
+As imagens vêm da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
+
+| Camada | Arquivo | Validação |
+|---|---|---|
+| Painel e banner | `churrasco-2025-07.jpg` | `w1600` |
+| Fundo geral desktop | `background-avaliacao-atletas-2026-2.png` | `w2000` |
+| Fundo geral mobile | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
+
+Regras obrigatórias:
+
+- nomes com extensão e correspondência exata;
+- `index.html`, `status.html`, `instrucoes.html`, `pagina_encerramento.html` e `pagina_avaliacao.html` usam os mesmos arquivos de fundo geral;
+- desktop usa o arquivo desktop com cobertura fixa;
+- mobile usa o arquivo mobile em camada fixa com `background-size: cover`;
+- fallback mobile pode usar o arquivo desktop;
 - o endpoint `background` é somente leitura;
-- alterações de permissão no Drive ficam restritas às rotinas administrativas.
+- alterações de compartilhamento ficam restritas às rotinas administrativas.
 
-Rotinas administrativas manuais:
+Rotinas administrativas:
 
-```js
+```javascript
 prepararImagemFundo2026_2()
 prepararBackgroundPagina2026_2()
 prepararBackgroundPaginaMobilePortrait2026_2()
@@ -59,13 +70,13 @@ prepararBackgroundPaginaMobilePortrait2026_2()
 | Aba | Papel |
 |---|---|
 | `Credenciais` | Autenticação dos avaliadores. |
-| `Rascunho` | Estado parcial da votação por avaliador e rodada. |
-| `Controle` | Registro de finalizações válidas. |
-| `Respostas` | Votos finais enviados. |
-| `Submissoes` | Registro idempotente das submissões e seus estados. |
+| `Rascunho` | Estado parcial por avaliador e rodada. |
+| `Controle` | Finalizações válidas. |
+| `Respostas` | Votos finais. |
+| `Submissoes` | Estado idempotente das submissões. |
 | `Ranking` | Resultado recalculado no encerramento. |
 
-A aba `Controle` só bloqueia reenvio quando houver `status = Finalizado` e `rodada = 2026_2`.
+`Controle` só bloqueia reenvio quando houver `status = Finalizado` e `rodada = 2026_2`.
 
 Não existe dependência operacional da aba `Eventos`.
 
@@ -73,81 +84,139 @@ Não existe dependência operacional da aba `Eventos`.
 
 O avaliador cria ou usa um código pessoal. Credenciais usam salt e hash. Login não registra finalização em `Controle`.
 
-## 7. Rascunho e recuperação
-
-O frontend salva alterações de posição, nota, velocidade e movimentação.
+## 7. Rascunho
 
 Contrato obrigatório:
 
+- autosave após alteração de posição, nota, velocidade ou movimentação;
 - debounce aproximado de 1,8 segundo;
-- confirmação do salvamento por leitura posterior;
-- atrasos progressivos `[5000, 15000, 45000, 120000]`;
-- pausa do autosave após esgotar as tentativas;
-- sessão inválida interrompe o autosave;
-- salvamento manual reinicia o estado de retry;
-- começar do zero exige confirmação da remoção remota do rascunho.
+- confirmação por leitura posterior;
+- retries `[5000, 15000, 45000, 120000]`;
+- pausa após esgotar tentativas;
+- sessão inválida interrompe autosave;
+- salvamento manual reinicia o retry;
+- começar do zero exige confirmação remota;
+- rascunho só é removido após envio final confirmado.
 
-## 8. Submissão, confirmação e idempotência
+Durante votação aberta, rascunhos ativos devem ser preservados. No encerramento, rascunhos remanescentes permanecem como evidência histórica e não são apagados automaticamente.
 
-O envio final usa dois identificadores complementares:
+## 8. Submissão e idempotência
 
-- `requestId`: acompanha a execução e permite consultar `requestStatus`;
-- `submissionId`: identifica a submissão lógica e impede duplicidade.
+O envio usa:
 
-Regras obrigatórias:
+- `requestId` para acompanhamento;
+- `submissionId` para identidade lógica e idempotência.
 
-- o frontend aguarda confirmação do backend antes de mostrar a tela final;
-- a mesma `submissionId` deve retornar sucesso idempotente;
-- escritas parciais em `Respostas` e `Controle` devem ser revertidas em caso de falha;
-- `submission_id` deve ser registrado nos cabeçalhos aplicáveis;
-- o rascunho é removido somente após sucesso confirmado;
-- avaliações incompletas não são gravadas como respostas completas.
+Regras:
+
+- a tela final só aparece após confirmação do backend;
+- a mesma `submissionId` retorna sucesso idempotente;
+- escrita parcial em `Respostas` e `Controle` é revertida em caso de falha;
+- avaliações incompletas não são gravadas como completas;
+- `doPost()` usa `ScriptLock`.
 
 ## 9. Processamento pesado
 
-Durante submissões individuais não devem ser executados ranking completo, consistência de avaliadores, outliers, Bradley–Terry, comparativos ou exportação XLSX.
+Submissões individuais não executam ranking completo, consistência, outliers, Bradley–Terry, comparativos ou XLSX.
 
-Essas rotinas ficam reservadas ao encerramento.
+A rota oficial de encerramento executa somente o escopo implementado: recálculo do ranking e exportação do XLSX oficial.
 
-## 10. Diagnóstico somente leitura
+## 10. Estado da coleta
 
-`diagnostico2026_2()` deve redirecionar exclusivamente para `diagnosticoSomenteLeitura2026_2()`.
+Estados válidos:
 
-O arquivo `DIAGNOSTICO_2026_2.gs`:
+```text
+aberta → encerrando → encerrada
+                 ↘ erro
+```
 
-- não altera planilhas nem permissões;
-- retorna `readOnly: true`;
-- verifica as abas operacionais, inclusive `Submissoes`;
-- verifica os três arquivos de imagem;
-- verifica atletas, goleiros e fotos dinâmicas.
+Regras:
 
-## 11. Página de status
+- autenticação, salvamento, limpeza de rascunho e envio final exigem `aberta`;
+- `encerrarVotacao2026_2()` usa o mesmo `ScriptLock` do `doPost()`;
+- durante `encerrando`, novas gravações ficam bloqueadas;
+- sucesso grava relatório, horário final e estado `encerrada`;
+- falha após início grava estado `erro` e tenta restaurar ranking e XLSX anterior;
+- `reabrirColeta2026_2()` exige diagnóstico e autorização separados.
 
-`status.html` consulta apenas endpoints públicos de leitura:
+## 11. Diagnósticos somente leitura
 
-- `ping=1`;
-- `athletes=1`;
-- os três endpoints `background` definidos neste contrato.
+### Diagnóstico geral
 
-A página não autentica, não salva rascunho, não envia votos e não altera permissões.
+```javascript
+diagnostico2026_2()
+```
+
+Deve redirecionar para `diagnosticoSomenteLeitura2026_2()` e não escrever em planilhas nem alterar permissões.
+
+### Pré-encerramento
+
+```javascript
+auditoriaPreEncerramento2026_2()
+```
+
+Deve retornar `readOnly: true`, conferir `Respostas`, `Controle`, `Submissoes`, `Rascunho`, atletas e estabilidade do snapshot.
+
+A auditoria nunca autoriza automaticamente o encerramento.
 
 ## 12. Encerramento
 
-Ao encerrar a coleta, executar manualmente:
+Pré-condições:
 
-```js
+- votação oficialmente concluída;
+- auditorias local, estrita, pública e pré-encerramento aprovadas;
+- `submissoesEmProcessamento = 0`;
+- respostas registradas iguais às esperadas;
+- nenhuma anomalia bloqueante;
+- decisão registrada sobre rascunhos remanescentes;
+- autorização explícita do responsável.
+
+Execução única:
+
+```javascript
 encerrarVotacao2026_2()
 ```
 
-A rotina recalcula o ranking da rodada `2026_2`, exporta `AvaliacaoAtletas_2026_2.xlsx` e preserva os dados operacionais necessários para conferência.
+Resultado esperado:
 
-## 13. Gate de auditoria
+- `status = sucesso`;
+- `estado = encerrada`;
+- contagens coerentes com a auditoria final;
+- ranking recalculado;
+- `xlsxUrl` e `xlsxFileId` preenchidos;
+- apenas um XLSX oficial rastreado.
 
-Antes de iniciar nova fase ou publicar mudanças relevantes, executar:
+Não repetir a função após sucesso.
+
+## 13. Publicação visual
+
+A página de encerramento só pode ser publicada após:
+
+- estado público e administrativo `encerrada`;
+- ranking conferido;
+- XLSX conferido;
+- registro final preenchido.
+
+A alteração visual é separada da execução do backend.
+
+## 14. Gates obrigatórios
 
 ```bash
 python auditar_repositorio.py
 python auditar_repositorio.py --strict
 ```
 
-Os dois comandos devem terminar sem falhas. Quando Node.js estiver disponível, o auditor também executa verificação sintática dos scripts JavaScript.
+Antes do encerramento:
+
+```bash
+python auditar_pre_encerramento.py
+python validar_implantacao_publica_2026_2.py --expected-state aberta
+```
+
+Depois do encerramento:
+
+```bash
+python validar_implantacao_publica_2026_2.py --expected-state encerrada
+```
+
+Todos os comandos devem terminar sem falhas.
