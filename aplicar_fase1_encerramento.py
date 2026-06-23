@@ -82,6 +82,18 @@ function getCollectionState2026_2_() {
   };
 }
 
+function getPublicCollectionState2026_2_() {
+  var collection = getCollectionState2026_2_();
+  return {
+    status: collection.status,
+    rodada: collection.rodada,
+    estado: collection.estado,
+    aberta: collection.aberta,
+    iniciadoEm: collection.iniciadoEm,
+    encerradoEm: collection.encerradoEm
+  };
+}
+
 function setCollectionState2026_2_(state, details) {
   var allowed = Object.keys(COLLECTION_STATES_2026_2).map(function(key) {
     return COLLECTION_STATES_2026_2[key];
@@ -139,7 +151,7 @@ function countCurrentRoundResponses2026_2_() {
         text,
         "    if (p.ping !== undefined) return json_(versaoOperacional2026_2());\n    if (p.athletes !== undefined)",
         "    if (p.ping !== undefined) return json_(versaoOperacional2026_2());\n"
-        "    if (p.collectionStatus !== undefined) return json_(getCollectionState2026_2_());\n"
+        "    if (p.collectionStatus !== undefined) return json_(getPublicCollectionState2026_2_());\n"
         "    if (p.athletes !== undefined)",
         "endpoint público do estado",
     )
@@ -204,7 +216,8 @@ function reabrirColeta2026_2() {
     var result = setCollectionState2026_2_(COLLECTION_STATES_2026_2.ABERTA, {
       iniciadoEm: '',
       encerradoEm: '',
-      erro: ''
+      erro: '',
+      relatorio: null
     });
     Logger.log(JSON.stringify(result, null, 2));
     return result;
@@ -216,6 +229,7 @@ function reabrirColeta2026_2() {
 function encerrarVotacao2026_2() {
   var lock = LockService.getScriptLock();
   var lockAcquired = false;
+  var stateChanged = false;
   var startedAt = new Date();
 
   try {
@@ -232,6 +246,7 @@ function encerrarVotacao2026_2() {
       encerradoEm: '',
       erro: ''
     });
+    stateChanged = true;
 
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
@@ -262,22 +277,26 @@ function encerrarVotacao2026_2() {
     Logger.log(JSON.stringify(report, null, 2));
     return report;
   } catch (err) {
-    var failedAt = new Date();
-    var errorReport = {
-      status: 'erro',
-      rodada: CONFIG_2026_2.RODADA,
-      estado: COLLECTION_STATES_2026_2.ERRO,
-      iniciadoEm: toIsoString_(startedAt),
-      encerradoEm: toIsoString_(failedAt),
-      message: err.message || String(err)
-    };
-    setCollectionState2026_2_(COLLECTION_STATES_2026_2.ERRO, {
-      iniciadoEm: errorReport.iniciadoEm,
-      encerradoEm: errorReport.encerradoEm,
-      erro: errorReport.message,
-      relatorio: errorReport
-    });
-    Logger.log(JSON.stringify(errorReport, null, 2));
+    if (lockAcquired && stateChanged) {
+      var failedAt = new Date();
+      var errorReport = {
+        status: 'erro',
+        rodada: CONFIG_2026_2.RODADA,
+        estado: COLLECTION_STATES_2026_2.ERRO,
+        iniciadoEm: toIsoString_(startedAt),
+        encerradoEm: toIsoString_(failedAt),
+        message: err.message || String(err)
+      };
+      setCollectionState2026_2_(COLLECTION_STATES_2026_2.ERRO, {
+        iniciadoEm: errorReport.iniciadoEm,
+        encerradoEm: errorReport.encerradoEm,
+        erro: errorReport.message,
+        relatorio: errorReport
+      });
+      Logger.log(JSON.stringify(errorReport, null, 2));
+    } else {
+      Logger.log('Encerramento não iniciado: ' + (err.message || String(err)));
+    }
     throw err;
   } finally {
     if (lockAcquired) lock.releaseLock();
@@ -290,25 +309,40 @@ function encerrarVotacao2026_2() {
         text,
         "    backend: 'APPS_SCRIPT_2026_2.gs'\n  };",
         "    backend: 'APPS_SCRIPT_2026_2.gs',\n"
-        "    coleta: getCollectionState2026_2_()\n"
+        "    coleta: getPublicCollectionState2026_2_()\n"
         "  };",
-        "estado no ping",
+        "estado público no ping",
     )
 
     required = [
         "function getCollectionState2026_2_()",
+        "function getPublicCollectionState2026_2_()",
         "function reabrirColeta2026_2()",
         "function encerrarVotacao2026_2()",
         "assertCollectionOpen2026_2_('enviar votos')",
-        "p.collectionStatus !== undefined",
-        "coleta: getCollectionState2026_2_()",
+        "p.collectionStatus !== undefined) return json_(getPublicCollectionState2026_2_())",
+        "coleta: getPublicCollectionState2026_2_()",
+        "var stateChanged = false;",
+        "if (lockAcquired && stateChanged)",
+        "relatorio: null",
     ]
     missing = [token for token in required if token not in text]
     if missing:
         raise RuntimeError("Validação final falhou; tokens ausentes: " + ", ".join(missing))
 
+    forbidden = [
+        "p.collectionStatus !== undefined) return json_(getCollectionState2026_2_())",
+        "coleta: getCollectionState2026_2_()",
+    ]
+    present_forbidden = [token for token in forbidden if token in text]
+    if present_forbidden:
+        raise RuntimeError(
+            "Validação final falhou; estado administrativo exposto publicamente: "
+            + ", ".join(present_forbidden)
+        )
+
     TARGET.write_text(text, encoding="utf-8", newline="\n")
-    print("Fase 1 aplicada em APPS_SCRIPT_2026_2.gs.")
+    print("Fase 1 corrigida aplicada em APPS_SCRIPT_2026_2.gs.")
     print("Nenhuma função foi executada e nenhuma implantação foi publicada.")
 
 
