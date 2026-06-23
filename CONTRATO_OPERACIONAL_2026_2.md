@@ -50,9 +50,10 @@ As imagens vêm da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
 Regras obrigatórias:
 
 - nomes com extensão e correspondência exata;
-- `index.html`, `status.html`, `instrucoes.html`, `pagina_encerramento.html` e `pagina_avaliacao.html` usam os mesmos arquivos de fundo geral;
-- desktop usa o arquivo desktop com cobertura fixa;
-- mobile usa o arquivo mobile em camada fixa com `background-size: cover`;
+- `index.html`, `status.html`, `instrucoes.html`, `pagina_encerramento.html` e `pagina_avaliacao.html` referenciam o mesmo par de arquivos de fundo geral;
+- cada página seleciona o arquivo desktop ou mobile conforme o viewport;
+- `index.html` e `status.html` usam camada fixa com `background-size: cover` no mobile;
+- as demais páginas podem manter composição de camadas específica ao seu layout, sem introduzir outro arquivo de fundo geral;
 - fallback mobile pode usar o arquivo desktop;
 - o endpoint `background` é somente leitura;
 - alterações de compartilhamento ficam restritas às rotinas administrativas.
