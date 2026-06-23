@@ -235,11 +235,15 @@ function rollbackOfficialXlsx2026_2_(exportResult) {
   return file.getUrl();
 }"""
     new_export = """function exportarPlanilhaXlsx2026_2() {
+  var collection = getCollectionState2026_2_();
+  if (collection.estado !== COLLECTION_STATES_2026_2.ENCERRADA) {
+    throw new Error('A exportação manual do XLSX exige a coleta encerrada.');
+  }
   var result = exportOfficialXlsx2026_2_();
   Logger.log('Arquivo XLSX oficial: ' + result.url);
   return result.url;
 }"""
-    text = replace_once(text, old_export, new_export, "compatibilidade da exportação manual")
+    text = replace_once(text, old_export, new_export, "compatibilidade segura da exportação manual")
 
     required = [
         "OFFICIAL_XLSX_FILE_ID_PROPERTY",
@@ -252,6 +256,7 @@ function rollbackOfficialXlsx2026_2_(exportResult) {
         "rollbackOfficialXlsx2026_2_(xlsxExportResult)",
         "restoreSheetSnapshot2026_2_(rankingSheet, rankingSnapshot)",
         "xlsxFileId: xlsxExportResult.fileId",
+        "A exportação manual do XLSX exige a coleta encerrada.",
     ]
     missing = [token for token in required if token not in text]
     if missing:
@@ -290,6 +295,7 @@ def audit_closure(audit: Audit, root: Path) -> None:
         (r"rollbackOfficialXlsx2026_2_\(xlsxExportResult\)", "Falha restaura o XLSX oficial anterior."),
         (r"properties\.setProperty\(propertyKey,\s*newFile\.getId\(\)\)", "ID do XLSX oficial é persistido."),
         (r"previousFile\.setTrashed\(true\)", "XLSX oficial anterior é arquivado na substituição."),
+        (r"A exportação manual do XLSX exige a coleta encerrada\.", "Exportação manual exige coleta encerrada."),
     )
     for pattern, label in checks:
         check_pattern(audit, app, pattern, label)
