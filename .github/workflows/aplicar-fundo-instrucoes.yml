@@ -28,31 +28,10 @@ jobs:
           path = Path("instrucoes.html")
           text = path.read_text(encoding="utf-8")
 
-          old_style = '''  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
-          <style id="wc26-global-background-style">
-            html {
-              min-height:100%;
-            }
-
-            body.wc26-global-background {
-              min-height:100vh;
-              background-color:#f3f4f6!important;
-              background-repeat:no-repeat!important;
-            }
-
-            @media (max-width:767px) {
-              body.wc26-global-background {
-                background-attachment:scroll!important;
-              }
-            }
-
-            @media (min-width:768px) {
-              body.wc26-global-background {
-                background-attachment:fixed!important;
-              }
-            }
-          </style>
-          <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->'''
+          style_start_marker = "  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->"
+          style_end_marker = "  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->"
+          style_start = text.index(style_start_marker)
+          style_end = text.index(style_end_marker, style_start) + len(style_end_marker)
 
           new_style = '''  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
           <style id="wc26-global-background-style">
@@ -96,24 +75,12 @@ jobs:
           </style>
           <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->'''
 
-          old_mobile = '''      if (mobile) {
-                /*
-                  Mobile:
-                  - 1ª camada: véu leve para leitura;
-                  - 2ª camada: imagem completa em 100vw repetida verticalmente;
-                  - 3ª camada: véu de preenchimento;
-                  - 4ª camada: cover fraco para evitar áreas vazias.
-                */
-                document.body.style.backgroundImage = [
-                  'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
-                  image
-                ].join(', ');
+          text = text[:style_start] + new_style + text[style_end:]
 
-                document.body.style.backgroundPosition = 'center top, center top';
-                document.body.style.backgroundSize = '100% 100%, 100% auto';
-                document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
-                document.body.style.backgroundAttachment = 'scroll, scroll';
-              } else {'''
+          mobile_start_marker = "      if (mobile) {\n        /*\n          Mobile:"
+          mobile_start = text.index(mobile_start_marker)
+          mobile_end_marker = "      } else {"
+          mobile_end = text.index(mobile_end_marker, mobile_start) + len(mobile_end_marker)
 
           new_mobile = '''      if (mobile) {
                 const gradient = 'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)';
@@ -127,21 +94,28 @@ jobs:
               } else {
                 document.body.style.removeProperty('--wc26-mobile-bg-image');'''
 
-          if text.count(old_style) != 1:
-              raise SystemExit(f"Bloco CSS esperado não encontrado exatamente uma vez: {text.count(old_style)}")
-          if text.count(old_mobile) != 1:
-              raise SystemExit(f"Bloco mobile esperado não encontrado exatamente uma vez: {text.count(old_mobile)}")
+          text = text[:mobile_start] + new_mobile + text[mobile_end:]
 
-          text = text.replace(old_style, new_style).replace(old_mobile, new_mobile)
+          if "repeat-y" in text or "100% auto" in text:
+              raise SystemExit("Composição mobile antiga ainda presente.")
+          if text.count("body.wc26-global-background::after") != 1:
+              raise SystemExit("Camada fixa mobile não foi criada exatamente uma vez.")
+          if text.count("background-size:cover") < 2:
+              raise SystemExit("Contrato cover não foi preservado.")
+
           path.write_text(text, encoding="utf-8", newline="\n")
 
-          Path(".github/workflows/aplicar-fundo-instrucoes.yml").unlink()
-          Path(".github/bg-fix-trigger").unlink(missing_ok=True)
+          for temporary in (
+              ".github/workflows/aplicar-fundo-instrucoes.yml",
+              ".github/bg-fix-trigger",
+              ".github/pr-placeholder.txt",
+          ):
+              Path(temporary).unlink(missing_ok=True)
 
       - name: Registrar correção
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add instrucoes.html .github/workflows/aplicar-fundo-instrucoes.yml .github/bg-fix-trigger
+          git add -A
           git commit -m "fix: padroniza fundo mobile da página de instruções"
           git push origin HEAD:fix/background-instrucoes-2026-2
