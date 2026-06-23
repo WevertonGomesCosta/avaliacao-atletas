@@ -7,13 +7,78 @@
   <title>Status operacional — Avaliação de Atletas 2026.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    :root {
+      --br-green:#009b3a;
+      --br-yellow:#ffdf00;
+      --br-blue:#002776;
+    }
+
+    * { box-sizing:border-box; }
+
+    html, body {
+      min-height:100%;
+      overflow-x:hidden;
+    }
+
     body {
-      background:#f3f4f6;
+      margin:0;
+      background:
+        radial-gradient(circle at 8% 6%, rgba(0,155,58,.14), transparent 24%),
+        radial-gradient(circle at 92% 10%, rgba(0,39,118,.14), transparent 24%),
+        radial-gradient(circle at 50% 100%, rgba(255,223,0,.18), transparent 34%),
+        linear-gradient(135deg, rgba(0,155,58,.045) 0 22%, transparent 22% 35%, rgba(0,39,118,.04) 35% 55%, transparent 55% 68%, rgba(200,16,46,.035) 68% 100%),
+        linear-gradient(180deg,#f8fafc 0%,#edf3f8 48%,#f8fbff 100%);
+      background-color:#f3f4f6;
       font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
     }
+
+    @media (max-width:767px) {
+      body.mobile-page-bg-active {
+        position:relative;
+        min-height:100vh;
+        isolation:isolate;
+        background-image:none!important;
+        background-color:transparent!important;
+      }
+
+      body.mobile-page-bg-active::after {
+        content:"";
+        position:fixed;
+        inset:0;
+        z-index:-1;
+        pointer-events:none;
+        background-image:var(--mobile-page-bg-image);
+        background-position:center top;
+        background-size:cover;
+        background-repeat:no-repeat;
+      }
+    }
+
+    body::before {
+      content:"26";
+      position:fixed;
+      right:-.55em;
+      bottom:-.42em;
+      z-index:-1;
+      font-size:min(42vw,280px);
+      line-height:.8;
+      font-weight:1000;
+      letter-spacing:-.16em;
+      color:rgba(15,23,42,.035);
+      pointer-events:none;
+      user-select:none;
+    }
+
+    .glass-card {
+      background:rgba(255,255,255,.90);
+      border:1px solid rgba(255,255,255,.78);
+      backdrop-filter:blur(8px);
+    }
+
     .mono {
       font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
     }
+
     .status-dot {
       width:12px;
       height:12px;
@@ -21,9 +86,11 @@
       display:inline-block;
       flex:none;
     }
+
     .ok { background:#10b981; }
     .warn { background:#f59e0b; }
     .err { background:#ef4444; }
+
     .loader {
       border:3px solid #e5e7eb;
       border-top:3px solid #2563eb;
@@ -33,7 +100,9 @@
       animation:spin 1s linear infinite;
       display:inline-block;
     }
+
     @keyframes spin { to { transform:rotate(360deg); } }
+
     .preview-img {
       max-height:220px;
       object-fit:contain;
@@ -46,16 +115,14 @@
 </head>
 <body class="p-4 md:p-8 pb-10">
   <main class="max-w-6xl mx-auto">
-    <header class="mb-6 rounded-3xl bg-gray-900 text-white p-6 md:p-8 shadow-xl">
+    <header class="mb-6 rounded-3xl bg-gray-900/95 text-white p-6 md:p-8 shadow-xl border border-yellow-300/30">
       <p class="text-xs font-black uppercase tracking-[.25em] text-yellow-200 mb-2">Diagnóstico público</p>
       <h1 class="text-2xl md:text-4xl font-black mb-2">Status operacional — Avaliação de Atletas 2026.2</h1>
-      <p class="text-sm text-gray-200 max-w-3xl">
-        Validação independente dos endpoints públicos. Execute também em janela anônima, sem sessão Google.
-      </p>
+      <p class="text-sm text-gray-200 max-w-3xl">Validação independente dos endpoints públicos. Execute também em janela anônima, sem sessão Google.</p>
     </header>
 
     <section class="grid md:grid-cols-2 gap-4 mb-6">
-      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+      <div class="glass-card rounded-2xl p-5 shadow">
         <h2 class="font-black text-gray-800 mb-3">Arquivos reais esperados</h2>
         <div class="space-y-2 text-xs text-gray-700 mono">
           <p>churrasco-2025-07.jpg</p>
@@ -63,17 +130,14 @@
           <p>background-avaliacao-atletas-2026-2-mobile-portrait.png</p>
         </div>
       </div>
-      <div class="bg-white rounded-2xl p-5 shadow border border-gray-100">
+      <div class="glass-card rounded-2xl p-5 shadow">
         <h2 class="font-black text-gray-800 mb-3">Web App configurado</h2>
         <p class="mono text-xs break-all text-gray-600" id="webAppUrl"></p>
-        <p class="mt-3 text-xs text-gray-500">
-          Versão esperada:
-          <code id="expectedVersion" class="mono"></code>
-        </p>
+        <p class="mt-3 text-xs text-gray-500">Versão esperada: <code id="expectedVersion" class="mono"></code></p>
       </div>
     </section>
 
-    <section class="bg-white rounded-2xl p-5 shadow border border-gray-100 mb-6" aria-live="polite">
+    <section class="glass-card rounded-2xl p-5 shadow mb-6" aria-live="polite">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3">
           <span id="summaryDot" class="status-dot warn"></span>
@@ -82,71 +146,43 @@
             <p id="summaryText" class="text-sm text-gray-500">Aguarde a consulta aos endpoints públicos.</p>
           </div>
         </div>
-        <button
-          id="rerunButton"
-          type="button"
-          class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-black text-white disabled:opacity-50">
-          Executar novamente
-        </button>
+        <button id="rerunButton" type="button" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-black text-white disabled:opacity-50">Executar novamente</button>
       </div>
     </section>
 
     <section class="grid md:grid-cols-2 gap-4">
-      <article class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">1. Ping e versão</h2>
-          <span id="pingDot" class="status-dot warn"></span>
-        </div>
-        <pre id="pingResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
+      <article class="glass-card rounded-2xl p-5 shadow">
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">1. Ping e versão</h2><span id="pingDot" class="status-dot warn"></span></div>
+        <pre id="pingResult" class="mono text-xs bg-gray-50/90 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
       </article>
 
-      <article class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">2. Painel compartilhado</h2>
-          <span id="panelDot" class="status-dot warn"></span>
-        </div>
-        <pre id="panelResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
-        <div id="panelPreview" class="hidden mt-3">
-          <img id="panelImage" class="preview-img" alt="Prévia de churrasco-2025-07.jpg" />
-        </div>
+      <article class="glass-card rounded-2xl p-5 shadow">
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">2. Painel compartilhado</h2><span id="panelDot" class="status-dot warn"></span></div>
+        <pre id="panelResult" class="mono text-xs bg-gray-50/90 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="panelPreview" class="hidden mt-3"><img id="panelImage" class="preview-img" alt="Prévia de churrasco-2025-07.jpg" /></div>
       </article>
 
-      <article class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">3. Fundo global desktop</h2>
-          <span id="desktopBgDot" class="status-dot warn"></span>
-        </div>
-        <pre id="desktopBgResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
-        <div id="desktopBgPreview" class="hidden mt-3">
-          <img id="desktopBgImage" class="preview-img" alt="Prévia do fundo global desktop" />
-        </div>
+      <article class="glass-card rounded-2xl p-5 shadow">
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">3. Fundo global desktop</h2><span id="desktopBgDot" class="status-dot warn"></span></div>
+        <pre id="desktopBgResult" class="mono text-xs bg-gray-50/90 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="desktopBgPreview" class="hidden mt-3"><img id="desktopBgImage" class="preview-img" alt="Prévia do fundo global desktop" /></div>
       </article>
 
-      <article class="bg-white rounded-2xl p-5 shadow border border-gray-100">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">4. Fundo global mobile</h2>
-          <span id="mobileBgDot" class="status-dot warn"></span>
-        </div>
-        <pre id="mobileBgResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
-        <div id="mobileBgPreview" class="hidden mt-3">
-          <img id="mobileBgImage" class="preview-img" alt="Prévia do fundo global mobile" />
-        </div>
+      <article class="glass-card rounded-2xl p-5 shadow">
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">4. Fundo global mobile</h2><span id="mobileBgDot" class="status-dot warn"></span></div>
+        <pre id="mobileBgResult" class="mono text-xs bg-gray-50/90 rounded-xl p-3 overflow-auto min-h-[90px]">Aguardando...</pre>
+        <div id="mobileBgPreview" class="hidden mt-3"><img id="mobileBgImage" class="preview-img" alt="Prévia do fundo global mobile" /></div>
       </article>
 
-      <article class="bg-white rounded-2xl p-5 shadow border border-gray-100 md:col-span-2">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-black text-gray-800">5. Atletas e foto real</h2>
-          <span id="athletesDot" class="status-dot warn"></span>
-        </div>
+      <article class="glass-card rounded-2xl p-5 shadow md:col-span-2">
+        <div class="flex items-center justify-between mb-3"><h2 class="font-black text-gray-800">5. Atletas e foto real</h2><span id="athletesDot" class="status-dot warn"></span></div>
         <div id="athletesSummary" class="text-sm text-gray-600 mb-3">Aguardando...</div>
-        <pre id="athletesResult" class="mono text-xs bg-gray-50 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
-        <div id="athletePhotoPreview" class="hidden mt-3">
-          <img id="athletePhotoImage" class="preview-img" alt="Amostra de foto de atleta" />
-        </div>
+        <pre id="athletesResult" class="mono text-xs bg-gray-50/90 rounded-xl p-3 overflow-auto min-h-[120px]">Aguardando...</pre>
+        <div id="athletePhotoPreview" class="hidden mt-3"><img id="athletePhotoImage" class="preview-img" alt="Amostra de foto de atleta" /></div>
       </article>
     </section>
 
-    <section class="mt-6 bg-gray-800 rounded-2xl p-5 shadow text-white">
+    <section class="mt-6 bg-gray-900/95 rounded-2xl p-5 shadow text-white">
       <h2 class="font-black mb-3">Links úteis</h2>
       <div class="grid md:grid-cols-3 gap-3 text-sm">
         <a href="index.html" class="bg-white/10 hover:bg-white/20 rounded-xl p-3 transition">Abrir votação ativa</a>
@@ -160,45 +196,31 @@
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
     const EXPECTED_ROUND = '2026_2';
     const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+    const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
+    const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
 
     const ASSETS = Object.freeze({
-      panel: {
-        file: 'churrasco-2025-07.jpg',
-        size: 'w1600'
-      },
-      desktopBackground: {
-        file: 'background-avaliacao-atletas-2026-2.png',
-        size: 'w2000'
-      },
-      mobileBackground: {
-        file: 'background-avaliacao-atletas-2026-2-mobile-portrait.png',
-        size: 'w1600'
-      }
+      panel: { file:'churrasco-2025-07.jpg', size:'w1600' },
+      desktopBackground: { file:'background-avaliacao-atletas-2026-2.png', size:'w2000' },
+      mobileBackground: { file:'background-avaliacao-atletas-2026-2-mobile-portrait.png', size:'w1600' }
     });
+
+    let lastMobileMode = window.matchMedia('(max-width: 767px)').matches;
+    let pageBackgroundLoadSequence = 0;
 
     document.getElementById('webAppUrl').textContent = APPS_SCRIPT_URL;
     document.getElementById('expectedVersion').textContent = EXPECTED_BACKEND_VERSION;
 
-    function setStatus(id, status) {
-      const element = document.getElementById(id);
-      if (!element) return;
-      element.classList.remove('ok', 'warn', 'err');
-      element.classList.add(status);
-    }
-
-    function printJson(id, data) {
-      const element = document.getElementById(id);
-      if (element) element.textContent = JSON.stringify(data, null, 2);
+    function isMobileViewport() {
+      return window.matchMedia('(max-width: 767px)').matches;
     }
 
     function apiGet(params) {
       return new Promise((resolve, reject) => {
         const callbackName = '__statusJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
         const separator = params && params.length ? '&' : '';
-        const url = APPS_SCRIPT_URL + '?' + params + separator +
-          'callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
         const script = document.createElement('script');
-
         const timeout = setTimeout(() => {
           cleanup();
           reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
@@ -207,25 +229,18 @@
         function cleanup() {
           clearTimeout(timeout);
           if (script.parentNode) script.parentNode.removeChild(script);
-          try {
-            delete window[callbackName];
-          } catch (_) {
-            window[callbackName] = undefined;
-          }
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
         }
 
         window[callbackName] = data => {
           cleanup();
-          if (data && data.error) {
-            reject(new Error(data.error));
-            return;
-          }
-          resolve(data || {});
+          if (data && data.error) reject(new Error(data.error));
+          else resolve(data || {});
         };
 
         script.onerror = () => {
           cleanup();
-          reject(new Error('Falha ao consultar o Apps Script. Verifique a publicação pública do Web App.'));
+          reject(new Error('Falha ao consultar o Apps Script.'));
         };
 
         script.src = url;
@@ -233,151 +248,157 @@
       });
     }
 
+    function cssBackgroundUrl(url) {
+      return `url(${JSON.stringify(url)})`;
+    }
+
+    function clearBodyBackgroundInlineStyles() {
+      ['backgroundImage','backgroundPosition','backgroundSize','backgroundRepeat','backgroundAttachment']
+        .forEach(property => { document.body.style[property] = ''; });
+    }
+
+    function clearMobilePageBackgroundLayer() {
+      document.body.classList.remove('mobile-page-bg-active');
+      document.body.style.removeProperty('--mobile-page-bg-image');
+    }
+
+    async function resolvePageBackground(primaryFile, fallbackFile, size, fallbackSize) {
+      try {
+        const primary = await apiGet('background=' + encodeURIComponent(primaryFile) + '&size=' + encodeURIComponent(size));
+        if (primary && primary.backgroundUrl) return primary.backgroundUrl;
+      } catch (error) {
+        console.warn('Falha ao carregar fundo principal:', error);
+      }
+
+      if (fallbackFile) {
+        try {
+          const fallback = await apiGet('background=' + encodeURIComponent(fallbackFile) + '&size=' + encodeURIComponent(fallbackSize));
+          if (fallback && fallback.backgroundUrl) return fallback.backgroundUrl;
+        } catch (error) {
+          console.warn('Falha ao carregar fallback do fundo:', error);
+        }
+      }
+
+      return '';
+    }
+
+    async function loadPageBackground() {
+      const requestSequence = ++pageBackgroundLoadSequence;
+      const mobile = isMobileViewport();
+      const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
+      const fallback = mobile ? PAGE_BACKGROUND_FILE : '';
+      const backgroundUrl = await resolvePageBackground(primary, fallback, mobile ? 'w1200' : 'w2000', mobile ? 'w1600' : 'w2000');
+
+      if (requestSequence !== pageBackgroundLoadSequence) return;
+
+      if (!backgroundUrl) {
+        clearMobilePageBackgroundLayer();
+        clearBodyBackgroundInlineStyles();
+        document.body.style.backgroundColor = '#f3f4f6';
+        return;
+      }
+
+      if (mobile) {
+        const gradient = 'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)';
+        clearBodyBackgroundInlineStyles();
+        document.body.style.setProperty('--mobile-page-bg-image', `${gradient}, ${cssBackgroundUrl(backgroundUrl)}`);
+        document.body.classList.add('mobile-page-bg-active');
+      } else {
+        clearMobilePageBackgroundLayer();
+        document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${cssBackgroundUrl(backgroundUrl)}`;
+        document.body.style.backgroundPosition = 'center top';
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+      }
+
+      document.body.style.backgroundColor = '#f3f4f6';
+    }
+
+    function setStatus(id, status) {
+      const element = document.getElementById(id);
+      if (!element) return;
+      element.classList.remove('ok','warn','err');
+      element.classList.add(status);
+    }
+
+    function printJson(id, data) {
+      const element = document.getElementById(id);
+      if (element) element.textContent = JSON.stringify(data, null, 2);
+    }
+
     function loadImage(url, imageId, previewId) {
       return new Promise((resolve, reject) => {
         const image = document.getElementById(imageId);
         const preview = document.getElementById(previewId);
+        if (!image || !preview) return reject(new Error('Elementos de prévia ausentes.'));
 
-        if (!image || !preview) {
-          reject(new Error('Elementos de prévia ausentes.'));
-          return;
-        }
-
-        const timeout = setTimeout(() => {
-          image.onload = null;
-          image.onerror = null;
-          reject(new Error('Tempo esgotado ao carregar a imagem retornada.'));
-        }, 15000);
-
+        const timeout = setTimeout(() => reject(new Error('Tempo esgotado ao carregar a imagem retornada.')), 15000);
         image.onload = () => {
           clearTimeout(timeout);
-          image.onload = null;
-          image.onerror = null;
           preview.classList.remove('hidden');
           resolve(true);
         };
-
         image.onerror = () => {
           clearTimeout(timeout);
-          image.onload = null;
-          image.onerror = null;
           reject(new Error('A URL foi retornada, mas a imagem não carregou no navegador.'));
         };
-
         image.src = url;
       });
     }
 
     async function checkBackground(asset, resultId, dotId, previewId, imageId) {
       try {
-        const params =
-          'background=' + encodeURIComponent(asset.file) +
-          '&size=' + encodeURIComponent(asset.size);
+        const params = 'background=' + encodeURIComponent(asset.file) + '&size=' + encodeURIComponent(asset.size);
         const result = await apiGet(params);
-
-        if (!result.backgroundUrl) {
-          throw new Error('O endpoint não retornou backgroundUrl.');
-        }
-
+        if (!result.backgroundUrl) throw new Error('O endpoint não retornou backgroundUrl.');
         await loadImage(result.backgroundUrl, imageId, previewId);
-        printJson(resultId, {
-          ...result,
-          expectedFile: asset.file,
-          imageLoaded: true
-        });
+        printJson(resultId, { ...result, expectedFile:asset.file, imageLoaded:true });
         setStatus(dotId, 'ok');
         return true;
       } catch (error) {
-        printJson(resultId, {
-          expectedFile: asset.file,
-          error: error.message
-        });
+        printJson(resultId, { expectedFile:asset.file, error:error.message });
         setStatus(dotId, 'err');
         return false;
       }
-    }
-
-    function summarizeAthletes(athletes) {
-      const positions = { D: 0, M: 0, A: 0, G: 0, outros: 0 };
-      let withPhoto = 0;
-
-      athletes.forEach(athlete => {
-        const position = String(athlete.posicao || '').toUpperCase();
-        if (Object.prototype.hasOwnProperty.call(positions, position)) {
-          positions[position]++;
-        } else {
-          positions.outros++;
-        }
-        if (athlete.fotoUrl) withPhoto++;
-      });
-
-      return {
-        total: athletes.length,
-        comFoto: withPhoto,
-        semFoto: athletes.length - withPhoto,
-        posicoes: positions
-      };
     }
 
     async function checkAthletes() {
       try {
         const payload = await apiGet('athletes=1');
         const athletes = Array.isArray(payload.athletes) ? payload.athletes : [];
+        if (!athletes.length) throw new Error('Nenhum atleta foi retornado.');
 
-        if (!athletes.length) {
-          throw new Error('Nenhum atleta foi retornado.');
-        }
-
-        const summary = summarizeAthletes(athletes);
         const athleteWithPhoto = athletes.find(athlete => athlete.fotoUrl);
-
-        if (!athleteWithPhoto) {
-          throw new Error('Os atletas foram retornados, mas nenhuma fotoUrl está disponível para teste real.');
-        }
+        if (!athleteWithPhoto) throw new Error('Nenhuma fotoUrl disponível para teste real.');
 
         await loadImage(athleteWithPhoto.fotoUrl, 'athletePhotoImage', 'athletePhotoPreview');
         document.getElementById('athletePhotoImage').alt = 'Foto de teste: ' + athleteWithPhoto.nome;
 
-        document.getElementById('athletesSummary').textContent =
-          'Total: ' + summary.total +
-          ' | Com foto: ' + summary.comFoto +
-          ' | Sem foto: ' + summary.semFoto +
-          ' | D: ' + summary.posicoes.D +
-          ' | M: ' + summary.posicoes.M +
-          ' | A: ' + summary.posicoes.A +
-          ' | G: ' + summary.posicoes.G;
+        const names = athletes.map(athlete => String(athlete.nome || '').trim());
+        const summary = {
+          total:athletes.length,
+          nomesValidos:names.every(Boolean),
+          nomesUnicos:new Set(names).size === names.length,
+          comFoto:athletes.filter(athlete => athlete.fotoUrl).length
+        };
 
-        printJson('athletesResult', {
-          summary,
-          testedPhoto: {
-            nome: athleteWithPhoto.nome,
-            imageLoaded: true
-          },
-          sample: athletes.slice(0, 8)
-        });
+        document.getElementById('athletesSummary').textContent = `Total: ${summary.total} | Com foto: ${summary.comFoto}`;
+        printJson('athletesResult', { summary, testedPhoto:{ nome:athleteWithPhoto.nome, imageLoaded:true }, sample:athletes.slice(0,8) });
         setStatus('athletesDot', 'ok');
         return true;
       } catch (error) {
-        document.getElementById('athletesSummary').textContent =
-          'Falha no carregamento dos atletas ou da foto de amostra.';
-        printJson('athletesResult', { error: error.message });
+        document.getElementById('athletesSummary').textContent = 'Falha no carregamento dos atletas ou da foto de amostra.';
+        printJson('athletesResult', { error:error.message });
         setStatus('athletesDot', 'err');
         return false;
       }
     }
 
     function resetVisualState() {
-      ['pingDot', 'panelDot', 'desktopBgDot', 'mobileBgDot', 'athletesDot']
-        .forEach(id => setStatus(id, 'warn'));
-
-      ['panelPreview', 'desktopBgPreview', 'mobileBgPreview', 'athletePhotoPreview']
-        .forEach(id => document.getElementById(id).classList.add('hidden'));
-
-      document.getElementById('pingResult').textContent = 'Aguardando...';
-      document.getElementById('panelResult').textContent = 'Aguardando...';
-      document.getElementById('desktopBgResult').textContent = 'Aguardando...';
-      document.getElementById('mobileBgResult').textContent = 'Aguardando...';
-      document.getElementById('athletesResult').textContent = 'Aguardando...';
+      ['pingDot','panelDot','desktopBgDot','mobileBgDot','athletesDot'].forEach(id => setStatus(id,'warn'));
+      ['panelPreview','desktopBgPreview','mobileBgPreview','athletePhotoPreview'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['pingResult','panelResult','desktopBgResult','mobileBgResult','athletesResult'].forEach(id => { document.getElementById(id).textContent = 'Aguardando...'; });
       document.getElementById('athletesSummary').textContent = 'Aguardando...';
     }
 
@@ -385,70 +406,50 @@
       const button = document.getElementById('rerunButton');
       button.disabled = true;
       resetVisualState();
-
-      setStatus('summaryDot', 'warn');
+      setStatus('summaryDot','warn');
       document.getElementById('summaryTitle').textContent = 'Executando diagnóstico...';
-      document.getElementById('summaryText').innerHTML =
-        '<span class="loader align-middle mr-2"></span>' +
-        'Aguarde os testes de endpoint e carregamento real das imagens.';
+      document.getElementById('summaryText').innerHTML = '<span class="loader align-middle mr-2"></span>Aguarde os testes públicos.';
 
       let pingOk = false;
-
       try {
         const ping = await apiGet('ping=1');
-        pingOk =
-          ping.ok === true &&
-          ping.rodada === EXPECTED_ROUND &&
-          ping.versao === EXPECTED_BACKEND_VERSION;
-
-        printJson('pingResult', {
-          ...ping,
-          expectedRound: EXPECTED_ROUND,
-          expectedVersion: EXPECTED_BACKEND_VERSION,
-          compatible: pingOk
-        });
+        pingOk = ping.ok === true && ping.rodada === EXPECTED_ROUND && ping.versao === EXPECTED_BACKEND_VERSION;
+        printJson('pingResult', { ...ping, expectedRound:EXPECTED_ROUND, expectedVersion:EXPECTED_BACKEND_VERSION, compatible:pingOk });
         setStatus('pingDot', pingOk ? 'ok' : 'err');
       } catch (error) {
-        printJson('pingResult', {
-          error: error.message,
-          expectedRound: EXPECTED_ROUND,
-          expectedVersion: EXPECTED_BACKEND_VERSION
-        });
-        setStatus('pingDot', 'err');
+        printJson('pingResult', { error:error.message, expectedRound:EXPECTED_ROUND, expectedVersion:EXPECTED_BACKEND_VERSION });
+        setStatus('pingDot','err');
       }
 
       const checks = await Promise.all([
-        checkBackground(ASSETS.panel, 'panelResult', 'panelDot', 'panelPreview', 'panelImage'),
-        checkBackground(
-          ASSETS.desktopBackground,
-          'desktopBgResult',
-          'desktopBgDot',
-          'desktopBgPreview',
-          'desktopBgImage'
-        ),
-        checkBackground(
-          ASSETS.mobileBackground,
-          'mobileBgResult',
-          'mobileBgDot',
-          'mobileBgPreview',
-          'mobileBgImage'
-        ),
+        checkBackground(ASSETS.panel,'panelResult','panelDot','panelPreview','panelImage'),
+        checkBackground(ASSETS.desktopBackground,'desktopBgResult','desktopBgDot','desktopBgPreview','desktopBgImage'),
+        checkBackground(ASSETS.mobileBackground,'mobileBgResult','mobileBgDot','mobileBgPreview','mobileBgImage'),
         checkAthletes()
       ]);
 
       const ok = pingOk && checks.every(Boolean);
       setStatus('summaryDot', ok ? 'ok' : 'err');
-      document.getElementById('summaryTitle').textContent =
-        ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
+      document.getElementById('summaryTitle').textContent = ok ? 'Diagnóstico público aprovado' : 'Diagnóstico público com pendências';
       document.getElementById('summaryText').textContent = ok
-        ? 'Web App, versão, três imagens reais, atletas e uma foto de atleta foram validados.'
-        : 'Revise os blocos vermelhos. Em janela anônima, falhas podem indicar publicação restrita ou recurso sem permissão pública.';
-
+        ? 'Web App, versão, fundos, atletas e uma foto real foram validados.'
+        : 'Revise os blocos vermelhos e repita em janela anônima.';
       button.disabled = false;
     }
 
     document.getElementById('rerunButton').addEventListener('click', runChecks);
+    loadPageBackground();
     runChecks();
+
+    window.addEventListener('resize', () => {
+      const mobileNow = isMobileViewport();
+      if (mobileNow !== lastMobileMode) {
+        lastMobileMode = mobileNow;
+        loadPageBackground();
+      }
+    }, { passive:true });
+
+    window.addEventListener('orientationchange', () => setTimeout(loadPageBackground, 300));
   </script>
 </body>
 </html>

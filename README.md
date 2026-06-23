@@ -1,30 +1,52 @@
 # Avaliação de Atletas
 
-Sistema web para avaliação coletiva de atletas da pelada, com frontend estático em HTML e backend em Google Apps Script integrado a Google Sheets e Google Drive.
+Sistema web para avaliação coletiva dos atletas da pelada, com frontend estático em HTML e backend em Google Apps Script integrado ao Google Sheets e ao Google Drive.
 
-A versão ativa é a rodada **2026.2**, com versão operacional:
+Rodada ativa: **2026.2**
+
+Versão operacional:
 
 ```text
 2026_2-2026-06-19-versionamento
 ```
+
+## Documentação autoritativa
+
+O projeto mantém somente três documentos normativos:
+
+| Documento | Finalidade |
+|---|---|
+| `README.md` | Visão geral, arquitetura e operação corrente. |
+| `CONTRATO_OPERACIONAL_2026_2.md` | Regras obrigatórias da rodada. |
+| `CHECKLIST_PUBLICACAO_2026_2.md` | Procedimento operacional de publicação, auditoria e encerramento. |
+
+Relatórios históricos, protocolos transitórios e evidências pontuais devem permanecer no histórico de commits, pull requests e logs de execução, não em novos documentos Markdown concorrentes.
 
 ## Arquitetura atual
 
 | Componente | Arquivo / aba | Função |
 |---|---|---|
 | Página ativa | `index.html` | Interface pública de votação. |
-| Backend | `APPS_SCRIPT_2026_2.gs` | Autenticação, atletas, imagens, rascunhos e submissões. |
-| Diagnóstico | `DIAGNOSTICO_2026_2.gs` | Verificação somente leitura do ambiente operacional. |
-| Status público | `status.html` | Testes públicos de versão, atletas e imagens. |
-| Página de encerramento | `pagina_encerramento.html` | Página reservada para depois do encerramento da coleta. |
+| Backend | `APPS_SCRIPT_2026_2.gs` | Autenticação, atletas, imagens, rascunhos, submissões e encerramento. |
+| Diagnóstico administrativo | `DIAGNOSTICO_2026_2.gs` | Verificação geral somente leitura. |
+| Auditor pré-encerramento | `PRE_ENCERRAMENTO_2026_2.gs` | Conferência somente leitura de votos, abas e estado operacional. |
+| Status público | `status.html` | Verificação pública da versão, atletas e imagens. |
+| Instruções | `instrucoes.html` | Orientação aos avaliadores. |
+| Página de encerramento | `pagina_encerramento.html` | Página reservada para depois do encerramento. |
 | Página legada | `pagina_avaliacao.html` | Referência histórica, fora da rota ativa. |
-| Contrato | `CONTRATO_OPERACIONAL_2026_2.md` | Regras normativas da rodada. |
-| Checklist | `CHECKLIST_PUBLICACAO_2026_2.md` | Validação antes de abrir, atualizar ou encerrar. |
-| Auditor local | `auditar_repositorio.py` | Gate estrutural e contratual do repositório. |
+| Auditor unificado | `auditar_repositorio.py` | Auditoria local, pré-encerramento e validação pública GET. |
+
+## Rota oficial
+
+```text
+index.html → APPS_SCRIPT_2026_2.gs → AvaliacaoAtletas_2026_2
+```
+
+`pagina_avaliacao.html` não integra a rota ativa.
 
 ## Fonte oficial de atletas
 
-A lista de atletas vem exclusivamente da aba:
+A lista vem exclusivamente da aba:
 
 ```text
 Notas pelada
@@ -34,188 +56,120 @@ Regras:
 
 - fotos no Drive não criam atletas;
 - atletas removidos da planilha-fonte deixam de aparecer;
-- o frontend não mantém lista fixa de atletas;
-- goleiros são identificados pela posição `G` informada na fonte.
+- o frontend não mantém lista fixa;
+- goleiros dependem da posição `G` na fonte.
 
-## Fotos dinâmicas
+## Fotos e imagens de fundo
 
-As fotos são lidas da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
-
-A associação usa o nome do arquivo sem extensão, com normalização simples de acento, caixa e espaçamento. Quando houver mais de uma foto compatível com o mesmo atleta, prevalece a imagem mais recentemente atualizada.
-
-## Imagens de fundo
+As fotos vêm da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
 
 Os três recursos visuais oficiais são:
 
-| Uso | Arquivo exato | Thumbnail |
+| Uso | Arquivo | Thumbnail de validação |
 |---|---|---|
-| Painel principal e banner de encerramento | `churrasco-2025-07.jpg` | `w1600` |
-| Fundo global desktop | `background-avaliacao-atletas-2026-2.png` | `w2000` |
-| Fundo global mobile retrato | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
+| Painel e banner | `churrasco-2025-07.jpg` | `w1600` |
+| Fundo geral desktop | `background-avaliacao-atletas-2026-2.png` | `w2000` |
+| Fundo geral mobile | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
 
-O endpoint público usa o nome exato:
+Todas as páginas HTML usam os mesmos arquivos de fundo geral do `index.html`. O endpoint público é somente leitura:
 
 ```text
 ?background=NOME_DO_ARQUIVO&size=TAMANHO
 ```
 
-Ele é somente leitura e não altera permissões no Drive.
+Rotinas administrativas de preparação:
 
-Antes de liberar a votação ou após substituir uma imagem, execute manualmente:
-
-```js
+```javascript
 prepararImagemFundo2026_2()
 prepararBackgroundPagina2026_2()
 prepararBackgroundPaginaMobilePortrait2026_2()
 ```
 
-Somente essas três rotinas administrativas podem usar `setSharing()`.
+Somente essas rotinas podem alterar compartilhamento no Drive.
 
 ## Abas operacionais
 
 | Aba | Papel |
 |---|---|
-| `Credenciais` | Salt e hash do código dos avaliadores. |
+| `Credenciais` | Salt e hash dos códigos. |
 | `Rascunho` | Estado parcial por avaliador e rodada. |
-| `Controle` | Finalizações válidas usadas para bloquear reenvio. |
+| `Controle` | Finalizações válidas. |
 | `Respostas` | Votos finais. |
 | `Submissoes` | Estado idempotente das submissões. |
 | `Ranking` | Resultado recalculado no encerramento. |
 
-A aba `Controle` considera somente:
+`Controle` bloqueia reenvio somente quando houver `status = Finalizado` e `rodada = 2026_2`.
 
-```text
-status = Finalizado
-rodada = 2026_2
-```
+## Rascunhos e envio final
 
-Não existe dependência operacional da aba `Eventos`.
+O rascunho usa autosave com confirmação posterior e retries progressivos. O envio final usa:
 
-## Autenticação
+- `requestId` para acompanhar a requisição;
+- `submissionId` para garantir idempotência.
 
-O avaliador cria ou usa um código pessoal. A credencial é armazenada com salt e hash. Login não registra finalização em `Controle`.
-
-## Rascunho e recuperação
-
-Alterações em posição, nota, velocidade ou movimentação acionam salvamento automático.
-
-Contrato atual:
-
-- debounce aproximado de 1,8 segundo;
-- confirmação do salvamento por leitura posterior;
-- atrasos de retry `[5000, 15000, 45000, 120000]`;
-- pausa após esgotar as tentativas;
-- sessão inválida interrompe o autosave;
-- o botão manual reinicia o estado de retry;
-- começar do zero confirma a remoção remota do rascunho.
-
-Quando houver rascunho, o avaliador escolhe entre continuar, começar do zero ou selecionar outro nome.
-
-## Envio final e idempotência
-
-O fluxo usa:
-
-- `requestId` para acompanhar a execução e consultar `requestStatus`;
-- `submissionId` para identificar a submissão lógica e impedir duplicidade.
-
-Regras:
-
-- a tela final só aparece após confirmação do backend;
-- uma `submissionId` já processada retorna sucesso idempotente;
-- falhas após escrita parcial acionam rollback em `Respostas` e `Controle`;
-- `submission_id` é registrado nos cabeçalhos aplicáveis;
-- o rascunho é removido somente após sucesso confirmado;
-- avaliações incompletas não são gravadas como completas.
+O rascunho só é removido após confirmação do envio. Falhas parciais acionam rollback de `Respostas` e `Controle`.
 
 ## Processamento pesado
 
-Durante submissões individuais não são executados:
+Durante submissões individuais não são executados ranking, consistência, outliers, Bradley–Terry, comparativos ou exportação XLSX.
 
-- ranking completo;
-- consistência de avaliadores;
-- outliers;
-- Bradley–Terry;
-- comparativos;
-- exportação XLSX.
+O encerramento oficial executa somente o fluxo implementado em `encerrarVotacao2026_2()`: bloqueio da coleta, recálculo do ranking, exportação do XLSX e registro do relatório operacional.
 
-Essas rotinas ficam para o encerramento.
+## Auditor unificado
 
-## Diagnóstico somente leitura
-
-A função pública manual é:
-
-```js
-diagnostico2026_2()
-```
-
-Ela redireciona para `diagnosticoSomenteLeitura2026_2()`.
-
-O diagnóstico:
-
-- retorna `readOnly: true`;
-- não escreve em planilhas;
-- não altera permissões;
-- verifica as abas operacionais, inclusive `Submissoes`;
-- verifica atletas, goleiros e fotos;
-- verifica os três arquivos de imagem.
-
-## Status público
-
-`status.html` consulta somente:
-
-- `ping=1`;
-- `athletes=1`;
-- `background=churrasco-2025-07.jpg&size=w1600`;
-- `background=background-avaliacao-atletas-2026-2.png&size=w2000`;
-- `background=background-avaliacao-atletas-2026-2-mobile-portrait.png&size=w1600`.
-
-A aprovação exige o carregamento real das imagens, não apenas a presença de uma URL no JSON.
-
-## Versionamento
-
-O endpoint `ping=1` deve retornar:
-
-```js
-{
-  ok: true,
-  rodada: "2026_2",
-  versao: "2026_2-2026-06-19-versionamento"
-}
-```
-
-`index.html`, `status.html` e `pagina_encerramento.html` mantêm `EXPECTED_BACKEND_VERSION` com o mesmo valor.
-
-## Encerramento da rodada
-
-Ao finalizar a coleta, execute manualmente:
-
-```js
-encerrarVotacao2026_2()
-```
-
-A rotina recalcula o ranking da rodada, exporta `AvaliacaoAtletas_2026_2.xlsx` e preserva os dados operacionais necessários para conferência.
-
-## Auditoria obrigatória
-
-Após qualquer alteração relevante:
+Auditoria local completa:
 
 ```bash
 python auditar_repositorio.py
 python auditar_repositorio.py --strict
 ```
 
-Os dois comandos devem terminar com:
+Auditoria estática focada no pré-encerramento:
 
-```text
-Auditoria aprovada. Nenhuma falha encontrada.
+```bash
+python auditar_repositorio.py pre-encerramento
 ```
 
-Quando Node.js estiver instalado, o auditor também executa `node --check` nos scripts JavaScript. Sem Node.js, as validações contratuais e estruturais permanecem ativas.
+Validação pública somente leitura:
+
+```bash
+python auditar_repositorio.py publico --expected-state aberta
+```
+
+Execução integrada local, pré-encerramento e pública:
+
+```bash
+python auditar_repositorio.py completo --strict --expected-state aberta
+```
+
+No Apps Script, a auditoria administrativa autorizada é:
+
+```javascript
+auditoriaPreEncerramento2026_2()
+```
+
+A auditoria não autoriza automaticamente o encerramento.
+
+## Encerramento
+
+Após votação concluída, auditoria final aprovada e autorização explícita, executar uma única vez:
+
+```javascript
+encerrarVotacao2026_2()
+```
+
+Depois, validar:
+
+```bash
+python auditar_repositorio.py publico --expected-state encerrada
+```
+
+As regras completas estão no contrato e a sequência operacional está no checklist.
 
 ## Publicação
 
-Mudanças somente em HTML ou documentação não exigem nova implantação do Apps Script.
+Mudanças apenas em HTML, Python ou documentação não exigem nova implantação do Apps Script.
 
-Mudanças em `APPS_SCRIPT_2026_2.gs` ou `DIAGNOSTICO_2026_2.gs` exigem atualização do projeto Google Apps Script e, quando aplicável, nova implantação do Web App.
+Mudanças em arquivos `.gs` exigem atualização do projeto Apps Script e, quando aplicável, nova versão da implantação existente.
 
-Antes de abrir ou encerrar a votação, siga integralmente `CHECKLIST_PUBLICACAO_2026_2.md`.
+Antes de publicar ou encerrar, seguir integralmente `CHECKLIST_PUBLICACAO_2026_2.md`.
