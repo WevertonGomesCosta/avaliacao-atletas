@@ -607,8 +607,75 @@ def node_check(source: str) -> tuple[bool, str]:
         path.unlink(missing_ok=True)
 
 
+
+def audit_closure(audit: Audit, root: Path) -> None:
+    audit.section("10. Encerramento seguro")
+    app = read(root, "APPS_SCRIPT_2026_2.gs")
+
+    checks = (
+        (r"COLLECTION_STATE_PROPERTY:\s*['\"]", "Backend define propriedade do estado da coleta."),
+        (r"OFFICIAL_XLSX_FILE_ID_PROPERTY:\s*['\"]", "Backend define propriedade do XLSX oficial."),
+        (r"p\.collectionStatus\s*!==\s*undefined[\s\S]{0,120}getPublicCollectionState2026_2_", "GET expõe somente o estado público da coleta."),
+        (r"coleta:\s*getPublicCollectionState2026_2_\(\)", "Ping usa o estado público da coleta."),
+        (r"function\s+assertCollectionOpen2026_2_", "Backend possui gate de coleta aberta."),
+        (r"assertCollectionOpen2026_2_\(['\"]autenticar ou criar credencial['\"]\)", "Autenticação é bloqueada após o encerramento."),
+        (r"assertCollectionOpen2026_2_\(['\"]salvar rascunho['\"]\)", "Salvamento de rascunho é bloqueado após o encerramento."),
+        (r"assertCollectionOpen2026_2_\(['\"]remover rascunho['\"]\)", "Remoção de rascunho é bloqueada após o encerramento."),
+        (r"assertCollectionOpen2026_2_\(['\"]enviar votos['\"]\)", "Novos votos são bloqueados após o encerramento."),
+        (r"var\s+stateChanged\s*=\s*false", "Encerramento distingue trava adquirida de estado alterado."),
+        (r"if\s*\(\s*lockAcquired\s*&&\s*stateChanged\s*\)", "Timeout de trava não altera o estado da coleta."),
+        (r"relatorio:\s*null", "Reabertura remove o relatório anterior."),
+        (r"rankingSnapshot\s*=\s*snapshotSheet2026_2_\(rankingSheet\)", "Encerramento cria snapshot do ranking."),
+        (r"restoreSheetSnapshot2026_2_\(rankingSheet,\s*rankingSnapshot\)", "Falha restaura o ranking anterior."),
+        (r"xlsxExportResult\s*=\s*exportOfficialXlsx2026_2_\(\)", "Encerramento gera o XLSX oficial."),
+        (r"rollbackOfficialXlsx2026_2_\(xlsxExportResult\)", "Falha restaura o XLSX oficial anterior."),
+        (r"properties\.setProperty\(propertyKey,\s*newFile\.getId\(\)\)", "ID do XLSX oficial é persistido."),
+        (r"previousFile\.setTrashed\(true\)", "XLSX oficial anterior é arquivado na substituição."),
+        (r"A exportação manual do XLSX exige a coleta encerrada\.", "Exportação manual exige coleta encerrada."),
+    )
+    for pattern, label in checks:
+        check_pattern(audit, app, pattern, label)
+
+    manual_export_block = function_block(app, "exportarPlanilhaXlsx2026_2")
+    if not manual_export_block:
+        audit.fail("exportarPlanilhaXlsx2026_2() ausente.")
+    elif (
+        "LockService.getScriptLock()" in manual_export_block
+        and "lock.waitLock(30000)" in manual_export_block
+        and "lock.releaseLock()" in manual_export_block
+    ):
+        audit.ok("Exportação manual usa trava exclusiva.")
+    else:
+        audit.fail("Exportação manual não está protegida por trava exclusiva.")
+
+    public_block = function_block(app, "getPublicCollectionState2026_2_")
+    if not public_block:
+        audit.fail("getPublicCollectionState2026_2_() ausente.")
+    elif re.search(r"\berro\b|ultimoRelatorio|xlsxUrl|xlsxFileId", public_block):
+        audit.fail("Estado público expõe erro, relatório ou identificador do XLSX.")
+    else:
+        audit.ok("Estado público não expõe dados administrativos.")
+
+    submit_block = function_block(app, "submitVotes_")
+    idempotent_at = submit_block.find("idempotent: true")
+    gate_at = submit_block.find("assertCollectionOpen2026_2_('enviar votos')")
+    if 0 <= idempotent_at < gate_at:
+        audit.ok("Retorno idempotente permanece disponível após o fechamento.")
+    else:
+        audit.fail("Gate da coleta pode impedir o retorno idempotente de submissão finalizada.")
+
+    closure_block = function_block(app, "encerrarVotacao2026_2")
+    snapshot_at = closure_block.find("snapshotSheet2026_2_(rankingSheet)")
+    ranking_at = closure_block.find("recalcularRanking2026_2_()")
+    export_at = closure_block.find("exportOfficialXlsx2026_2_()")
+    if 0 <= snapshot_at < ranking_at < export_at:
+        audit.ok("Ordem transacional: snapshot, ranking e XLSX.")
+    else:
+        audit.fail("Ordem transacional do encerramento está incorreta.")
+
+
 def audit_syntax(audit: Audit, root: Path) -> None:
-    audit.section("10. Sintaxe e integridade")
+    audit.section("11. Sintaxe e integridade")
 
     start_marker = re.compile(r"^" + re.escape("<" * 7) + r"(?: .*)?$", re.MULTILINE)
     end_marker = re.compile(r"^" + re.escape(">" * 7) + r"(?: .*)?$", re.MULTILINE)
@@ -643,10 +710,11 @@ def audit_syntax(audit: Audit, root: Path) -> None:
 
 
 def audit_git(audit: Audit, root: Path) -> None:
-    audit.section("11. Higiene Git")
+    audit.section("12. Higiene Git")
     checks = (
         (".gitattributes", r"\*\.html text eol=lf", "HTML padronizado em LF."),
         (".gitattributes", r"\*\.gs text eol=lf", "Apps Script padronizado em LF."),
+        (".gitattributes", r"\*\.py text eol=lf", "Python padronizado em LF."),
         (".gitattributes", r"\*\.zip binary", "ZIP marcado como binário."),
         (".editorconfig", r"end_of_line\s*=\s*lf", ".editorconfig define LF."),
         (".gitignore", r"\*\.zip", ".gitignore ignora ZIP local."),
@@ -677,6 +745,7 @@ def main() -> int:
     audit_submission(audit, root)
     audit_draft(audit, root)
     audit_filter(audit, root)
+    audit_closure(audit, root)
     audit_syntax(audit, root)
     audit_git(audit, root)
 
