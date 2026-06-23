@@ -160,7 +160,30 @@ Deve retornar `readOnly: true`, conferir `Respostas`, `Controle`, `Submissoes`, 
 
 A auditoria nunca autoriza automaticamente o encerramento.
 
-## 12. Encerramento
+## 12. Auditor Python unificado
+
+O único script Python oficial é `auditar_repositorio.py`.
+
+Modos permitidos:
+
+```bash
+python auditar_repositorio.py
+python auditar_repositorio.py --strict
+python auditar_repositorio.py pre-encerramento
+python auditar_repositorio.py publico --expected-state aberta
+python auditar_repositorio.py completo --strict --expected-state aberta
+```
+
+Contratos:
+
+- o modo padrão executa toda a auditoria estática, incluindo o pré-encerramento;
+- `pre-encerramento` executa somente o gate estático específico;
+- `publico` usa exclusivamente GET/JSONP;
+- `completo` executa auditoria local e validação pública;
+- nenhum modo autentica, envia POST ou executa funções administrativas;
+- o código de saída é `0` apenas quando não houver falhas.
+
+## 13. Encerramento
 
 Pré-condições:
 
@@ -189,7 +212,7 @@ Resultado esperado:
 
 Não repetir a função após sucesso.
 
-## 13. Publicação visual
+## 14. Publicação visual
 
 A página de encerramento só pode ser publicada após:
 
@@ -200,24 +223,25 @@ A página de encerramento só pode ser publicada após:
 
 A alteração visual é separada da execução do backend.
 
-## 14. Gates obrigatórios
+## 15. Gates obrigatórios
 
 ```bash
 python auditar_repositorio.py
 python auditar_repositorio.py --strict
+python auditar_repositorio.py pre-encerramento
+python auditar_repositorio.py publico --expected-state aberta
 ```
 
-Antes do encerramento:
+Alternativamente, a sequência pode ser executada de forma integrada:
 
 ```bash
-python auditar_pre_encerramento.py
-python validar_implantacao_publica_2026_2.py --expected-state aberta
+python auditar_repositorio.py completo --strict --expected-state aberta
 ```
 
 Depois do encerramento:
 
 ```bash
-python validar_implantacao_publica_2026_2.py --expected-state encerrada
+python auditar_repositorio.py publico --expected-state encerrada
 ```
 
 Todos os comandos devem terminar sem falhas.
