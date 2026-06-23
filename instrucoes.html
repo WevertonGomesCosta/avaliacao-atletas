@@ -308,30 +308,46 @@
   </style>
 
   <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
-  <style id="wc26-global-background-style">
-    html {
-      min-height:100%;
-    }
+<style id="wc26-global-background-style">
+  html {
+    min-height:100%;
+  }
 
+  body.wc26-global-background {
+    min-height:100vh;
+    background-color:#f3f4f6!important;
+    background-repeat:no-repeat!important;
+  }
+
+  @media (max-width:767px) {
     body.wc26-global-background {
+      position:relative;
       min-height:100vh;
-      background-color:#f3f4f6!important;
-      background-repeat:no-repeat!important;
+      isolation:isolate;
+      background-image:none!important;
+      background-color:transparent!important;
     }
 
-    @media (max-width:767px) {
-      body.wc26-global-background {
-        background-attachment:scroll!important;
-      }
+    body.wc26-global-background::after {
+      content:"";
+      position:fixed;
+      inset:0;
+      z-index:-2;
+      pointer-events:none;
+      background-image:var(--wc26-mobile-bg-image);
+      background-position:center top;
+      background-size:cover;
+      background-repeat:no-repeat;
     }
+  }
 
-    @media (min-width:768px) {
-      body.wc26-global-background {
-        background-attachment:fixed!important;
-      }
+  @media (min-width:768px) {
+    body.wc26-global-background {
+      background-attachment:fixed!important;
     }
-  </style>
-  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
+  }
+</style>
+<!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
 </head>
 <body class="p-4 md:p-8 pb-12">
 <div class="max-w-2xl mx-auto">
@@ -572,23 +588,16 @@
       document.body.classList.add('wc26-global-background');
 
       if (mobile) {
-        /*
-          Mobile:
-          - 1ª camada: véu leve para leitura;
-          - 2ª camada: imagem completa em 100vw repetida verticalmente;
-          - 3ª camada: véu de preenchimento;
-          - 4ª camada: cover fraco para evitar áreas vazias.
-        */
-        document.body.style.backgroundImage = [
-          'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
-          image
-        ].join(', ');
+      const gradient = 'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)';
 
-        document.body.style.backgroundPosition = 'center top, center top';
-        document.body.style.backgroundSize = '100% 100%, 100% auto';
-        document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
-        document.body.style.backgroundAttachment = 'scroll, scroll';
-      } else {
+      document.body.style.backgroundImage = '';
+      document.body.style.backgroundPosition = '';
+      document.body.style.backgroundSize = '';
+      document.body.style.backgroundRepeat = '';
+      document.body.style.backgroundAttachment = '';
+      document.body.style.setProperty('--wc26-mobile-bg-image', `${gradient}, ${image}`);
+    } else {
+      document.body.style.removeProperty('--wc26-mobile-bg-image');
         document.body.style.backgroundImage =
           `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
         document.body.style.backgroundPosition = 'center top';
