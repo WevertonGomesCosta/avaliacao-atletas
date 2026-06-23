@@ -1,0 +1,144 @@
+name: Aplicar fundo canônico em instruções
+
+on:
+  push:
+    branches:
+      - fix/background-instrucoes-2026-2
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar-patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/background-instrucoes-2026-2
+
+      - name: Aplicar patch restrito
+        shell: python
+        run: |
+          from pathlib import Path
+
+          path = Path("instrucoes.html")
+          text = path.read_text(encoding="utf-8")
+
+          old_style = '''  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
+          <style id="wc26-global-background-style">
+            html {
+              min-height:100%;
+            }
+
+            body.wc26-global-background {
+              min-height:100vh;
+              background-color:#f3f4f6!important;
+              background-repeat:no-repeat!important;
+            }
+
+            @media (max-width:767px) {
+              body.wc26-global-background {
+                background-attachment:scroll!important;
+              }
+            }
+
+            @media (min-width:768px) {
+              body.wc26-global-background {
+                background-attachment:fixed!important;
+              }
+            }
+          </style>
+          <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->'''
+
+          new_style = '''  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
+          <style id="wc26-global-background-style">
+            html {
+              min-height:100%;
+            }
+
+            body.wc26-global-background {
+              min-height:100vh;
+              background-color:#f3f4f6!important;
+              background-repeat:no-repeat!important;
+            }
+
+            @media (max-width:767px) {
+              body.wc26-global-background {
+                position:relative;
+                min-height:100vh;
+                isolation:isolate;
+                background-image:none!important;
+                background-color:transparent!important;
+              }
+
+              body.wc26-global-background::after {
+                content:"";
+                position:fixed;
+                inset:0;
+                z-index:-2;
+                pointer-events:none;
+                background-image:var(--wc26-mobile-bg-image);
+                background-position:center top;
+                background-size:cover;
+                background-repeat:no-repeat;
+              }
+            }
+
+            @media (min-width:768px) {
+              body.wc26-global-background {
+                background-attachment:fixed!important;
+              }
+            }
+          </style>
+          <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->'''
+
+          old_mobile = '''      if (mobile) {
+                /*
+                  Mobile:
+                  - 1ª camada: véu leve para leitura;
+                  - 2ª camada: imagem completa em 100vw repetida verticalmente;
+                  - 3ª camada: véu de preenchimento;
+                  - 4ª camada: cover fraco para evitar áreas vazias.
+                */
+                document.body.style.backgroundImage = [
+                  'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.46) 52%, rgba(248,250,252,.82) 100%)',
+                  image
+                ].join(', ');
+
+                document.body.style.backgroundPosition = 'center top, center top';
+                document.body.style.backgroundSize = '100% 100%, 100% auto';
+                document.body.style.backgroundRepeat = 'no-repeat, repeat-y';
+                document.body.style.backgroundAttachment = 'scroll, scroll';
+              } else {'''
+
+          new_mobile = '''      if (mobile) {
+                const gradient = 'linear-gradient(180deg, rgba(248,250,252,.20) 0%, rgba(248,250,252,.48) 48%, rgba(248,250,252,.86) 100%)';
+
+                document.body.style.backgroundImage = '';
+                document.body.style.backgroundPosition = '';
+                document.body.style.backgroundSize = '';
+                document.body.style.backgroundRepeat = '';
+                document.body.style.backgroundAttachment = '';
+                document.body.style.setProperty('--wc26-mobile-bg-image', `${gradient}, ${image}`);
+              } else {
+                document.body.style.removeProperty('--wc26-mobile-bg-image');'''
+
+          if text.count(old_style) != 1:
+              raise SystemExit(f"Bloco CSS esperado não encontrado exatamente uma vez: {text.count(old_style)}")
+          if text.count(old_mobile) != 1:
+              raise SystemExit(f"Bloco mobile esperado não encontrado exatamente uma vez: {text.count(old_mobile)}")
+
+          text = text.replace(old_style, new_style).replace(old_mobile, new_mobile)
+          path.write_text(text, encoding="utf-8", newline="\n")
+
+          workflow = Path(".github/workflows/aplicar-fundo-instrucoes.yml")
+          workflow.unlink()
+
+      - name: Registrar correção
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add instrucoes.html .github/workflows/aplicar-fundo-instrucoes.yml
+          git commit -m "fix: padroniza fundo mobile da página de instruções"
+          git push origin HEAD:fix/background-instrucoes-2026-2
