@@ -157,16 +157,33 @@ O rollback da implantação não deve executar nenhuma função administrativa.
 
 ## 8. Registro da publicação
 
-Registrar:
+### Registro efetivado
 
-- data e hora local;
-- commit Git `13c9f3a`;
-- número da versão criada no Apps Script;
-- ID da implantação mantida;
-- URL `/exec` confirmada;
-- saída do validador antes da publicação;
-- saída do validador após a publicação;
-- resultado final: aprovado ou rollback realizado.
+- **Data e hora da publicação:** 22/06/2026, 21:37 BRT (`America/Sao_Paulo`)
+- **Versão criada no Google Apps Script:** 29
+- **Commit Git publicado:** `13c9f3a6f079a1cd77085b77cd60aba29f041c56`
+- **Versão operacional:** `2026_2-2026-06-19-versionamento`
+- **ID da implantação mantida:** `AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA`
+- **URL `/exec`:** preservada
+- **Validação anterior à publicação:** reprovada apenas pela ausência esperada de `ping.coleta` e `collectionStatus`
+- **Validação posterior à publicação:** aprovada sem falhas
+- **Estado da coleta após a publicação:** `aberta`
+- **Rollback:** não necessário
+- **`encerrarVotacao2026_2()`: não executada**
+- **`reabrirColeta2026_2()`: não executada**
+- **`exportarPlanilhaXlsx2026_2()`: não executada**
+
+Comando de validação pós-publicação:
+
+```bash
+python validar_implantacao_publica_2026_2.py --expected-state aberta
+```
+
+Resultado registrado:
+
+```text
+Validação pública aprovada. Nenhuma falha encontrada.
+```
 
 ## 9. Encerramento permanece separado
 
