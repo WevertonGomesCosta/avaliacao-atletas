@@ -30,11 +30,215 @@ var CONFIG_2026_2 = {
   MAX_VOTOS_POR_ENVIO: 300,
   SESSION_TTL_SECONDS: 21600,
   REQUEST_RESULT_TTL_SECONDS: 600,
+  COLLECTION_STATE_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_STATE',
+  COLLECTION_STARTED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_STARTED_AT',
+  COLLECTION_ENDED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_ENDED_AT',
+  COLLECTION_ERROR_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_ERROR',
+  COLLECTION_REPORT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_REPORT',
+  OFFICIAL_XLSX_FILE_ID_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_OFFICIAL_XLSX_FILE_ID',
   ARQUIVO_XLSX: 'AvaliacaoAtletas_2026_2.xlsx'
 };
 
 var POSICOES_VALIDAS_2026_2 = { D: true, M: true, A: true, G: true };
 var JSONP_CALLBACK_ = '';
+
+var COLLECTION_STATES_2026_2 = {
+  ABERTA: 'aberta',
+  ENCERRANDO: 'encerrando',
+  ENCERRADA: 'encerrada',
+  ERRO: 'erro'
+};
+
+function parseStoredJson2026_2_(raw) {
+  if (!raw) return null;
+  try { return JSON.parse(raw); }
+  catch (err) { return null; }
+}
+
+function setOptionalScriptProperty2026_2_(properties, key, value) {
+  if (value === undefined) return;
+  if (value === null || String(value) === '') properties.deleteProperty(key);
+  else properties.setProperty(key, String(value));
+}
+
+function getCollectionState2026_2_() {
+  var properties = PropertiesService.getScriptProperties();
+  var state = String(properties.getProperty(CONFIG_2026_2.COLLECTION_STATE_PROPERTY) || COLLECTION_STATES_2026_2.ABERTA);
+  var validStates = Object.keys(COLLECTION_STATES_2026_2).map(function(key) {
+    return COLLECTION_STATES_2026_2[key];
+  });
+  if (validStates.indexOf(state) < 0) state = COLLECTION_STATES_2026_2.ERRO;
+
+  return {
+    status: 'ok',
+    rodada: CONFIG_2026_2.RODADA,
+    estado: state,
+    aberta: state === COLLECTION_STATES_2026_2.ABERTA,
+    iniciadoEm: properties.getProperty(CONFIG_2026_2.COLLECTION_STARTED_AT_PROPERTY) || '',
+    encerradoEm: properties.getProperty(CONFIG_2026_2.COLLECTION_ENDED_AT_PROPERTY) || '',
+    erro: properties.getProperty(CONFIG_2026_2.COLLECTION_ERROR_PROPERTY) || '',
+    ultimoRelatorio: parseStoredJson2026_2_(properties.getProperty(CONFIG_2026_2.COLLECTION_REPORT_PROPERTY))
+  };
+}
+
+function getPublicCollectionState2026_2_() {
+  var collection = getCollectionState2026_2_();
+  return {
+    status: collection.status,
+    rodada: collection.rodada,
+    estado: collection.estado,
+    aberta: collection.aberta,
+    iniciadoEm: collection.iniciadoEm,
+    encerradoEm: collection.encerradoEm
+  };
+}
+
+function setCollectionState2026_2_(state, details) {
+  var allowed = Object.keys(COLLECTION_STATES_2026_2).map(function(key) {
+    return COLLECTION_STATES_2026_2[key];
+  });
+  if (allowed.indexOf(state) < 0) throw new Error('Estado de coleta inválido: ' + state + '.');
+
+  details = details || {};
+  var properties = PropertiesService.getScriptProperties();
+  properties.setProperty(CONFIG_2026_2.COLLECTION_STATE_PROPERTY, state);
+  setOptionalScriptProperty2026_2_(properties, CONFIG_2026_2.COLLECTION_STARTED_AT_PROPERTY, details.iniciadoEm);
+  setOptionalScriptProperty2026_2_(properties, CONFIG_2026_2.COLLECTION_ENDED_AT_PROPERTY, details.encerradoEm);
+  setOptionalScriptProperty2026_2_(properties, CONFIG_2026_2.COLLECTION_ERROR_PROPERTY, details.erro);
+
+  if (details.relatorio !== undefined) {
+    if (details.relatorio === null) properties.deleteProperty(CONFIG_2026_2.COLLECTION_REPORT_PROPERTY);
+    else properties.setProperty(CONFIG_2026_2.COLLECTION_REPORT_PROPERTY, JSON.stringify(details.relatorio));
+  }
+
+  return getCollectionState2026_2_();
+}
+
+function assertCollectionOpen2026_2_(operation) {
+  var collection = getCollectionState2026_2_();
+  if (!collection.aberta) {
+    throw new Error(
+      'A coleta 2026.2 não está aberta para ' + String(operation || 'esta operação') +
+      '. Estado atual: ' + collection.estado + '.'
+    );
+  }
+  return collection;
+}
+
+
+
+function snapshotSheet2026_2_(sheet) {
+  var rows = Math.max(1, sheet.getLastRow());
+  var columns = Math.max(1, sheet.getLastColumn());
+  var range = sheet.getRange(1, 1, rows, columns);
+  return {
+    rows: rows,
+    columns: columns,
+    values: range.getValues(),
+    numberFormats: range.getNumberFormats()
+  };
+}
+
+function restoreSheetSnapshot2026_2_(sheet, snapshot) {
+  if (!snapshot || !snapshot.rows || !snapshot.columns) return;
+  sheet.clearContents();
+  var range = sheet.getRange(1, 1, snapshot.rows, snapshot.columns);
+  range.setValues(snapshot.values);
+  range.setNumberFormats(snapshot.numberFormats);
+}
+
+function getDriveFileOrNull2026_2_(fileId) {
+  fileId = String(fileId || '').trim();
+  if (!fileId) return null;
+  try { return DriveApp.getFileById(fileId); }
+  catch (err) { return null; }
+}
+
+function exportOfficialXlsx2026_2_() {
+  var ss = getOperationalSpreadsheet_();
+  var sourceFileId = ss.getId();
+  var exportUrl = 'https://www.googleapis.com/drive/v3/files/' + sourceFileId +
+    '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  var response = UrlFetchApp.fetch(exportUrl, {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  var code = response.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Falha ao exportar XLSX. HTTP ' + code + ': ' + response.getContentText());
+  }
+
+  var properties = PropertiesService.getScriptProperties();
+  var propertyKey = CONFIG_2026_2.OFFICIAL_XLSX_FILE_ID_PROPERTY;
+  var previousFileId = String(properties.getProperty(propertyKey) || '').trim();
+  var previousFile = getDriveFileOrNull2026_2_(previousFileId);
+  var previousWasTrashed = false;
+  var newFile = null;
+
+  try {
+    var blob = response.getBlob().setName(CONFIG_2026_2.ARQUIVO_XLSX);
+    newFile = DriveApp.createFile(blob);
+
+    if (previousFile && previousFile.getId() !== newFile.getId() && !previousFile.isTrashed()) {
+      previousFile.setTrashed(true);
+      previousWasTrashed = true;
+    }
+
+    properties.setProperty(propertyKey, newFile.getId());
+
+    return {
+      url: newFile.getUrl(),
+      fileId: newFile.getId(),
+      previousFileId: previousFileId,
+      previousWasTrashed: previousWasTrashed,
+      replaced: Boolean(previousFileId && previousFileId !== newFile.getId())
+    };
+  } catch (err) {
+    if (newFile) {
+      try { newFile.setTrashed(true); }
+      catch (cleanupErr) { Logger.log('Falha ao remover XLSX incompleto: ' + cleanupErr.message); }
+    }
+    if (previousFile && previousWasTrashed) {
+      try { previousFile.setTrashed(false); }
+      catch (restoreErr) { Logger.log('Falha ao restaurar XLSX anterior: ' + restoreErr.message); }
+    }
+    if (previousFileId) properties.setProperty(propertyKey, previousFileId);
+    else properties.deleteProperty(propertyKey);
+    throw err;
+  }
+}
+
+function rollbackOfficialXlsx2026_2_(exportResult) {
+  if (!exportResult) return;
+  var properties = PropertiesService.getScriptProperties();
+  var propertyKey = CONFIG_2026_2.OFFICIAL_XLSX_FILE_ID_PROPERTY;
+  var newFile = getDriveFileOrNull2026_2_(exportResult.fileId);
+  var previousFile = getDriveFileOrNull2026_2_(exportResult.previousFileId);
+
+  if (newFile && !newFile.isTrashed()) newFile.setTrashed(true);
+  if (previousFile && exportResult.previousWasTrashed && previousFile.isTrashed()) {
+    previousFile.setTrashed(false);
+  }
+
+  if (exportResult.previousFileId) {
+    properties.setProperty(propertyKey, exportResult.previousFileId);
+  } else {
+    properties.deleteProperty(propertyKey);
+  }
+}
+
+function countCurrentRoundResponses2026_2_() {
+  var ss = getOperationalSpreadsheet_();
+  var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RESPOSTAS);
+  var last = sheet.getLastRow();
+  if (last < 2) return 0;
+  var values = sheet.getRange(2, 8, last - 1, 1).getValues();
+  var count = 0;
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0] || '') === CONFIG_2026_2.RODADA) count++;
+  }
+  return count;
+}
 
 function doGet(e) {
   try {
@@ -43,6 +247,7 @@ function doGet(e) {
     JSONP_CALLBACK_ = p.callback || '';
 
     if (p.ping !== undefined) return json_(versaoOperacional2026_2());
+    if (p.collectionStatus !== undefined) return json_(getPublicCollectionState2026_2_());
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.background !== undefined) {
       var backgroundFileName = String(p.background || 'churrasco-2025-07.jpg').trim();
@@ -116,6 +321,7 @@ function doPost(e) {
       } else if (data.action === 'saveDraft') {
         result = saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
       } else if (data.action === 'clearDraft') {
+        assertCollectionOpen2026_2_('remover rascunho');
         deleteDraftRow_(ss, avaliadorKey);
         result = { status: 'sucesso' };
       } else if (data.action === 'submitVotes' || Array.isArray(data.votos)) {
@@ -156,6 +362,7 @@ function getCredentialStatus_(avaliadorRaw) {
 }
 
 function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
+  assertCollectionOpen2026_2_('autenticar ou criar credencial');
   var codigo = String(data.codigo || '');
   var createIfMissing = data.createIfMissing === true || String(data.createIfMissing) === 'true';
 
@@ -624,6 +831,7 @@ function getDraft_(avaliadorRaw) {
 }
 
 function saveDraft_(ss, avaliadorRaw, avaliadorKey, state) {
+  assertCollectionOpen2026_2_('salvar rascunho');
   var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RASCUNHO);
   var row = findDraftRow_(sheet, avaliadorKey);
   var ts = new Date();
@@ -662,6 +870,8 @@ function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos, submissionIdRaw) {
       };
     }
   }
+
+  assertCollectionOpen2026_2_('enviar votos');
 
   if (findControleRow_(sheetControle, avaliadorKey) > 0) {
     return { status: 'erro', message: 'Você já enviou seus votos nesta rodada.' };
@@ -799,7 +1009,8 @@ function versaoOperacional2026_2() {
     ok: true,
     rodada: CONFIG_2026_2.RODADA,
     versao: CONFIG_2026_2.VERSAO_OPERACIONAL,
-    backend: 'APPS_SCRIPT_2026_2.gs'
+    backend: 'APPS_SCRIPT_2026_2.gs',
+    coleta: getPublicCollectionState2026_2_()
   };
 
   Logger.log(JSON.stringify(info, null, 2));
@@ -822,12 +1033,124 @@ function prepararPlanilhaOperacional2026_2() {
   Logger.log('Estrutura operacional 2026.2 verificada.');
 }
 
+function statusColeta2026_2() {
+  var result = getCollectionState2026_2_();
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
+function reabrirColeta2026_2() {
+  var lock = LockService.getScriptLock();
+  var lockAcquired = false;
+  try {
+    lock.waitLock(30000);
+    lockAcquired = true;
+    var result = setCollectionState2026_2_(COLLECTION_STATES_2026_2.ABERTA, {
+      iniciadoEm: '',
+      encerradoEm: '',
+      erro: '',
+      relatorio: null
+    });
+    Logger.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    if (lockAcquired) lock.releaseLock();
+  }
+}
+
 function encerrarVotacao2026_2() {
-  var ss = getOperationalSpreadsheet_();
-  ensureOperationalStructure_(ss);
-  recalcularRanking2026_2_();
-  exportarPlanilhaXlsx2026_2();
-  Logger.log('Encerramento 2026.2 concluído.');
+  var lock = LockService.getScriptLock();
+  var lockAcquired = false;
+  var stateChanged = false;
+  var rankingSheet = null;
+  var rankingSnapshot = null;
+  var xlsxExportResult = null;
+  var startedAt = new Date();
+
+  try {
+    lock.waitLock(30000);
+    lockAcquired = true;
+
+    var current = getCollectionState2026_2_();
+    if (current.estado === COLLECTION_STATES_2026_2.ENCERRANDO) {
+      throw new Error('Já existe um encerramento em andamento.');
+    }
+
+    setCollectionState2026_2_(COLLECTION_STATES_2026_2.ENCERRANDO, {
+      iniciadoEm: toIsoString_(startedAt),
+      encerradoEm: '',
+      erro: ''
+    });
+    stateChanged = true;
+
+    var ss = getOperationalSpreadsheet_();
+    ensureOperationalStructure_(ss);
+    rankingSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
+    rankingSnapshot = snapshotSheet2026_2_(rankingSheet);
+
+    recalcularRanking2026_2_();
+    xlsxExportResult = exportOfficialXlsx2026_2_();
+
+    var ranking = rankingSheet;
+    var completedAt = new Date();
+    var report = {
+      status: 'sucesso',
+      rodada: CONFIG_2026_2.RODADA,
+      estado: COLLECTION_STATES_2026_2.ENCERRADA,
+      iniciadoEm: toIsoString_(startedAt),
+      encerradoEm: toIsoString_(completedAt),
+      avaliadoresFinalizados: countCurrentRoundVotes_(),
+      respostasRegistradas: countCurrentRoundResponses2026_2_(),
+      atletasNoRanking: Math.max(0, ranking.getLastRow() - 1),
+      xlsxUrl: xlsxExportResult.url,
+      xlsxFileId: xlsxExportResult.fileId,
+      xlsxSubstituido: xlsxExportResult.replaced
+    };
+
+    setCollectionState2026_2_(COLLECTION_STATES_2026_2.ENCERRADA, {
+      iniciadoEm: report.iniciadoEm,
+      encerradoEm: report.encerradoEm,
+      erro: '',
+      relatorio: report
+    });
+
+    Logger.log(JSON.stringify(report, null, 2));
+    return report;
+  } catch (err) {
+    var rollbackErrors = [];
+    if (lockAcquired && stateChanged) {
+      if (xlsxExportResult) {
+        try { rollbackOfficialXlsx2026_2_(xlsxExportResult); }
+        catch (xlsxRollbackErr) { rollbackErrors.push('XLSX: ' + (xlsxRollbackErr.message || String(xlsxRollbackErr))); }
+      }
+      if (rankingSheet && rankingSnapshot) {
+        try { restoreSheetSnapshot2026_2_(rankingSheet, rankingSnapshot); }
+        catch (rankingRollbackErr) { rollbackErrors.push('Ranking: ' + (rankingRollbackErr.message || String(rankingRollbackErr))); }
+      }
+      var failedAt = new Date();
+      var errorReport = {
+        status: 'erro',
+        rodada: CONFIG_2026_2.RODADA,
+        estado: COLLECTION_STATES_2026_2.ERRO,
+        iniciadoEm: toIsoString_(startedAt),
+        encerradoEm: toIsoString_(failedAt),
+        message: (err.message || String(err)) +
+          (rollbackErrors.length ? ' | Falhas no rollback: ' + rollbackErrors.join('; ') : '')
+      };
+      setCollectionState2026_2_(COLLECTION_STATES_2026_2.ERRO, {
+        iniciadoEm: errorReport.iniciadoEm,
+        encerradoEm: errorReport.encerradoEm,
+        erro: errorReport.message,
+        relatorio: errorReport
+      });
+      Logger.log(JSON.stringify(errorReport, null, 2));
+    } else {
+      Logger.log('Encerramento não iniciado: ' + (err.message || String(err)));
+    }
+    throw err;
+  } finally {
+    if (lockAcquired) lock.releaseLock();
+  }
 }
 
 function recalcularRanking2026_2_() {
@@ -881,19 +1204,24 @@ function recalcularRanking2026_2_() {
 }
 
 function exportarPlanilhaXlsx2026_2() {
-  var ss = getOperationalSpreadsheet_();
-  var fileId = ss.getId();
-  var url = 'https://www.googleapis.com/drive/v3/files/' + fileId + '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  var response = UrlFetchApp.fetch(url, {
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    muteHttpExceptions: true
-  });
-  var code = response.getResponseCode();
-  if (code < 200 || code >= 300) throw new Error('Falha ao exportar XLSX. HTTP ' + code + ': ' + response.getContentText());
-  var blob = response.getBlob().setName(CONFIG_2026_2.ARQUIVO_XLSX);
-  var file = DriveApp.createFile(blob);
-  Logger.log('Arquivo XLSX criado: ' + file.getUrl());
-  return file.getUrl();
+  var lock = LockService.getScriptLock();
+  var lockAcquired = false;
+
+  try {
+    lock.waitLock(30000);
+    lockAcquired = true;
+
+    var collection = getCollectionState2026_2_();
+    if (collection.estado !== COLLECTION_STATES_2026_2.ENCERRADA) {
+      throw new Error('A exportação manual do XLSX exige a coleta encerrada.');
+    }
+
+    var result = exportOfficialXlsx2026_2_();
+    Logger.log('Arquivo XLSX oficial: ' + result.url);
+    return result.url;
+  } finally {
+    if (lockAcquired) lock.releaseLock();
+  }
 }
 
 // ─────────────────────────────────────────────────────────────
