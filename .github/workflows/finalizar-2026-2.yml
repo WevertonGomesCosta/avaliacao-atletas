@@ -1,3 +1,4 @@
+# Workflow de uso único para validar e congelar a rodada 2026.2.
 name: Encerramento final 2026.2
 
 on:
