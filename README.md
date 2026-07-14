@@ -2,7 +2,7 @@
 
 Sistema web para avaliação coletiva dos atletas da pelada, com frontend estático em HTML e backend em Google Apps Script integrado ao Google Sheets e ao Google Drive.
 
-Estado da rodada: **encerrada e congelada**
+Estado da rodada: **reabertura autorizada — coleta ativa após validação do backend**
 
 Rodada: **2026.2**
 
@@ -12,31 +12,61 @@ Versão operacional:
 2026_2-2026-06-19-versionamento
 ```
 
-## Registro final do encerramento
+## Registro da reabertura
 
 | Campo | Registro |
 |---|---|
-| Estado final | `encerrada` |
+| Data da autorização | 14/07/2026 |
+| Hora da autorização | 08:21:49 — America/Sao_Paulo |
+| Decisão | Reabrir a coleta da rodada `2026_2` |
+| Regra de preservação | Manter respostas, controle, submissões, credenciais, rascunhos e ranking existentes |
+| Avaliadores já finalizados | Permanecem bloqueados contra reenvio pela aba `Controle` |
+| Avaliadores ainda não finalizados | Podem autenticar, recuperar rascunho e enviar uma submissão válida |
+| Função administrativa | `reabrirColeta2026_2()` |
+| Estado público esperado | `aberta` |
+
+A reabertura não reinicia a rodada e não apaga votos. Ela apenas volta o estado administrativo da coleta para `aberta`.
+
+## Snapshot preservado do primeiro encerramento
+
+O encerramento de 10/07/2026 permanece registrado como snapshot histórico anterior à reabertura:
+
+| Campo | Registro |
+|---|---|
 | Data da publicação da página de encerramento | 10/07/2026 |
-| Hora da publicação da página de encerramento | 13:53:25 — America/Sao_Paulo |
+| Hora da publicação | 13:53:25 — America/Sao_Paulo |
 | Commit da publicação visual | `720585aea66d63276c7bb37b42b63e39f7c239bb` |
-| Arquivo XLSX oficial | `AvaliacaoAtletas_2026_2.xlsx` |
-| SHA-256 do XLSX auditado | `0232f4f1ea4dfac817c1a4b47761a2df59c31d3618177364495ac319c464bac1` |
-| Tamanho do XLSX auditado | 46.664 bytes |
-| Submissões finalizadas | 24 |
-| Avaliações individuais registradas | 713 |
-| Atletas no ranking final | 34 |
-| Rascunhos preservados como evidência | 2 |
+| Arquivo exportado naquele encerramento | `AvaliacaoAtletas_2026_2.xlsx` |
+| SHA-256 do snapshot XLSX | `0232f4f1ea4dfac817c1a4b47761a2df59c31d3618177364495ac319c464bac1` |
+| Tamanho do snapshot | 46.664 bytes |
+| Submissões finalizadas naquele momento | 24 |
+| Avaliações individuais naquele momento | 713 |
+| Atletas no ranking naquele momento | 34 |
+| Rascunhos preservados naquele momento | 2 |
 
-As contagens acima foram conferidas no XLSX oficial exportado após o encerramento. Os rascunhos remanescentes foram preservados e não integram as 24 submissões finalizadas.
+Depois que uma nova submissão for aceita, esse XLSX deixa de representar o resultado corrente e deve ser tratado somente como snapshot intermediário. O próximo encerramento deverá recalcular o ranking e gerar um novo XLSX oficial.
 
-## Estado congelado
+## Ordem obrigatória de publicação
 
-A rodada 2026.2 não deve receber novas alterações funcionais.
+1. No Apps Script, executar `statusColeta2026_2()` e confirmar o estado anterior.
+2. Executar uma única vez `reabrirColeta2026_2()`.
+3. Executar novamente `statusColeta2026_2()` e confirmar:
 
-São permitidas apenas correções estritamente documentais ou de preservação histórica, sem reabrir a coleta, recalcular resultados, substituir o XLSX oficial ou alterar os votos registrados.
+```text
+estado = aberta
+aberta = true
+erro = vazio
+```
 
-Uma rodada futura deve usar nova identificação, nova documentação operacional e novo ciclo de publicação, sem reutilizar o estado desta rodada.
+4. Executar a validação pública:
+
+```bash
+python auditar_repositorio.py publico --expected-state aberta
+```
+
+5. Somente depois publicar a restauração de `index.html` e o ajuste de `status.html` contidos na branch de reabertura.
+
+Essa ordem evita expor o formulário enquanto o backend ainda estiver encerrado.
 
 ## Documentação autoritativa
 
@@ -44,45 +74,52 @@ O projeto mantém somente três documentos normativos:
 
 | Documento | Finalidade |
 |---|---|
-| `README.md` | Visão geral, arquitetura, encerramento e estado congelado. |
+| `README.md` | Estado corrente, arquitetura, reabertura e registros históricos. |
 | `CONTRATO_OPERACIONAL_2026_2.md` | Regras obrigatórias aplicadas à rodada. |
-| `CHECKLIST_PUBLICACAO_2026_2.md` | Procedimento operacional de publicação, auditoria e encerramento. |
+| `CHECKLIST_PUBLICACAO_2026_2.md` | Procedimentos de publicação, auditoria e encerramento. |
 
-Relatórios transitórios e evidências pontuais permanecem no histórico de commits, pull requests, logs de execução e no XLSX final, sem criar documentos Markdown concorrentes.
+Relatórios transitórios e evidências pontuais permanecem no histórico de commits, pull requests, logs e artefatos, sem criar documentos Markdown concorrentes.
 
-## Arquitetura final
+## Arquitetura durante a reabertura
 
-| Componente | Arquivo / aba | Função no estado final |
+| Componente | Arquivo / aba | Função |
 |---|---|---|
-| Página pública oficial | `index.html` | Informa que a avaliação foi encerrada. |
-| Página de encerramento | `pagina_encerramento.html` | Fonte da página pública final. |
-| Página de votação preservada | `pagina_avaliacao.html` | Cópia histórica da interface usada durante a coleta; fora da rota ativa. |
-| Backend | `APPS_SCRIPT_2026_2.gs` | Preserva autenticação, dados, submissões e rotinas de encerramento da rodada. |
+| Página pública oficial | `index.html` | Interface pública de votação restaurada. |
+| Página de votação preservada | `pagina_avaliacao.html` | Fonte histórica usada para restaurar `index.html`. |
+| Página de encerramento | `pagina_encerramento.html` | Mantida para o próximo encerramento. |
+| Backend | `APPS_SCRIPT_2026_2.gs` | Autenticação, rascunhos, submissões, estado da coleta e encerramento. |
 | Diagnóstico administrativo | `DIAGNOSTICO_2026_2.gs` | Verificação geral somente leitura. |
-| Auditor pré-encerramento | `PRE_ENCERRAMENTO_2026_2.gs` | Conferência somente leitura usada antes do encerramento. |
-| Status público | `status.html` | Verificação pública da versão, atletas e imagens. |
-| Instruções | `instrucoes.html` | Orientação histórica aos avaliadores. |
+| Auditor pré-encerramento | `PRE_ENCERRAMENTO_2026_2.gs` | Conferência somente leitura antes do próximo encerramento. |
+| Status público | `status.html` | Verificação pública da versão, atletas, imagens e links. |
+| Instruções | `instrucoes.html` | Orientações aos avaliadores. |
 | Auditor unificado | `auditar_repositorio.py` | Auditoria local e validação pública somente leitura. |
 
-## Rota oficial encerrada
+## Rota oficial reaberta
 
 ```text
-index.html → página pública de encerramento
-pagina_avaliacao.html → interface histórica de votação, fora da rota ativa
-APPS_SCRIPT_2026_2.gs → backend preservado e com coleta encerrada
+index.html → interface pública de votação
+APPS_SCRIPT_2026_2.gs → backend com coleta aberta
+AvaliacaoAtletas_2026_2 → dados existentes preservados e novas submissões válidas
 ```
 
-`index.html` e `pagina_encerramento.html` representam a página final. `pagina_avaliacao.html` não deve voltar a ser publicada como rota principal sem um procedimento formal e separado de reabertura.
+## Efeito sobre avaliadores e votos
+
+- as 24 submissões já finalizadas permanecem válidas;
+- o mesmo avaliador não pode votar novamente enquanto houver registro `Finalizado` em `Controle` para `2026_2`;
+- os rascunhos remanescentes permanecem disponíveis para seus respectivos avaliadores;
+- novas respostas são acrescentadas às existentes;
+- nenhuma linha de `Respostas`, `Controle`, `Submissoes` ou `Credenciais` deve ser apagada para reabrir;
+- o ranking existente permanece como snapshot e só deve ser recalculado no próximo encerramento oficial.
 
 ## Fonte oficial de atletas
 
-A lista utilizada durante a rodada veio exclusivamente da aba:
+A lista vem exclusivamente da aba:
 
 ```text
 Notas pelada
 ```
 
-Regras preservadas:
+Regras:
 
 - fotos no Drive não criam atletas;
 - atletas removidos da planilha-fonte deixam de aparecer;
@@ -91,9 +128,7 @@ Regras preservadas:
 
 ## Fotos e imagens de fundo
 
-As fotos vêm da pasta configurada em `DRIVE_FOTOS_FOLDER_ID`.
-
-Os três recursos visuais oficiais são:
+Os recursos visuais oficiais permanecem:
 
 | Uso | Arquivo | Thumbnail de validação |
 |---|---|---|
@@ -101,53 +136,31 @@ Os três recursos visuais oficiais são:
 | Fundo geral desktop | `background-avaliacao-atletas-2026-2.png` | `w2000` |
 | Fundo geral mobile | `background-avaliacao-atletas-2026-2-mobile-portrait.png` | `w1600` |
 
-O endpoint público de imagens permanece somente leitura:
+O endpoint público de imagens permanece somente leitura.
 
-```text
-?background=NOME_DO_ARQUIVO&size=TAMANHO
-```
+## Próximo encerramento
 
-## Abas preservadas no XLSX final
+Quando o novo prazo terminar:
 
-| Aba | Conteúdo |
-|---|---|
-| `Respostas` | 713 avaliações individuais registradas. |
-| `Submissoes` | 24 submissões finalizadas e seus identificadores idempotentes. |
-| `Credenciais` | Registro operacional das credenciais utilizadas. |
-| `Controle` | 24 finalizações válidas da rodada. |
-| `Rascunho` | Dois rascunhos remanescentes preservados como evidência. |
-| `Ranking` | Resultado final de 34 atletas. |
+1. executar a auditoria pré-encerramento;
+2. conferir submissões em processamento, respostas, controle e rascunhos;
+3. autorizar formalmente uma nova execução de `encerrarVotacao2026_2()`;
+4. recalcular o ranking e gerar o novo XLSX oficial pela função de encerramento;
+5. validar o estado `encerrada`;
+6. publicar novamente `pagina_encerramento.html` como `index.html`;
+7. registrar as novas contagens e o novo SHA-256 do XLSX.
 
-## Encerramento e validação
+## Restrições
 
-A função oficial usada no encerramento é:
-
-```javascript
-encerrarVotacao2026_2()
-```
-
-A validação pública pós-encerramento deve usar:
-
-```bash
-python auditar_repositorio.py publico --expected-state encerrada
-```
-
-A auditoria não autentica avaliadores, não envia votos e não altera dados.
-
-## Política de preservação
-
-- não executar novamente `encerrarVotacao2026_2()` após sucesso;
-- não executar `reabrirColeta2026_2()` sem novo diagnóstico e autorização formal;
-- não editar manualmente `Ranking`, `Respostas`, `Controle` ou `Submissoes`;
-- não substituir o XLSX oficial sem registrar nova auditoria e novo hash;
-- não alterar a rota pública para a página de votação;
-- manter o repositório privado e congelado para referência histórica;
-- usar a tag `v2026.2-final` como referência definitiva do código encerrado.
+- não apagar votos ou finalizações existentes;
+- não permitir segundo voto de avaliador já finalizado;
+- não executar `encerrarVotacao2026_2()` enquanto a nova janela estiver aberta;
+- não tratar o XLSX de 10/07/2026 como resultado definitivo após entrada de novos votos;
+- não criar tag final enquanto a coleta estiver aberta;
+- qualquer novo congelamento deve ocorrer somente depois do próximo encerramento validado.
 
 ## Publicação
 
 Mudanças apenas em HTML, Python ou documentação não exigem nova implantação do Apps Script.
 
-Mudanças em arquivos `.gs` exigiriam atualização do projeto Apps Script; no estado congelado, essas mudanças não devem ser realizadas.
-
-O histórico anterior ao encerramento permanece documentado em `CONTRATO_OPERACIONAL_2026_2.md` e `CHECKLIST_PUBLICACAO_2026_2.md`.
+A função `reabrirColeta2026_2()` já existe no backend publicado. Não é necessário alterar o arquivo `.gs`; basta executar a função administrativa no projeto correto e validar o estado antes de publicar a rota de votação.
