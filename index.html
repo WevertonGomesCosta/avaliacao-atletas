@@ -4,41 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/26bd.svg" />
-  <title>Avaliação Coletiva de Atletas — Encerrada</title>
+  <title>Avaliação Coletiva de Atletas — 2026.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body {
-      background-color: #f3f4f6;
-      font-family: 'Inter', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .closed-banner {
-      background:
-        linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
-        linear-gradient(135deg, #1d4ed8, #111827);
-      background-position: center;
-      background-size: cover;
-      background-repeat: no-repeat;
-    }
-
-    .loader {
-      border: 3px solid rgba(255, 255, 255, .35);
-      border-top: 3px solid #ffffff;
-      border-radius: 50%;
-      width: 18px;
-      height: 18px;
-      animation: spin 1s linear infinite;
-      display: inline-block;
-    }
-
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-
-    /* Tema Copa 2026 + Brasil — visual apenas; não altera regras de votação.
-       A foto do churrasco continua sendo aplicada por loadHeroBackground()/loadClosedBannerBackground(). */
     :root {
       --wc26-black:#05070b;
       --wc26-deep:#0b1220;
@@ -50,17 +18,55 @@
       --br-green:#009b3a;
       --br-yellow:#ffdf00;
       --br-blue:#002776;
-      --panel-glass:rgba(255,255,255,.80);
+      --panel-glass:rgba(255,255,255,.88);
+      --header-h:116px;
+      --draft-h:38px;
+      --filter-h:138px;
+      --chrome-offset:292px;
     }
+
+    * { box-sizing:border-box; }
+
+    html, body {
+      overflow-x:hidden;
+      scroll-behavior:smooth;
+    }
+
     body {
+      margin:0;
       background:
         radial-gradient(circle at 8% 6%, rgba(0,155,58,.14), transparent 24%),
         radial-gradient(circle at 92% 10%, rgba(0,39,118,.14), transparent 24%),
         radial-gradient(circle at 50% 100%, rgba(255,223,0,.18), transparent 34%),
         linear-gradient(135deg, rgba(0,155,58,.045) 0 22%, transparent 22% 35%, rgba(0,39,118,.04) 35% 55%, transparent 55% 68%, rgba(200,16,46,.035) 68% 100%),
         linear-gradient(180deg,#f8fafc 0%,#edf3f8 48%,#f8fbff 100%);
+      background-color:#f3f4f6;
       font-family:'Inter',sans-serif;
+      -webkit-tap-highlight-color:transparent;
     }
+
+    @media (max-width: 767px) {
+      body.mobile-page-bg-active {
+        position:relative;
+        min-height:100vh;
+        isolation:isolate;
+        background-image:none!important;
+        background-color:transparent!important;
+      }
+
+      body.mobile-page-bg-active::after {
+        content:"";
+        position:fixed;
+        inset:0;
+        z-index:-1;
+        pointer-events:none;
+        background-image:var(--mobile-page-bg-image);
+        background-position:center top;
+        background-size:cover;
+        background-repeat:no-repeat;
+      }
+    }
+
     body::before {
       content:"26";
       position:fixed;
@@ -75,6 +81,15 @@
       pointer-events:none;
       user-select:none;
     }
+
+    select, input, button {
+      font-size:16px;
+    }
+
+    button {
+      touch-action:manipulation;
+    }
+
     .hero,
     .closed-banner,
     .world-cup-hero {
@@ -91,6 +106,7 @@
       box-shadow:0 24px 70px rgba(5,7,11,.18);
       overflow:hidden;
     }
+
     .hero::before,
     .closed-banner::before,
     .world-cup-hero::before {
@@ -108,12 +124,16 @@
         radial-gradient(circle at 90% 18%, rgba(255,255,255,.15), transparent 16%);
       mix-blend-mode:screen;
     }
+
     .hero::after,
     .closed-banner::after,
-    .world-cup-hero::after {
+    .world-cup-hero::after,
+    .wc26-card-accent::before {
       content:"";
       position:absolute;
-      left:0; right:0; top:0;
+      left:0;
+      right:0;
+      top:0;
       height:8px;
       pointer-events:none;
       background:linear-gradient(90deg,
@@ -123,9 +143,12 @@
         var(--wc26-red) 50% 66%,
         var(--wc26-green) 66% 83%,
         var(--wc26-blue) 83% 100%);
-      border-radius:1rem 1rem 0 0;
     }
-    .hero > *, .closed-banner > *, .world-cup-hero > * { position:relative; z-index:1; }
+
+    .hero > *, .closed-banner > *, .world-cup-hero > * {
+      position:relative;
+      z-index:1;
+    }
 
     .wc26-hero-title {
       display:flex;
@@ -135,6 +158,7 @@
       gap:.9rem;
       margin-bottom:1rem;
     }
+
     .wc26-title-line {
       display:flex;
       align-items:center;
@@ -142,6 +166,7 @@
       gap:.8rem;
       flex-wrap:wrap;
     }
+
     .wc26-ball-mark {
       display:inline-flex;
       align-items:center;
@@ -155,6 +180,7 @@
         inset 0 0 0 3px rgba(255,223,0,.54),
         inset 0 -8px 18px rgba(5,7,11,.12);
     }
+
     .wc26-title-kicker {
       display:block;
       margin-bottom:.18rem;
@@ -165,6 +191,7 @@
       text-transform:uppercase;
       text-shadow:0 2px 8px rgba(0,0,0,.38);
     }
+
     .wc26-crest {
       display:inline-flex;
       flex-direction:column;
@@ -182,8 +209,19 @@
       box-shadow:0 18px 44px rgba(0,0,0,.32);
       transform:translateY(.1rem);
     }
-    .wc26-crest strong { font-size:1.55rem; line-height:1; font-weight:1000; letter-spacing:-.08em; }
-    .wc26-crest span { font-size:1.15rem; line-height:1; margin-top:.18rem; }
+
+    .wc26-crest strong {
+      font-size:1.55rem;
+      line-height:1;
+      font-weight:1000;
+      letter-spacing:-.08em;
+    }
+
+    .wc26-crest span {
+      font-size:1.15rem;
+      line-height:1;
+      margin-top:.18rem;
+    }
 
     .world-cup-badge,
     .brasil-badge,
@@ -201,22 +239,25 @@
       box-shadow:0 6px 18px rgba(0,0,0,.22);
       backdrop-filter:blur(5px);
     }
+
     .world-cup-badge {
       border:1px solid rgba(214,162,41,.65);
       background:rgba(5,7,11,.52);
       color:#fefce8;
     }
+
     .brasil-badge {
       border:1px solid rgba(255,223,0,.72);
       background:linear-gradient(135deg, rgba(0,155,58,.88), rgba(0,39,118,.88));
       color:#fff;
     }
+
     .hexa-badge {
       border:1px solid rgba(255,223,0,.72);
       background:rgba(255,223,0,.92);
       color:#102036;
     }
-    .badge-row,
+
     .hero-badge-row {
       display:flex;
       align-items:center;
@@ -225,6 +266,7 @@
       gap:.55rem;
       margin:.2rem auto .35rem;
     }
+
     .wc26-wave {
       width:min(420px, 88%);
       height:12px;
@@ -232,16 +274,10 @@
       border-radius:999px;
       overflow:hidden;
       display:flex;
-      box-shadow:0 8px 22px rgba(0,0,0,.25);
-      background:#fff;
-      padding:2px;
+      box-shadow:0 8px 18px rgba(0,0,0,.22);
     }
-    .wc26-wave span {
-      flex:1;
-      border-radius:999px;
-      transform:skewX(-16deg);
-      margin:0 1px;
-    }
+
+    .wc26-wave span { flex:1; }
     .wc26-wave .brgreen { background:var(--br-green); }
     .wc26-wave .yellow { background:var(--br-yellow); }
     .wc26-wave .brblue { background:var(--br-blue); }
@@ -249,35 +285,215 @@
     .wc26-wave .green { background:var(--wc26-green); }
     .wc26-wave .blue { background:var(--wc26-blue); }
 
-    /* Fundo da etapa de votação */
-    #listWrapper {
-      position:relative;
-      margin-top:.25rem;
-      padding:1rem;
-      border-radius:1.75rem;
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.54), rgba(255,255,255,.72)),
-        radial-gradient(circle at 12% 12%, rgba(0,155,58,.11), transparent 18%),
-        radial-gradient(circle at 86% 12%, rgba(0,39,118,.10), transparent 20%),
-        radial-gradient(circle at 50% 90%, rgba(255,223,0,.12), transparent 22%),
-        linear-gradient(135deg, rgba(0,155,58,.05), transparent 32%, rgba(0,39,118,.04) 60%, transparent 80%);
-      box-shadow:0 16px 40px rgba(15,23,42,.08);
-      overflow:hidden;
+    .athlete-photo {
+      width:56px;
+      height:56px;
+      object-fit:cover;
+      border-radius:50%;
+      border:2px solid #e5e7eb;
+      background:#fff;
+      cursor:pointer;
+      transition:transform .15s ease, box-shadow .15s ease;
     }
-    #listWrapper::before {
-      content:"";
-      position:absolute;
-      inset:0;
+
+    .athlete-photo:hover {
+      transform:scale(1.06);
+      box-shadow:0 4px 12px rgba(0,0,0,.18);
+    }
+
+    .athlete-photo-expanded {
+      max-width:min(92vw, 520px);
+      max-height:70vh;
+      object-fit:contain;
+      border-radius:22px;
+      background:#111827;
+    }
+
+    .athlete-photo-header {
+      width:42px;
+      height:42px;
+      object-fit:cover;
+      border-radius:50%;
+      border:2px solid rgba(255,255,255,.8);
+      background:#fff;
+    }
+
+    .athlete-photo-large {
+      width:112px;
+      height:112px;
+      object-fit:cover;
+      border-radius:50%;
+      border:4px solid var(--br-yellow);
+      background:#fff;
+      margin:0 auto;
+    }
+
+    .slider-custom {
+      -webkit-appearance:none;
+      appearance:none;
+      width:100%;
+      height:12px;
+      background:#d1d5db;
+      border-radius:10px;
+      outline:none;
+      margin:14px 0;
+    }
+
+    .slider-custom::-webkit-slider-thumb {
+      -webkit-appearance:none;
+      appearance:none;
+      width:28px;
+      height:28px;
+      background:var(--wc26-blue);
+      cursor:pointer;
+      border-radius:50%;
+      border:3px solid white;
+      box-shadow:0 2px 4px rgba(0,0,0,.2);
+    }
+
+    .slider-custom::-moz-range-thumb {
+      width:28px;
+      height:28px;
+      background:var(--wc26-blue);
+      cursor:pointer;
+      border-radius:50%;
+      border:3px solid white;
+      box-shadow:0 2px 4px rgba(0,0,0,.2);
+    }
+
+    .pos-btn {
+      flex:1;
+      padding:7px 4px;
+      border:2px solid #e5e7eb;
+      border-radius:10px;
+      font-size:11px;
+      font-weight:800;
+      color:#6b7280;
+      background:#f9fafb;
+      cursor:pointer;
+      text-align:center;
+      transition:all .15s;
+      user-select:none;
+    }
+
+    .pos-btn:active { transform:scale(.95); }
+    .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
+    .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
+    .pos-btn.selected-A { border-color:#ef4444; background:#fef2f2; color:#b91c1c; }
+    .pos-btn.selected-G { border-color:#0f766e; background:#ecfdf5; color:#0f766e; }
+
+    .loader {
+      border:3px solid #f3f3f3;
+      border-top:3px solid #2563eb;
+      border-radius:50%;
+      width:20px;
+      height:20px;
+      animation:spin 1s linear infinite;
+      display:inline-block;
+    }
+
+    @keyframes spin {
+      0%{transform:rotate(0deg)}
+      100%{transform:rotate(360deg)}
+    }
+
+    @keyframes flashRed {
+      0%,100%{border-color:transparent;background-color:#fff}
+      30%,70%{border-color:#ef4444!important;background-color:#fef2f2!important}
+    }
+
+    .card-error { animation:flashRed .8s ease 2; }
+
+    #toastContainer {
+      position:fixed;
+      bottom:80px;
+      left:50%;
+      transform:translateX(-50%);
+      z-index:200;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:8px;
       pointer-events:none;
-      opacity:.32;
-      background:
-        linear-gradient(90deg, transparent 49.75%, rgba(255,255,255,.95) 50%, transparent 50.25%),
-        radial-gradient(circle at 50% 50%, transparent 0 9.5%, rgba(255,255,255,.92) 9.8% 10.15%, transparent 10.45%),
-        linear-gradient(0deg, transparent 4%, rgba(255,255,255,.75) 4.2% 4.45%, transparent 4.7% 95.3%, rgba(255,255,255,.75) 95.55% 95.8%, transparent 96%);
-      border-radius:inherit;
-      mix-blend-mode:screen;
+      width:90%;
+      max-width:380px;
     }
-    #listWrapper > * { position:relative; z-index:1; }
+
+    .toast {
+      width:100%;
+      padding:12px 18px;
+      border-radius:14px;
+      font-size:13px;
+      font-weight:800;
+      box-shadow:0 4px 16px rgba(0,0,0,.25);
+      text-align:center;
+    }
+
+    .toast-info{background:#1f2937;color:white}
+    .toast-success{background:#059669;color:white}
+    .toast-error{background:#dc2626;color:white}
+    .toast-warning{background:#d97706;color:white}
+
+    .no-scrollbar::-webkit-scrollbar { display:none; }
+    .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+
+    .wc26-card-accent {
+      position:relative;
+      overflow:hidden;
+      border-top:4px solid transparent!important;
+      border-image:linear-gradient(90deg,var(--br-green),var(--br-yellow),var(--br-blue)) 1!important;
+    }
+
+    .wc26-voting-panel {
+      background:rgba(255,255,255,.98);
+      backdrop-filter:blur(12px);
+      -webkit-backdrop-filter:blur(12px);
+      box-shadow:0 12px 28px rgba(15,23,42,.16);
+    }
+
+    #evaluatorHeader {
+      position:fixed;
+      top:0;
+      left:0;
+      right:0;
+      z-index:70;
+    }
+
+    #draftBar {
+      position:fixed;
+      top:var(--header-h);
+      left:0;
+      right:0;
+      z-index:65;
+      background:#fffbeb;
+      border-bottom:2px solid #fde68a;
+      box-shadow:0 8px 18px rgba(146,64,14,.10);
+    }
+
+    #filterWrapper {
+      position:relative;
+      z-index:2;
+      width:100%;
+      margin:0 0 1rem;
+    }
+
+    #filterWrapper > .filter-inner {
+      width:100%;
+      max-width:100%;
+    }
+
+    #athleteFilterBar {
+      background:#fff!important;
+      border:1px solid rgba(229,231,235,.95)!important;
+      margin:0!important;
+    }
+
+    #listWrapper {
+      padding-top:calc(var(--header-h) + var(--draft-h) + 18px);
+      margin-top:0;
+      overflow:visible;
+    }
+
     #playersSection,
     #goalkeepersSection {
       background:var(--panel-glass);
@@ -286,28 +502,27 @@
       padding:1rem;
       box-shadow:0 10px 25px rgba(15,23,42,.06);
       backdrop-filter:blur(6px);
+      position:relative;
+      z-index:1;
     }
-    .wc26-card-accent {
-      border-top:4px solid transparent!important;
-      border-image:linear-gradient(90deg,var(--br-green),var(--br-yellow),var(--br-blue)) 1!important;
-    }
-    .wc26-voting-panel {
-      background:rgba(255,255,255,.88);
-      backdrop-filter:blur(8px);
-      box-shadow:0 14px 28px rgba(15,23,42,.08);
-    }
+
     .athlete-card {
       background:
         linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.96)),
         radial-gradient(circle at top right, rgba(255,223,0,.10), transparent 24%);
       box-shadow:0 10px 24px rgba(15,23,42,.06);
       transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+      position:relative;
+      z-index:1;
+      scroll-margin-top:calc(var(--chrome-offset) + 16px);
     }
+
     .athlete-card:hover {
       transform:translateY(-2px);
       box-shadow:0 18px 34px rgba(15,23,42,.10);
       border-color:rgba(255,223,0,.38);
     }
+
     .card-evaluated {
       border:2px solid #10b981!important;
       background:
@@ -330,388 +545,1941 @@
     .bg-green-400 { background-color:var(--br-yellow)!important; }
     .hover\:bg-green-300:hover { background-color:#fde047!important; }
     .text-blue-900 { color:#07111f!important; }
-    .slider-custom::-webkit-slider-thumb { background:var(--wc26-blue)!important; }
-    .athlete-photo-large { border-color:var(--br-yellow)!important; }
-  </style>
 
-  <!-- WC26_GLOBAL_BACKGROUND_STYLE:start -->
-  <style id="wc26-global-background-style">
-    html {
-      min-height:100%;
-      background-color:#f3f4f6;
-    }
-
-    body.wc26-global-background {
-      min-height:100vh;
-      background-color:#f3f4f6!important;
-      background-repeat:no-repeat!important;
+    @media (min-width:768px) {
+      #filterWrapper {
+        margin-bottom:1rem;
+      }
     }
 
     @media (max-width:767px) {
-      body.wc26-global-background {
-        position:relative;
-        isolation:isolate;
-        background-image:none!important;
-        background-color:transparent!important;
+      :root {
+        --header-h:106px;
+        --draft-h:36px;
+        --filter-h:128px;
+      }
+
+      body {
         background-attachment:scroll!important;
       }
 
-      body.wc26-global-background::after {
-        content:"";
-        position:fixed;
-        inset:0;
-        z-index:-1;
-        pointer-events:none;
-        background-image:var(--wc26-mobile-page-bg-image);
+      body.mobile-bg-fallback {
+        background:
+          radial-gradient(circle at 20% 0%, rgba(255,223,0,.28), transparent 34%),
+          radial-gradient(circle at 100% 20%, rgba(0,94,184,.22), transparent 38%),
+          linear-gradient(160deg, rgba(0,155,58,.18), transparent 34%),
+          linear-gradient(180deg,#f8fafc 0%,#eef6f1 52%,#f8fbff 100%)!important;
+      }
+
+      .hero {
+        min-height:520px;
         background-position:center top;
-        background-size:cover;
+        background-size:contain;
         background-repeat:no-repeat;
+        background-color:#06101e;
+      }
+
+      .hero::before,
+      .closed-banner::before,
+      .world-cup-hero::before {
+        opacity:.18;
+      }
+
+      .world-cup-badge,
+      .brasil-badge,
+      .hexa-badge {
+        font-size:.62rem;
+        padding:.34rem .62rem;
+      }
+
+      .wc26-crest {
+        width:3.45rem;
+        min-width:3.45rem;
+        height:4.2rem;
+      }
+
+      .wc26-crest strong { font-size:1.25rem; }
+      .wc26-ball-mark { width:3rem; height:3rem; }
+
+      #filterWrapper {
+        width:100%;
+        max-width:100%;
+        margin-bottom:.75rem;
+      }
+
+      #filterWrapper > .filter-inner {
+        width:100%;
+        max-width:100%;
+      }
+
+      #athleteFilterBar {
+        width:100%;
+        max-width:100%;
+        border-radius:1rem!important;
+        padding:.55rem!important;
+      }
+
+      #athleteFilterBar input {
+        min-height:40px;
+        font-size:13px!important;
+        line-height:1.1;
+        padding:.55rem .7rem!important;
+        border-width:1px!important;
+      }
+
+      #athleteFilterBar > div.mt-3 {
+        display:flex!important;
+        flex-wrap:nowrap!important;
+        gap:.4rem!important;
+        margin-top:.5rem!important;
+        overflow-x:auto!important;
+        padding-bottom:.1rem!important;
+        scroll-snap-type:x proximity;
+      }
+
+      #athleteFilterBar .filter-btn {
+        flex:0 0 auto;
+        width:auto;
+        min-width:max-content;
+        justify-content:center;
+        padding:.45rem .7rem!important;
+        font-size:9px!important;
+        line-height:1;
+        scroll-snap-align:start;
+      }
+
+      #athleteFilterBar .filter-btn[data-filter="TODOS"] {
+        grid-column:auto;
+      }
+
+      #athleteFilterBar p {
+        display:none!important;
+      }
+
+      #playersSection,
+      #goalkeepersSection {
+        padding:.75rem;
+      }
+
+      .athlete-card:hover {
+        transform:none;
       }
     }
 
-    @media (min-width:768px) {
-      body.wc26-global-background {
-        background-attachment:fixed!important;
+    /* Ajuste visual: maior presença do background sem perder legibilidade */
+    #playersSection,
+    #goalkeepersSection {
+      background:rgba(255,255,255,.46)!important;
+      border:1px solid rgba(255,255,255,.52)!important;
+      box-shadow:0 16px 34px rgba(15,23,42,.10)!important;
+      backdrop-filter:blur(8px) saturate(1.16)!important;
+      -webkit-backdrop-filter:blur(8px) saturate(1.16)!important;
+    }
+
+    #playersList,
+    #goalkeepersList {
+      gap:1.75rem!important;
+    }
+
+    .athlete-card {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.72), rgba(248,250,252,.58)),
+        radial-gradient(circle at top right, rgba(255,223,0,.16), transparent 28%)!important;
+      border-color:rgba(255,255,255,.58)!important;
+      box-shadow:
+        0 16px 34px rgba(15,23,42,.12),
+        inset 0 1px 0 rgba(255,255,255,.52)!important;
+      backdrop-filter:blur(10px) saturate(1.16)!important;
+      -webkit-backdrop-filter:blur(10px) saturate(1.16)!important;
+    }
+
+    .card-evaluated {
+      background:
+        linear-gradient(180deg, rgba(236,253,245,.72), rgba(240,253,250,.56)),
+        radial-gradient(circle at top right, rgba(255,223,0,.18), transparent 28%)!important;
+      border-color:rgba(16,185,129,.72)!important;
+      box-shadow:
+        0 16px 34px rgba(16,185,129,.16),
+        inset 0 1px 0 rgba(255,255,255,.50)!important;
+    }
+
+    .athlete-card .bg-gray-50,
+    .athlete-card .bg-white,
+    .athlete-card .rounded-2xl.bg-gray-50,
+    .athlete-card .rounded-3xl.bg-gray-50 {
+      background:rgba(255,255,255,.58)!important;
+      border-color:rgba(255,255,255,.46)!important;
+      backdrop-filter:blur(6px)!important;
+      -webkit-backdrop-filter:blur(6px)!important;
+    }
+
+    .athlete-card input[type="range"],
+    .athlete-card .slider-custom {
+      background:rgba(209,213,219,.72)!important;
+    }
+
+    @media (max-width:767px) {
+      body {
+        background-color:#f3f4f6!important;
+      }
+
+      #playersSection,
+      #goalkeepersSection {
+        background:rgba(255,255,255,.34)!important;
+        padding:.65rem!important;
+      }
+
+      #playersList,
+      #goalkeepersList {
+        gap:1.55rem!important;
+      }
+
+      .athlete-card {
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.66), rgba(248,250,252,.50)),
+          radial-gradient(circle at top right, rgba(255,223,0,.18), transparent 30%)!important;
+        border-color:rgba(255,255,255,.54)!important;
+      }
+
+      .card-evaluated {
+        background:
+          linear-gradient(180deg, rgba(236,253,245,.66), rgba(240,253,250,.48)),
+          radial-gradient(circle at top right, rgba(255,223,0,.20), transparent 30%)!important;
+      }
+
+      .athlete-card .bg-gray-50,
+      .athlete-card .bg-white,
+      .athlete-card .rounded-2xl.bg-gray-50,
+      .athlete-card .rounded-3xl.bg-gray-50 {
+        background:rgba(255,255,255,.50)!important;
       }
     }
+
+
+
+    /* Chrome fixo da votação: não cobre modais, envio nem encerramento. */
+    #evaluatorHeader,
+    #draftBar,
+    #filterWrapper {
+      transition:opacity .15s ease, visibility .15s ease;
+    }
+
+    #step2.voting-chrome-suspended #evaluatorHeader,
+    #step2.voting-chrome-suspended #draftBar,
+    #step2.voting-chrome-suspended #filterWrapper {
+      opacity:0;
+      visibility:hidden;
+      pointer-events:none;
+    }
+
   </style>
-  <!-- WC26_GLOBAL_BACKGROUND_STYLE:end -->
 </head>
-<body class="p-4 md:p-8 pb-10">
-  <main class="max-w-4xl mx-auto">
-    <section class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden">
-      <div class="mb-4 text-5xl">⚽</div>
-      <h1 class="text-2xl md:text-3xl font-black text-white mb-3">⚽ ⚽ Período de avaliação encerrado</h1>
-      <div class="mb-4"><span class="world-cup-badge">⚽ Copa 2026</span> <span class="brasil-badge">🇧🇷 Brasil</span><div class="brasil-row" aria-hidden="true"><span class="brasil-chip">⭐ Rumo ao hexa</span><span class="brasil-chip"></span></div><div class="wc26-wave" aria-hidden="true"><span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span></div></div>
-      <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
-        Obrigado a todos que participaram! O prazo para envio de notas foi finalizado e o formulário não está mais disponível.
-      </p>
+<body class="p-4 md:p-8 pb-28">
+  <div id="toastContainer"></div>
 
-      <div class="mt-8 grid gap-4 max-w-2xl mx-auto text-left">
-        <div class="rounded-2xl bg-emerald-500/20 border border-emerald-300/50 p-4">
-          <h2 class="font-extrabold text-emerald-100 mb-1">✅ Coleta concluída</h2>
-          <p class="text-sm text-gray-100">As avaliações recebidas já estão registradas para consolidação dos resultados.</p>
+  <main id="app" class="max-w-4xl mx-auto">
+    <section id="step1" class="hero rounded-2xl shadow-xl p-8 text-center border border-gray-100 overflow-hidden">
+      <div class="wc26-hero-title">
+        <div class="wc26-title-line">
+          <span class="wc26-ball-mark text-3xl leading-none" aria-hidden="true">⚽</span>
+          <div>
+            <span class="wc26-title-kicker">Copa do Mundo 2026</span>
+            <h1 class="text-2xl md:text-3xl font-black text-white">Painel de Avaliação — 2026.2</h1>
+          </div>
+          <div class="wc26-crest" aria-hidden="true"><strong>26</strong><span>🏆</span></div>
         </div>
-
-        <div class="rounded-2xl bg-blue-500/20 border border-blue-300/50 p-4">
-          <h2 class="font-extrabold text-blue-100 mb-1">📊 Próxima etapa</h2>
-          <p class="text-sm text-gray-100">Em breve será divulgada a análise final com os rankings e comparativos.</p>
+        <div class="hero-badge-row">
+          <span class="world-cup-badge">⚽ Copa 2026</span>
+          <span class="brasil-badge">🇧🇷 Brasil</span>
+          <span class="hexa-badge">⭐ Rumo ao hexa</span>
+        </div>
+        <div class="wc26-wave" aria-hidden="true">
+          <span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span>
         </div>
       </div>
 
-      <p id="backgroundStatus" class="mt-6 text-[11px] font-bold text-blue-100/80">
-        <span class="loader align-middle mr-2"></span>Carregando imagem de fundo...
-      </p>
+      <p class="text-gray-200 mb-6 text-sm md:text-base">Atualização coletiva das notas dos atletas</p>
+
+      <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
+        Sistema indisponível no momento. Entre em contato com o responsável pela avaliação.
+      </div>
+
+      <div class="max-w-sm mx-auto mb-4">
+        <select id="evaluatorName" class="w-full rounded-2xl border-2 border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow">
+          <option value="">Carregando atletas...</option>
+        </select>
+      </div>
+
+      <button id="enterBtn" onclick="confirmIdentity()" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
+        <span>⚽</span><span id="enterBtnText">ENTRAR EM CAMPO</span>
+      </button>
+
+      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100"></p>
     </section>
+
+    <section id="step2" class="hidden">
+      <div id="evaluatorHeader" class="bg-blue-600 shadow-lg border-b border-blue-700">
+        <div class="max-w-4xl mx-auto p-3 md:p-4">
+          <div class="flex justify-between items-center text-white mb-3 gap-3">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <img id="headerEvaluatorPhoto" src="" class="athlete-photo-header flex-shrink-0" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(currentEvaluator)">
+              <div class="overflow-hidden">
+                <h2 class="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-none mb-0.5">Avaliador</h2>
+                <p id="displayEvaluator" class="font-black text-sm truncate leading-none"></p>
+                <p id="voterCount" class="text-[9px] text-blue-200 font-bold mt-0.5 hidden"></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <a href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank" class="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black px-3 py-2 rounded-xl transition active:scale-90 flex items-center gap-1 border border-white/20">
+                📖 <span class="hidden sm:inline">Instruções</span>
+              </a>
+              <button onclick="preSubmitCheck()" id="submitBtnHeader" class="hidden bg-green-400 text-blue-900 px-4 py-2.5 rounded-xl font-black hover:bg-green-300 transition active:scale-90 text-[10px] uppercase shadow-md">
+                ENVIAR AGORA
+              </button>
+            </div>
+          </div>
+          <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
+            <div id="progressBar" class="bg-green-400 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-blue-100 mt-1.5 font-bold uppercase">
+            <span id="motivationalMessage">Aquecendo...</span>
+            <span id="progressText">0 / 0 CONCLUÍDOS</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="draftBar" class="hidden">
+        <div class="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
+          <span id="draftStatus" class="text-amber-700 text-[11px] font-bold">Rascunho ativo</span>
+        </div>
+      </div>
+
+      <div id="listWrapper" class="pt-0 md:pt-0">
+        <div id="filterWrapper" class="mb-4">
+          <div class="filter-inner max-w-4xl mx-auto">
+            <div id="athleteFilterBar" class="wc26-card-accent wc26-voting-panel rounded-2xl bg-white p-3 shadow border border-gray-100">
+              <input id="searchAthlete" oninput="filterAthletes()" type="text" placeholder="Buscar atleta..." class="w-full rounded-xl border-2 border-gray-200 p-3 text-sm font-semibold outline-none focus:border-blue-500">
+              <div class="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                <button class="filter-btn rounded-full bg-blue-600 text-white px-5 py-2 text-[10px] font-black whitespace-nowrap" data-filter="TODOS" onclick="setFilter('TODOS')">📋 TODOS</button>
+                <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="D" onclick="setFilter('D')">🛡️ DEFESA</button>
+                <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="M" onclick="setFilter('M')">🧠 MEIO</button>
+                <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="A" onclick="setFilter('A')">⚡ ATAQUE</button>
+                <button class="filter-btn rounded-full bg-white text-gray-500 px-5 py-2 text-[10px] font-black border whitespace-nowrap" data-filter="G" onclick="setFilter('G')">🧤 GOLEIROS</button>
+              </div>
+              <p class="mt-2 text-[11px] text-gray-400 text-center">Os filtros por posição só exibem atletas após a posição ser definida pelo avaliador.</p>
+            </div>
+          </div>
+        </div>
+        <div id="defaultBanner" class="wc26-card-accent hidden mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          As notas que você registrou na primeira avaliação foram carregadas como ponto de partida.
+        </div>
+
+        <section id="playersSection" class="mb-8">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-gray-800">Jogadores de linha</h2>
+              <p id="playersCount" class="text-[11px] text-gray-400 font-bold"></p>
+            </div>
+            <span class="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-black text-blue-700">DEF · MEIA · ATA</span>
+          </div>
+          <div id="playersList" class="grid gap-4"></div>
+        </section>
+
+        <section id="goalkeepersSection" class="mb-8">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-gray-800">Goleiros</h2>
+              <p id="goalkeepersCount" class="text-[11px] text-gray-400 font-bold"></p>
+            </div>
+            <span class="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-700">GOL</span>
+          </div>
+          <div id="goalkeepersList" class="grid gap-4"></div>
+        </section>
+
+        <div class="mt-10 mb-24 text-center space-y-3">
+          <button onclick="saveDraftManual()" id="saveDraftBtn" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-900 font-black py-4 rounded-2xl shadow-md transition active:scale-95 text-sm uppercase flex items-center justify-center gap-2">
+            💾 Salvar rascunho
+          </button>
+          <button onclick="preSubmitCheck()" id="submitBtnFooter" class="w-full bg-blue-600 text-white font-black py-6 rounded-3xl shadow-xl hover:bg-blue-700 transition active:scale-95 text-lg uppercase flex items-center justify-center gap-3">
+            <span id="footerBtnIcon">📋</span> <span id="footerBtnText">Finalizar avaliação</span>
+          </button>
+          <p class="text-gray-400 text-xs mt-2 uppercase font-bold tracking-widest">Verifique se avaliou todos antes de enviar</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="step3" class="hidden wc26-card-accent rounded-3xl bg-white/95 shadow-2xl p-5 md:p-8 text-center mt-8 border border-white/80 backdrop-blur">
+    <div class="text-5xl mb-3">🏆</div>
+    <h1 class="text-2xl md:text-3xl font-black text-gray-800 mb-2">Obrigado por finalizar sua avaliação!</h1>
+    <p class="text-gray-600 text-sm md:text-base">Suas notas foram registradas para a rodada 2026.2.</p>
+
+    <p class="mt-5 text-xs md:text-sm font-bold text-gray-500">Escolha um vídeo para continuar no clima da Seleção:</p>
+    <div id="finalVideoButtons" class="mt-4 grid gap-3"></div>
+  </section>
   </main>
 
-  <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-    const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+  <button id="backToTop" onclick="window.scrollTo(0,0)" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl opacity-0 transition-opacity duration-300 z-30" aria-label="Voltar ao topo">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+    </svg>
+  </button>
+
+  <a id="instrBtn" href="https://wevertongomescosta.github.io/avaliacao-atletas/instrucoes" target="_blank" class="hidden fixed bottom-6 left-5 z-30 rounded-full border-2 border-gray-200 bg-white/95 px-4 py-3 text-xs font-black text-gray-700 shadow-xl backdrop-blur transition active:scale-95">
+    📖 Instruções
+  </a>
+
+  <div id="identityModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-blue-50">
+      <div class="mb-5">
+        <img id="confirmPhoto" src="" class="athlete-photo-large" onerror="this.onerror=null; this.src=DEFAULT_FOTO + encodeURIComponent(document.getElementById('confirmName').innerText || 'atleta')">
+      </div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">Confirmar avaliador</h3>
+      <p class="text-gray-500 mb-4 text-sm leading-relaxed">
+        Você está entrando para votar como <span id="confirmName" class="font-black text-blue-600"></span>?
+      </p>
+
+      <div id="credentialBox" class="text-left mb-5">
+        <p id="credentialModeText" class="text-xs font-bold text-gray-600 mb-2 text-center"></p>
+        <input id="accessCode" type="password" class="w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Código de acesso">
+        <input id="accessCodeConfirm" type="password" class="hidden mt-3 w-full rounded-2xl border-2 border-gray-200 p-4 text-center font-bold text-gray-700 outline-none focus:border-blue-500" placeholder="Confirmar código de acesso">
+        <p id="accessCodeHint" class="text-[11px] text-gray-400 mt-2 text-center leading-relaxed"></p>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button id="btnConfirmIdentity" onclick="startConfirmedIdentity()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2">
+          <span id="btnConfirmIdentityText">Continuar</span>
+        </button>
+        <button onclick="closeIdentityModal()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
+          Escolher outro nome
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="draftChoiceModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">💾</div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">Rascunho encontrado</h3>
+      <p id="draftChoiceText" class="text-gray-500 mb-6 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="continueWithDraft()" class="w-full bg-amber-400 text-amber-900 font-black py-4 rounded-2xl hover:bg-amber-500 transition active:scale-95">
+          Continuar rascunho
+        </button>
+        <button id="startWithoutDraftBtn" onclick="startWithoutDraft()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Iniciar nova avaliação
+        </button>
+        <button onclick="cancelDraftChoice()" class="w-full bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition">
+          Escolher outro nome
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="zeroWarningModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-amber-100">
+      <div class="text-6xl mb-4">🚩</div>
+      <h3 class="text-xl font-black text-gray-800 mb-2">Avaliação incompleta</h3>
+      <p id="zeroWarningText" class="text-gray-500 mb-7 text-sm leading-relaxed"></p>
+      <div class="flex flex-col gap-3">
+        <button onclick="closeZeroModal()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl hover:bg-blue-700 transition active:scale-95">
+          Voltar para completar
+        </button>
+        <button onclick="sendIncompleteAnyway()" class="w-full bg-gray-100 text-gray-600 font-black py-4 rounded-2xl hover:bg-gray-200 transition active:scale-95">
+          Enviar incompleto mesmo assim
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="summaryModal" class="hidden fixed inset-0 bg-black/60 z-[90] p-4 items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
+      <div class="p-5 border-b">
+        <h2 class="font-black text-gray-800 text-lg">Revisar antes de enviar</h2>
+        <p id="summarySubtitle" class="text-xs text-gray-500 font-bold"></p>
+      </div>
+      <div id="summaryList" class="p-4 overflow-y-auto grid gap-2 text-sm"></div>
+      <div class="p-4 border-t grid grid-cols-2 gap-3">
+        <button onclick="closeSummaryModal()" class="rounded-2xl bg-gray-100 text-gray-700 py-3 font-black">Voltar</button>
+        <button onclick="executeSubmit()" class="rounded-2xl bg-green-500 text-white py-3 font-black">Confirmar e enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="photoModal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4 bg-black/80" onclick="closePhotoModal()" role="dialog" aria-modal="true" aria-labelledby="photoModalName">
+    <div class="w-full max-w-xl rounded-3xl bg-white p-4 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-gray-400">Foto do atleta</p>
+          <h3 id="photoModalName" class="text-lg font-black text-gray-800"></h3>
+        </div>
+        <button id="photoModalCloseBtn" onclick="closePhotoModal()" class="rounded-full bg-gray-100 px-4 py-2 text-xs font-black text-gray-600 hover:bg-gray-200" type="button">Fechar</button>
+      </div>
+      <div class="flex justify-center rounded-2xl bg-gray-900 p-3">
+        <img id="photoModalImg" src="" alt="" class="athlete-photo-expanded" onerror="this.onerror=null; this.src=fallbackPhoto(document.getElementById('photoModalName').innerText || 'atleta')">
+      </div>
+      <p class="mt-3 text-center text-[11px] font-bold text-gray-400">Toque fora da imagem ou use “Fechar” para voltar à avaliação.</p>
+    </div>
+  </div>
+
+  <div id="sendingOverlay" class="hidden fixed inset-0 bg-black/70 z-[100] items-center justify-center text-white text-center p-6">
+    <div>
+      <div class="loader mb-4" style="width:42px;height:42px;border-width:5px"></div>
+      <p id="sendingStatus" class="font-black text-lg">Salvando avaliação...</p>
+    </div>
+  </div>
+
+<script>
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
+  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
+  const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
-  let closedBannerBackgroundLoadSequence = 0;
-  let closedBannerLastMobileMode = window.matchMedia('(max-width: 767px)').matches;
+  const PANEL_BACKGROUND_MOBILE_FILE = 'churrasco-2025-07.jpg';
+  const DEFAULT_FOTO = 'https://api.dicebear.com/7.x/initials/svg?seed=';
+  const POS_LABEL = { D:'DEF', M:'MEIA', A:'ATA', G:'GOL' };
+  const POS_ICON = { D:'🛡️', M:'🧠', A:'⚡', G:'🧤' };
+  const FINAL_VIDEOS = Object.freeze([
+    { id:'3BkMmOz77Xk', title:'Porque aqui não é só futebol, é BRASIL!' },
+    { id:'QP8HS2o04cU', title:'O vídeo que vai reacender sua esperança no hexa! O Brasil nunca deixou de ser o país do futebol!' },
+    { id:'W18jemNJMkA', title:'Seleção chegou! A música para embalar a luta pelo hexa!' }
+  ]);
 
-    function apiGet(params) {
-      return new Promise((resolve, reject) => {
-        const callbackName = 'jsonpEncerramento_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-        const separator = params && params.length ? '&' : '';
-        const url = APPS_SCRIPT_URL + '?' + params + separator + 'callback=' + encodeURIComponent(callbackName);
-        const script = document.createElement('script');
-        const timeout = setTimeout(() => {
-          cleanup();
-          reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
-        }, 12000);
+  let atletas = [];
+  let currentEvaluator = '';
+  let currentFilter = 'TODOS';
+  let draftSaveTimer = null;
+  let draftSaveInFlight = null;
+  let draftRetryTimer = null;
+  let draftConsecutiveFailures = 0;
+  let draftAutoSavePaused = false;
+  const DRAFT_RETRY_DELAYS_MS = [5000, 15000, 45000, 120000];
+  let lastDraftSavedAt = null;
+  let finalSubmissionInProgress = false;
+  let activeSubmissionId = '';
+  let lastDraftHash = '';
+  let hasUnsavedChanges = false;
+  let sessionToken = '';
+  let credentialExists = false;
+  let pendingDraftState = null;
+  let pendingDraftSavedAt = null;
+  let pendingDraftEvaluator = '';
+  let lastMobileMode = window.matchMedia('(max-width: 767px)').matches;
+  let pageBackgroundLoadSequence = 0;
 
-        function cleanup() {
-          clearTimeout(timeout);
-          if (script.parentNode) script.parentNode.removeChild(script);
-          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-        }
+  const sel = document.getElementById('evaluatorName');
 
-        window[callbackName] = data => {
-          cleanup();
-          resolve(data || {});
-        };
+  function isConfigured() { return APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('COLE_AQUI'); }
+  function isMobileViewport() { return window.matchMedia('(max-width: 767px)').matches; }
+  function fallbackPhoto(nome) { return DEFAULT_FOTO + encodeURIComponent(nome || 'atleta'); }
+  function athletePhoto(nome) {
+    const a = atletas.find(x => x.nome === nome);
+    return (a && a.fotoUrl) ? a.fotoUrl : fallbackPhoto(nome);
+  }
+  function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G'; }
+  function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, score(v))); }
+  function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
-        script.onerror = () => {
-          cleanup();
-          reject(new Error('Falha ao consultar o Apps Script.'));
-        };
+  function loadFinalVideo() {
+    const container = document.getElementById('finalVideoButtons');
+    if (!container || !FINAL_VIDEOS.length) return;
 
-        script.src = url;
-        document.body.appendChild(script);
-      });
+    container.innerHTML = FINAL_VIDEOS.map((video, index) => `
+      <a
+        href="https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex w-full items-center gap-3 rounded-2xl border border-blue-200 bg-blue-600 px-4 py-3 text-left text-white shadow-lg transition hover:bg-blue-700 active:scale-[.99]"
+        aria-label="Abrir vídeo ${index + 1} no YouTube: ${escapeAttr(video.title)}">
+        <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white/20 text-base">▶</span>
+        <span class="text-xs md:text-sm font-black leading-snug">${escapeHtml(video.title)}</span>
+      </a>
+    `).join('');
+  }
+  function escapeHtml(s) { return String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function escapeAttr(s) { return escapeHtml(s); }
+  function stableStringify(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+  function draftStateHash(state) { return stableStringify(state || {}); }
+  function isSessionInvalidError(message) {
+    return /sess[aã]o (?:ausente|expirada|inv[aá]lida|n[aã]o corresponde)|token.*(?:inv[aá]lido|expirado)/i.test(String(message || ''));
+  }
+  function clearDraftRetryTimer() {
+    if (draftRetryTimer) clearTimeout(draftRetryTimer);
+    draftRetryTimer = null;
+  }
+  function resetDraftRetryState() {
+    clearDraftRetryTimer();
+    draftConsecutiveFailures = 0;
+    draftAutoSavePaused = false;
+  }
+  function pauseDraftAutoSave(message) {
+    clearDraftRetryTimer();
+    draftAutoSavePaused = true;
+    hasUnsavedChanges = true;
+    const status = document.getElementById('draftStatus');
+    if (status) status.innerText = message || '💾 Salvamento automático pausado';
+  }
+  function scheduleDraftRetry() {
+    if (!currentEvaluator || !sessionToken || finalSubmissionInProgress || draftAutoSavePaused) return;
+    if (!hasUnsavedChanges || draftStateHash(collectState()) === lastDraftHash) return;
+
+    const retryIndex = draftConsecutiveFailures - 1;
+    if (retryIndex >= DRAFT_RETRY_DELAYS_MS.length) {
+      pauseDraftAutoSave('💾 Salvamento automático pausado — use “Salvar rascunho”');
+      showToast('O salvamento automático foi pausado após falhas consecutivas. Use “Salvar rascunho” para tentar novamente.', 'warning', 7000);
+      return;
     }
 
+    const delayMs = DRAFT_RETRY_DELAYS_MS[Math.max(0, retryIndex)];
+    clearDraftRetryTimer();
+    const status = document.getElementById('draftStatus');
+    if (status) status.innerText = `💾 Nova tentativa automática em ${Math.ceil(delayMs / 1000)} s`;
+    draftRetryTimer = setTimeout(() => {
+      draftRetryTimer = null;
+      saveDraft({ automatic:true });
+    }, delayMs);
+  }
+  function generateRequestId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'req_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2) + '_' + Math.random().toString(36).slice(2);
+  }
 
-    async function checkBackendVersion() {
+  function showToast(msg, type = 'info', duration = 3200) {
+    const wrap = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerText = msg;
+    wrap.appendChild(toast);
+    setTimeout(() => toast.remove(), duration);
+  }
+
+  function setVotingChromeSuspended(suspended) {
+    const step2 = document.getElementById('step2');
+    if (!step2) return;
+    step2.classList.toggle('voting-chrome-suspended', !!suspended);
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function apiGet(params) {
+    if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
+
+    return new Promise((resolve, reject) => {
+      const callbackName = '__avaliacaoAtletasJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const sep = params && params.length ? '&' : '';
+      const url = `${APPS_SCRIPT_URL}?${params || ''}${sep}callback=${callbackName}&_=${Date.now()}`;
+      const script = document.createElement('script');
+
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('Tempo esgotado ao consultar o Apps Script.'));
+      }, 20000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[callbackName] = data => {
+        cleanup();
+        if (data && data.error) reject(new Error(data.error));
+        else resolve(data || {});
+      };
+
+      script.onerror = () => {
+        cleanup();
+        reject(new Error('Falha ao carregar dados via JSONP.'));
+      };
+
+      script.src = url;
+      document.body.appendChild(script);
+    });
+  }
+
+
+  async function waitForRequestResult(requestId, timeoutMs = 60000) {
+    const deadline = Date.now() + timeoutMs;
+    let delay = 300;
+
+    while (Date.now() < deadline) {
+      await wait(delay);
+      const result = await apiGet(`requestStatus=${encodeURIComponent(requestId)}`);
+      if (!result || result.status === 'pending') {
+        delay = Math.min(1400, delay + 180);
+        continue;
+      }
+      if (result.status === 'erro') throw new Error(result.message || 'A operação foi rejeitada pelo servidor.');
+      return result;
+    }
+
+    throw new Error('Tempo esgotado ao aguardar a confirmação do servidor. A operação pode ainda estar em processamento.');
+  }
+
+  async function apiPost(payload, options = {}) {
+    if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
+
+    const requestId = options.requestId || generateRequestId();
+    await postViaHiddenForm({ ...payload, requestId });
+    return waitForRequestResult(requestId, options.timeoutMs || 60000);
+  }
+
+  function postViaHiddenForm(payload) {
+    return new Promise((resolve, reject) => {
+      const frameName = 'appsScriptPostFrame_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const iframe = document.createElement('iframe');
+      const form = document.createElement('form');
+      const input = document.createElement('input');
+
+      const cleanup = () => {
+        if (form.parentNode) form.parentNode.removeChild(form);
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      };
+
+      iframe.name = frameName;
+      iframe.style.display = 'none';
+      iframe.setAttribute('aria-hidden', 'true');
+
+      form.method = 'POST';
+      form.action = APPS_SCRIPT_URL;
+      form.target = frameName;
+      form.style.display = 'none';
+      form.enctype = 'application/x-www-form-urlencoded';
+
+      input.type = 'hidden';
+      input.name = 'payload';
+      input.value = JSON.stringify(payload);
+      form.appendChild(input);
+      document.body.appendChild(iframe);
+      document.body.appendChild(form);
+
       try {
-        const result = await apiGet('ping=1');
-        if (!result || !result.ok || result.rodada !== '2026_2' || result.versao !== EXPECTED_BACKEND_VERSION) {
-          console.warn('Versão do Web App não confirmada ou divergente:', result);
+        form.submit();
+        setTimeout(cleanup, 60000);
+        resolve({ status:'sucesso', dispatched:true });
+      } catch (e) {
+        cleanup();
+        reject(new Error('Falha ao enviar formulário ao Apps Script.'));
+      }
+    });
+  }
+
+  async function authenticateEvaluator(nome, codigo, createIfMissing) {
+    const result = await apiPost({
+      action:'auth',
+      avaliador:nome,
+      codigo,
+      createIfMissing
+    }, { timeoutMs:45000 });
+
+    if (result.status === 'ok') return result;
+    throw new Error(result.message || 'Falha na autenticação.');
+  }
+
+  async function loadAthletes() {
+    if (!isConfigured()) {
+      document.getElementById('configAlert').classList.remove('hidden');
+      sel.innerHTML = '<option value="">Sistema indisponível no momento</option>';
+      return;
+    }
+
+    try {
+      const result = await apiGet('athletes=1');
+      atletas = Array.isArray(result.athletes) ? result.athletes : [];
+      if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
+
+      sel.innerHTML = '<option value="">-- QUEM ESTÁ AVALIANDO? --</option>';
+      [...atletas].sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(a => {
+        const o = document.createElement('option');
+        o.value = a.nome;
+        o.textContent = a.nome;
+        sel.appendChild(o);
+      });
+
+      document.getElementById('loadStatus').innerText = `${atletas.length} atletas disponíveis para avaliação.`;
+    } catch (e) {
+      sel.innerHTML = '<option value="">Erro ao carregar atletas</option>';
+      document.getElementById('loadStatus').innerText = e.message || 'Falha ao carregar dados.';
+      showToast(e.message || 'Erro ao carregar atletas.', 'error', 6000);
+    }
+  }
+
+  window.addEventListener('beforeunload', e => {
+    if (hasUnsavedChanges && currentEvaluator) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  window.addEventListener('scroll', () => {
+    const btn = document.getElementById('backToTop');
+    if (btn) btn.style.opacity = window.scrollY > 400 ? '1' : '0';
+  }, { passive:true });
+
+  window.confirmIdentity = async () => {
+    const name = sel.value;
+    if (!name) { showToast('Selecione seu nome primeiro.', 'warning'); return; }
+
+    const enterBtn = document.getElementById('enterBtn');
+    const enterText = document.getElementById('enterBtnText');
+    enterBtn.disabled = true;
+    enterText.innerHTML = '<span class="loader"></span> Verificando...';
+
+    try {
+      const cred = await apiGet(`credentialStatus=${encodeURIComponent(name)}`);
+      credentialExists = !!cred.exists;
+
+      document.getElementById('confirmName').innerText = name;
+      const photo = document.getElementById('confirmPhoto');
+      photo.src = athletePhoto(name);
+      photo.onerror = () => { photo.onerror = null; photo.src = fallbackPhoto(name); };
+
+      const code = document.getElementById('accessCode');
+      const codeConfirm = document.getElementById('accessCodeConfirm');
+      code.value = '';
+      codeConfirm.value = '';
+      codeConfirm.classList.toggle('hidden', credentialExists);
+
+      document.getElementById('credentialModeText').innerText = credentialExists
+        ? 'Digite seu código de acesso para continuar.'
+        : 'Primeiro acesso: crie um código de acesso para proteger suas notas.';
+
+      document.getElementById('accessCodeHint').innerText = credentialExists
+        ? 'Use o código criado no primeiro acesso.'
+        : 'Guarde este código. Ele será necessário para acessar seus rascunhos e notas depois.';
+
+      document.getElementById('btnConfirmIdentityText').innerText = credentialExists
+        ? 'Entrar'
+        : 'Criar código e entrar';
+
+      const modal = document.getElementById('identityModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => code.focus(), 100);
+    } catch (e) {
+      showToast(e.message || 'Erro ao verificar credencial.', 'error', 6000);
+    } finally {
+      enterBtn.disabled = false;
+      enterText.innerText = 'ENTRAR EM CAMPO';
+    }
+  };
+
+  window.closeIdentityModal = () => {
+    const modal = document.getElementById('identityModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.closeDraftChoiceModal = () => {
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  window.cancelDraftChoice = () => {
+    closeDraftChoiceModal();
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+    sessionToken = '';
+  };
+
+  function countCompletedInState(state) {
+    if (!state || typeof state !== 'object') return 0;
+    return Object.values(state).filter(v =>
+      v &&
+      v.pos &&
+      v.notaTouched === 'true' && Number(v.nota) > 0 &&
+      v.velTouched === 'true' && Number(v.vel) > 0 &&
+      v.movTouched === 'true' && Number(v.mov) > 0
+    ).length;
+  }
+
+  function formatDraftSavedAt(savedAt) {
+    const d = savedAt ? new Date(savedAt) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  }
+
+  function openDraftChoiceModal(name, draft, savedAt) {
+    pendingDraftEvaluator = name;
+    pendingDraftState = draft;
+    pendingDraftSavedAt = savedAt || null;
+
+    const completed = countCompletedInState(draft);
+    const hm = formatDraftSavedAt(savedAt);
+    const savedText = hm ? ` salvo às ${hm}` : '';
+
+    document.getElementById('draftChoiceText').innerText =
+      `Existe um rascunho${savedText} com ${completed} atleta(s) já avaliado(s). Você pode continuar de onde parou ou iniciar uma nova avaliação.`;
+
+    const modal = document.getElementById('draftChoiceModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  window.continueWithDraft = async () => {
+    if (!pendingDraftEvaluator || !pendingDraftState) {
+      closeDraftChoiceModal();
+      showToast('Rascunho não encontrado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    const evaluator = pendingDraftEvaluator;
+    const state = pendingDraftState;
+    const savedAt = pendingDraftSavedAt;
+
+    closeDraftChoiceModal();
+    beginSession(evaluator, state, 'draft', savedAt);
+    pendingDraftState = null;
+    pendingDraftSavedAt = null;
+    pendingDraftEvaluator = '';
+  };
+
+  window.startWithoutDraft = async () => {
+    if (!pendingDraftEvaluator) {
+      closeDraftChoiceModal();
+      showToast('Avaliador não identificado. Faça login novamente.', 'warning');
+      sessionToken = '';
+      return;
+    }
+
+    const name = pendingDraftEvaluator;
+    const btn = document.getElementById('startWithoutDraftBtn');
+    const oldText = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loader"></span> Preparando nova avaliação...';
+    }
+
+    try {
+      const cleared = await clearRemoteDraftWithVerification(name, 6);
+      if (!cleared) throw new Error('Não foi possível confirmar a remoção do rascunho anterior. Tente novamente.');
+
+      closeDraftChoiceModal();
+      beginSession(name, null, 'blank', null);
+      showToast('Nova avaliação iniciada. O rascunho anterior foi removido.', 'info', 4500);
+      pendingDraftState = null;
+      pendingDraftSavedAt = null;
+      pendingDraftEvaluator = '';
+    } catch (e) {
+      showToast(e.message || 'Erro ao iniciar nova avaliação.', 'error', 6500);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldText || 'Iniciar nova avaliação';
+      }
+    }
+  };
+
+  window.startConfirmedIdentity = async () => {
+    const name = sel.value;
+    const code = document.getElementById('accessCode').value;
+    const codeConfirm = document.getElementById('accessCodeConfirm').value;
+
+    if (!name) { closeIdentityModal(); showToast('Selecione seu nome primeiro.', 'warning'); return; }
+    if (!code || code.length < 4) { showToast('O código deve ter pelo menos 4 caracteres.', 'warning'); return; }
+    if (!credentialExists && code !== codeConfirm) { showToast('A confirmação do código não confere.', 'warning'); return; }
+
+    const btn = document.getElementById('btnConfirmIdentity');
+    const txt = document.getElementById('btnConfirmIdentityText');
+    btn.disabled = true;
+    txt.innerHTML = '<span class="loader"></span> Autenticando...';
+
+    try {
+      const auth = await authenticateEvaluator(name, code, !credentialExists);
+      sessionToken = auth.sessionToken || '';
+      if (!sessionToken) throw new Error('Token de sessão não recebido.');
+
+      const dup = await apiPost({ action:'checkFinalized', avaliador:name, sessionToken });
+      if (dup.exists) {
+        showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
+        return;
+      }
+
+      const draft = await apiPost({ action:'getDraft', avaliador:name, sessionToken });
+
+      if (draft.draft) {
+        closeIdentityModal();
+        openDraftChoiceModal(name, draft.draft, draft.savedAt || null);
+        return;
+      }
+
+      let state = null;
+      let source = 'blank';
+      const defaults = await apiPost({ action:'getDefaults', avaliador:name, sessionToken });
+      if (defaults.defaults && Object.keys(defaults.defaults).length) {
+        state = defaults.defaults;
+        source = 'default';
+      }
+
+      closeIdentityModal();
+      beginSession(name, state, source, null);
+    } catch (e) {
+      sessionToken = '';
+      showToast(e.message || 'Erro ao iniciar votação.', 'error', 6500);
+    } finally {
+      btn.disabled = false;
+      txt.innerText = credentialExists ? 'Entrar' : 'Criar código e entrar';
+    }
+  };
+
+  function beginSession(name, initialState = null, source = 'blank', savedAt = null) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+    resetDraftRetryState();
+    finalSubmissionInProgress = false;
+    activeSubmissionId = '';
+    currentEvaluator = name;
+    lastDraftHash = '';
+    lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
+    hasUnsavedChanges = false;
+    currentFilter = 'TODOS';
+    setVotingChromeSuspended(false);
+
+    document.getElementById('displayEvaluator').textContent = name;
+    const hp = document.getElementById('headerEvaluatorPhoto');
+    hp.src = athletePhoto(name);
+    hp.onerror = () => { hp.onerror = null; hp.src = fallbackPhoto(name); };
+
+    document.getElementById('step1').classList.add('hidden');
+    document.getElementById('step2').classList.remove('hidden');
+    document.getElementById('draftBar').classList.remove('hidden');
+    document.getElementById('defaultBanner').classList.toggle('hidden', source !== 'default');
+    document.getElementById('searchAthlete').value = '';
+
+    setFilter('TODOS');
+    renderAthletesList(name);
+
+    if (initialState) applyState(initialState, source, savedAt);
+    else showDraftBar(null, 'Rascunho ativo');
+
+    updateProgress();
+    fetchVoterCount();
+
+    const instr = document.getElementById('instrBtn');
+    if (instr) instr.classList.remove('hidden');
+
+    refreshFixedVotingOffsets();
+    setTimeout(refreshFixedVotingOffsets, 50);
+    setTimeout(refreshFixedVotingOffsets, 300);
+    window.scrollTo(0, 0);
+  }
+
+  function metricLabels(a) {
+    if (isGoalkeeper(a)) {
+      return {
+        nota: ['🧤 Técnica de Goleiro', 'Defesa, reposição, saída do gol e segurança técnica.'],
+        vel: ['⚡ Reflexo / Agilidade', 'Reflexo, tempo de reação e agilidade em defesas curtas.'],
+        mov: ['🦶 Jogo com os pés', 'Qualidade no passe, domínio, reposição curta e participação na saída de bola.']
+      };
+    }
+
+    return {
+      nota: ['⚽ Nota Técnica', 'Passe, domínio de bola, drible e finalização.'],
+      vel: ['🏃 Velocidade', 'Agilidade, arranque inicial e velocidade em tiros curtos.'],
+      mov: ['🔄 Movimentação', 'Leitura de jogo, ocupação de espaços e ajuda tática.']
+    };
+  }
+
+  function renderAthletesList(evaluator) {
+    const playersContainer = document.getElementById('playersList');
+    const goalkeepersContainer = document.getElementById('goalkeepersList');
+
+    const list = atletas.filter(a => a.nome !== evaluator);
+    const players = list
+      .filter(a => !isGoalkeeper(a))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const goalkeepers = list
+      .filter(a => isGoalkeeper(a))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    playersContainer.innerHTML = players.map(renderAthleteCard).join('');
+    goalkeepersContainer.innerHTML = goalkeepers.map(renderAthleteCard).join('');
+
+    document.getElementById('playersCount').innerText = `${players.length} jogadores para avaliar`;
+    document.getElementById('goalkeepersCount').innerText = `${goalkeepers.length} goleiros para avaliar`;
+    updateSectionVisibility();
+    refreshFixedVotingOffsets();
+  }
+
+  function renderAthleteCard(a) {
+    const goalie = isGoalkeeper(a);
+    const labels = metricLabels(a);
+    const posButtons = goalie
+      ? `<button class="pos-btn selected-G" data-val="G" type="button">🧤 GOL</button>`
+      : ['D','M','A'].map(p => `<button class="pos-btn" data-val="${p}" onclick="selectPos(this)" type="button">${POS_ICON[p]} ${POS_LABEL[p]}</button>`).join('');
+    const initialPos = goalie ? 'G' : '';
+    const basePos = goalie ? 'G' : '';
+    const nome = escapeAttr(a.nome);
+    const foto = escapeAttr(athletePhoto(a.nome));
+    const fallback = escapeAttr(fallbackPhoto(a.nome));
+
+    return `
+      <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${nome}" data-pos="${initialPos}" data-base-pos="${basePos}" data-goalie="${goalie ? 'true' : 'false'}">
+        <div class="flex items-center gap-4 mb-5">
+          <button type="button" class="flex-shrink-0 text-center" data-name="${nome}" data-src="${foto}" onclick="openPhotoFromButton(this)" title="Ampliar foto de ${nome}" aria-label="Ampliar foto de ${nome}">
+            <img src="${foto}" alt="Foto de ${nome}" class="athlete-photo" onerror="this.onerror=null; this.src='${fallback}'">
+            <span class="mt-1 block text-[8px] font-black uppercase text-gray-400">Ampliar</span>
+          </button>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-black text-gray-800 text-lg leading-tight mb-2 truncate">${nome}</h3>
+            <div class="flex gap-2">${posButtons}</div>
+          </div>
+          <div class="status-icon hidden text-yellow-500 bg-yellow-100 p-2 rounded-full border border-yellow-200">🏆</div>
+        </div>
+        <div class="space-y-5">
+          <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+            <div class="flex justify-between items-center mb-1 gap-2">
+              <span class="text-[11px] uppercase font-black text-gray-500 tracking-wider" title="${escapeAttr(labels.nota[1])}">${labels.nota[0]}</span>
+              <span class="val-nota bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-black">0</span>
+            </div>
+            <input type="range" class="slider-custom nota" min="0" max="10" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-nota')">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div class="flex justify-between items-center mb-1 gap-2">
+                <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeAttr(labels.vel[1])}">${labels.vel[0]}</span>
+                <span class="val-vel text-green-600 font-black text-xs">0</span>
+              </div>
+              <input type="range" class="slider-custom velocidade" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-vel')">
+            </div>
+            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div class="flex justify-between items-center mb-1 gap-2">
+                <span class="text-[9px] uppercase font-black text-gray-500" title="${escapeAttr(labels.mov[1])}">${labels.mov[0]}</span>
+                <span class="val-mov text-purple-600 font-black text-xs">0</span>
+              </div>
+              <input type="range" class="slider-custom movimentacao" min="0" max="5" step="1" value="0" data-touched="false" oninput="syncValues(this, '.val-mov')">
+            </div>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function selectPos(btn) {
+    const card = btn.closest('.athlete-card');
+    card.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected-D','selected-M','selected-A','selected-G'));
+    btn.classList.add(`selected-${btn.dataset.val}`);
+    card.dataset.pos = btn.dataset.val;
+    checkCompletude(card);
+    filterAthletes();
+    scheduleDraftSave();
+  }
+
+  function syncValues(input, labelClass) {
+    input.parentElement.querySelector(labelClass).innerText = score(input.value);
+    input.dataset.touched = 'true';
+    checkCompletude(input.closest('.athlete-card'));
+    scheduleDraftSave();
+  }
+
+  function checkCompletude(card) {
+    const nEl = card.querySelector('.nota');
+    const vEl = card.querySelector('.velocidade');
+    const mEl = card.querySelector('.movimentacao');
+    const ok = card.dataset.pos !== '' &&
+      nEl.dataset.touched === 'true' && Number(nEl.value) > 0 &&
+      vEl.dataset.touched === 'true' && Number(vEl.value) > 0 &&
+      mEl.dataset.touched === 'true' && Number(mEl.value) > 0;
+
+    card.classList.toggle('card-evaluated', ok);
+    card.querySelector('.status-icon').classList.toggle('hidden', !ok);
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const cards = document.querySelectorAll('.athlete-card');
+    const total = cards.length;
+    const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
+    const pct = total ? (evaluated / total) * 100 : 0;
+
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressText').innerText = `${evaluated} / ${total} CONCLUÍDOS`;
+
+    const msg = document.getElementById('motivationalMessage');
+    msg.innerText = pct === 100 ? 'LISTA COMPLETA' : pct >= 70 ? 'RETA FINAL' : pct >= 35 ? 'BOM RITMO' : 'COMECE A REVISÃO';
+
+    document.getElementById('submitBtnHeader').classList.toggle('hidden', pct !== 100 || total === 0);
+
+    const footerIcon = document.getElementById('footerBtnIcon');
+    const footerText = document.getElementById('footerBtnText');
+    if (footerIcon && footerText) {
+      footerIcon.innerText = pct === 100 ? '✅' : '📋';
+      footerText.innerText = 'Finalizar avaliação';
+    }
+  }
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      const active = btn.dataset.filter === filter;
+      btn.classList.toggle('bg-blue-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('bg-white', !active);
+      btn.classList.toggle('text-gray-500', !active);
+    });
+    filterAthletes();
+  }
+
+  function filterAthletes() {
+    const q = document.getElementById('searchAthlete').value.trim().toLowerCase();
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const matchName = card.dataset.name.toLowerCase().includes(q);
+      const pos = card.dataset.pos || card.dataset.basePos || '';
+      const matchFilter = currentFilter === 'TODOS' || pos === currentFilter;
+      card.classList.toggle('hidden', !(matchName && matchFilter));
+    });
+    updateSectionVisibility();
+  }
+
+  function updateSectionVisibility() {
+    [
+      ['playersSection', 'playersList'],
+      ['goalkeepersSection', 'goalkeepersList']
+    ].forEach(([sectionId, listId]) => {
+      const section = document.getElementById(sectionId);
+      const list = document.getElementById(listId);
+      const cards = Array.from(list.querySelectorAll('.athlete-card'));
+      const visible = cards.some(c => !c.classList.contains('hidden'));
+      section.classList.toggle('hidden', cards.length > 0 && !visible);
+    });
+  }
+
+  function collectState() {
+    const state = {};
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+      state[card.dataset.name] = {
+        pos: card.dataset.pos,
+        nota: nEl.value,
+        notaTouched: nEl.dataset.touched,
+        vel: vEl.value,
+        velTouched: vEl.dataset.touched,
+        mov: mEl.value,
+        movTouched: mEl.dataset.touched
+      };
+    });
+    return state;
+  }
+
+  function applyState(state, source = 'draft', savedAt = null) {
+    document.querySelectorAll('.athlete-card').forEach(card => {
+      const d = state[card.dataset.name];
+      if (!d) return;
+
+      const isGoalie = card.dataset.goalie === 'true';
+      const pos = isGoalie ? 'G' : (d.pos || '');
+      if (pos) {
+        card.dataset.pos = pos;
+        card.querySelectorAll('.pos-btn').forEach(b => {
+          b.classList.remove('selected-D','selected-M','selected-A','selected-G');
+          if (b.dataset.val === pos) b.classList.add(`selected-${pos}`);
+        });
+      }
+
+      const nEl = card.querySelector('.nota');
+      const vEl = card.querySelector('.velocidade');
+      const mEl = card.querySelector('.movimentacao');
+
+      nEl.value = clamp(d.nota, 0, 10);
+      vEl.value = clamp(d.vel, 0, 5);
+      mEl.value = clamp(d.mov, 0, 5);
+
+      nEl.dataset.touched = String(d.notaTouched === 'true' || Number(d.nota) > 0);
+      vEl.dataset.touched = String(d.velTouched === 'true' || Number(d.vel) > 0);
+      mEl.dataset.touched = String(d.movTouched === 'true' || Number(d.mov) > 0);
+
+      card.querySelector('.val-nota').innerText = score(nEl.value);
+      card.querySelector('.val-vel').innerText = score(vEl.value);
+      card.querySelector('.val-mov').innerText = score(mEl.value);
+
+      checkCompletude(card);
+    });
+
+    lastDraftHash = source === 'draft' ? draftStateHash(collectState()) : '';
+    lastDraftSavedAt = source === 'draft' ? (savedAt || null) : null;
+    hasUnsavedChanges = false;
+
+    if (source === 'draft') {
+      const hm = formatDraftSavedAt(savedAt);
+      showDraftBar(savedAt, hm ? `Rascunho recuperado às ${hm}` : 'Rascunho recuperado');
+    } else if (source === 'default') {
+      showDraftBar(null, 'Rascunho ativo');
+    } else {
+      showDraftBar(null, 'Rascunho ativo');
+    }
+
+    filterAthletes();
+    updateProgress();
+    refreshFixedVotingOffsets();
+  }
+
+  function showDraftBar(savedAt = null, customText = '') {
+    const bar = document.getElementById('draftBar');
+    const status = document.getElementById('draftStatus');
+    const effectiveSavedAt = savedAt || lastDraftSavedAt;
+    bar.classList.remove('hidden');
+
+    if (customText) {
+      status.innerText = `💾 ${customText}`;
+    } else if (effectiveSavedAt) {
+      const hm = formatDraftSavedAt(effectiveSavedAt);
+      status.innerText = hm ? `💾 Rascunho salvo às ${hm}` : '💾 Rascunho salvo';
+    } else {
+      status.innerText = '💾 Rascunho ativo';
+    }
+
+    refreshFixedVotingOffsets();
+  }
+
+  function scheduleDraftSave() {
+    if (!currentEvaluator || !sessionToken || finalSubmissionInProgress) return;
+
+    const currentHash = draftStateHash(collectState());
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+
+    if (currentHash === lastDraftHash) {
+      hasUnsavedChanges = false;
+      resetDraftRetryState();
+      showDraftBar(lastDraftSavedAt);
+      return;
+    }
+
+    hasUnsavedChanges = true;
+    if (draftAutoSavePaused) {
+      document.getElementById('draftStatus').innerText = '💾 Salvamento automático pausado — use “Salvar rascunho”';
+      return;
+    }
+
+    if (draftConsecutiveFailures > 0) {
+      scheduleDraftRetry();
+      return;
+    }
+
+    clearDraftRetryTimer();
+    document.getElementById('draftStatus').innerText = '💾 Alterações pendentes...';
+    draftSaveTimer = setTimeout(() => {
+      draftSaveTimer = null;
+      saveDraft({ automatic:true });
+    }, 2200);
+  }
+
+  async function verifyDraftSaved(expectedHash, tries = 5) {
+    for (let i = 0; i < tries; i++) {
+      await wait(700 + i * 350);
+      const result = await apiPost({ action:'getDraft', avaliador:currentEvaluator, sessionToken });
+      const remoteHash = draftStateHash(result.draft || {});
+      if (remoteHash === expectedHash) return { confirmed:true, savedAt: result.savedAt || null };
+    }
+    return { confirmed:false, savedAt:null };
+  }
+
+  async function clearRemoteDraftWithVerification(evaluator, tries = 5) {
+    await apiPost({ action:'clearDraft', avaliador:evaluator, sessionToken });
+    for (let i = 0; i < tries; i++) {
+      await wait(650 + i * 300);
+      const result = await apiPost({ action:'getDraft', avaliador:evaluator, sessionToken });
+      if (!result.draft) return true;
+    }
+    return false;
+  }
+
+  async function saveDraftWithVerification(retries = 3, options = {}) {
+    if (!currentEvaluator || !sessionToken) return false;
+
+    const state = collectState();
+    const expectedHash = draftStateHash(state);
+
+    if (expectedHash === lastDraftHash) {
+      hasUnsavedChanges = false;
+      resetDraftRetryState();
+      showDraftBar(lastDraftSavedAt);
+      return true;
+    }
+
+    let lastError = '';
+    let sessionInvalid = false;
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
+        const verification = await verifyDraftSaved(expectedHash);
+
+        if (verification.confirmed) {
+          lastDraftHash = expectedHash;
+          lastDraftSavedAt = verification.savedAt || new Date().toISOString();
+          hasUnsavedChanges = draftStateHash(collectState()) !== lastDraftHash;
+          resetDraftRetryState();
+          if (hasUnsavedChanges) scheduleDraftSave();
+          else showDraftBar(lastDraftSavedAt);
+          return true;
         }
-      } catch (err) {
-        console.warn('Falha ao verificar versão do Web App:', err);
+
+        lastError = 'O rascunho foi enviado, mas a leitura de confirmação ainda não corresponde ao estado atual.';
+      } catch (e) {
+        lastError = e.message || 'Falha ao salvar rascunho.';
+        sessionInvalid = isSessionInvalidError(lastError);
+        if (sessionInvalid) break;
+      }
+
+      if (attempt < retries) await wait(900 * attempt);
+    }
+
+    draftConsecutiveFailures += 1;
+    hasUnsavedChanges = true;
+
+    if (sessionInvalid) {
+      sessionToken = '';
+      pauseDraftAutoSave('💾 Sessão inválida ou expirada — alterações não salvas');
+      showToast('Sua sessão ficou inválida ou expirou. As alterações pendentes desta tela não foram salvas. Recarregue a página e entre novamente para continuar.', 'warning', 7500);
+      return false;
+    }
+
+    document.getElementById('draftStatus').innerText = '💾 Rascunho com confirmação pendente';
+    if (!options.silent) showToast(`Rascunho não confirmado: ${lastError}`, 'warning', 6000);
+    return false;
+  }
+
+  async function saveDraft(options = {}) {
+    if (draftSaveInFlight) return draftSaveInFlight;
+
+    draftSaveInFlight = saveDraftWithVerification(3, { silent:options.automatic === true });
+    try {
+      return await draftSaveInFlight;
+    } finally {
+      draftSaveInFlight = null;
+      const pending = !finalSubmissionInProgress && currentEvaluator && draftStateHash(collectState()) !== lastDraftHash;
+      if (pending) {
+        hasUnsavedChanges = true;
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = null;
+        if (sessionToken && !draftAutoSavePaused) scheduleDraftRetry();
+      }
+    }
+  }
+
+  window.saveDraftManual = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
+
+    resetDraftRetryState();
+    const btn = document.getElementById('saveDraftBtn');
+    const oldText = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
+
+    try {
+      const ok = await saveDraft();
+      if (ok) showToast('Rascunho salvo e confirmado com sucesso.', 'success');
+    } catch (e) {
+      showToast(e.message || 'Erro ao salvar rascunho.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = oldText || '💾 Salvar rascunho'; }
+    }
+  };
+
+  async function fetchVoterCount() {
+    try {
+      const result = await apiGet('count=1');
+      if (result.count !== undefined) {
+        const el = document.getElementById('voterCount');
+        el.innerText = `${result.count} já votaram em 2026.2`;
+        el.classList.remove('hidden');
+      }
+    } catch { }
+  }
+
+  function getIncompleteCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+  }
+
+  function getCompletedCards() {
+    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => c.classList.contains('card-evaluated'));
+  }
+
+  function highlightIncompleteCards() {
+    const incomplete = getIncompleteCards();
+    if (!incomplete.length) return false;
+
+    incomplete[0].scrollIntoView({ behavior:'smooth', block:'start' });
+    incomplete.forEach(card => {
+      card.classList.remove('card-error');
+      void card.offsetWidth;
+      card.classList.add('card-error');
+      setTimeout(() => card.classList.remove('card-error'), 1800);
+    });
+
+    return true;
+  }
+
+  function openZeroModal(incompleteCount, completedCount) {
+    setVotingChromeSuspended(true);
+    const modal = document.getElementById('zeroWarningModal');
+    const text = document.getElementById('zeroWarningText');
+    const total = document.querySelectorAll('.athlete-card').length;
+
+    text.innerHTML = `Você avaliou <strong>${completedCount}</strong> de <strong>${total}</strong> atletas. Ainda faltam <strong>${incompleteCount}</strong> avaliação(ões).<br><br>Você pode voltar para completar ou enviar apenas as avaliações preenchidas.`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    highlightIncompleteCards();
+  }
+
+  window.closeZeroModal = () => {
+    const modal = document.getElementById('zeroWarningModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    setVotingChromeSuspended(false);
+  };
+
+  window.sendIncompleteAnyway = () => {
+    closeZeroModal();
+    showSummaryModal(true);
+  };
+
+  window.preSubmitCheck = () => {
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
+
+    const incompleteCount = getIncompleteCards().length;
+    const completedCount = getCompletedCards().length;
+
+    if (completedCount === 0) {
+      highlightIncompleteCards();
+      showToast('Nenhuma avaliação completa para enviar.', 'warning', 4500);
+      return;
+    }
+
+    if (incompleteCount > 0) {
+      openZeroModal(incompleteCount, completedCount);
+      return;
+    }
+
+    showSummaryModal(false);
+  };
+
+  function showSummaryModal(incompleteSubmission = false) {
+    setVotingChromeSuspended(true);
+    const cards = getCompletedCards();
+    const total = document.querySelectorAll('.athlete-card').length;
+    const incompleteCount = total - cards.length;
+
+    document.getElementById('summarySubtitle').innerText = incompleteSubmission
+      ? `${cards.length} avaliações serão enviadas; ${incompleteCount} ficarão sem resposta`
+      : `${cards.length} atletas avaliados`;
+
+    document.getElementById('summaryList').innerHTML = cards.map(card => {
+      const pos = card.dataset.pos;
+      return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-green-50 border border-green-100 gap-3">
+        <div class="flex items-center gap-2 overflow-hidden">
+          <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">${POS_LABEL[pos] || '?'}</span>
+          <span class="font-semibold text-gray-800 text-xs truncate">${escapeHtml(card.dataset.name)}</span>
+        </div>
+        <div class="flex gap-2 text-[10px] font-black flex-shrink-0">
+          <span>T:${score(card.querySelector('.nota').value)}</span>
+          <span>V:${score(card.querySelector('.velocidade').value)}</span>
+          <span>M:${score(card.querySelector('.movimentacao').value)}</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    if (incompleteSubmission && incompleteCount > 0) {
+      document.getElementById('summaryList').insertAdjacentHTML('afterbegin',
+        `<div class="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-800 leading-relaxed">
+          Envio incompleto: somente os atletas com avaliação completa serão registrados. Os demais não serão enviados.
+        </div>`
+      );
+    }
+
+    const modal = document.getElementById('summaryModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  window.closeSummaryModal = () => {
+    const modal = document.getElementById('summaryModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    setVotingChromeSuspended(false);
+  };
+
+  window.executeSubmit = async () => {
+    if (!sessionToken) { showToast('Sessão expirada. Recarregue a página e entre novamente.', 'warning'); return; }
+
+    closeSummaryModal();
+    finalSubmissionInProgress = true;
+    setVotingChromeSuspended(true);
+    const overlay = document.getElementById('sendingOverlay');
+    const sendingStatus = document.getElementById('sendingStatus');
+    if (sendingStatus) sendingStatus.innerText = 'Salvando avaliação...';
+    overlay.classList.remove('hidden');
+    overlay.classList.add('flex');
+
+    const votos = getCompletedCards().map(card => ({
+      atleta: card.dataset.name,
+      posicao: card.dataset.pos,
+      nota: score(card.querySelector('.nota').value),
+      velocidade: score(card.querySelector('.velocidade').value),
+      movimentacao: score(card.querySelector('.movimentacao').value)
+    }));
+
+    try {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      clearDraftRetryTimer();
+      if (draftSaveInFlight) await draftSaveInFlight;
+      if (!activeSubmissionId) activeSubmissionId = generateRequestId();
+      await apiPost({
+        action:'submitVotes',
+        submissionId:activeSubmissionId,
+        avaliador:currentEvaluator,
+        sessionToken,
+        votos
+      }, { timeoutMs:90000 });
+
+      if (sendingStatus) sendingStatus.innerText = 'Avaliação confirmada!';
+      hasUnsavedChanges = false;
+      activeSubmissionId = '';
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('draftBar').classList.add('hidden');
+      loadFinalVideo();
+      document.getElementById('step3').classList.remove('hidden');
+
+      const instr = document.getElementById('instrBtn');
+      if (instr) instr.classList.add('hidden');
+
+      window.scrollTo(0,0);
+    } catch (e) {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      finalSubmissionInProgress = false;
+      setVotingChromeSuspended(false);
+      scheduleDraftSave();
+      showToast(e.message || 'Erro ao enviar avaliação.', 'error', 6500);
+    }
+  };
+
+  window.openPhotoFromButton = button => {
+    const nome = button ? button.dataset.name : '';
+    const src = button ? button.dataset.src : '';
+    openPhotoModal(nome, src);
+  };
+
+  window.openPhotoModal = (nome, src) => {
+    setVotingChromeSuspended(true);
+    const modal = document.getElementById('photoModal');
+    const img = document.getElementById('photoModalImg');
+    const title = document.getElementById('photoModalName');
+    if (!modal || !img || !title) return;
+
+    title.innerText = nome || 'Atleta';
+    img.src = src || fallbackPhoto(nome || 'atleta');
+    img.alt = `Foto de ${nome || 'atleta'}`;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+
+    const closeBtn = document.getElementById('photoModalCloseBtn');
+    if (closeBtn) setTimeout(() => closeBtn.focus(), 0);
+  };
+
+  window.closePhotoModal = () => {
+    const modal = document.getElementById('photoModal');
+    const img = document.getElementById('photoModalImg');
+    if (!modal) return;
+
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+    if (img) img.src = '';
+    setVotingChromeSuspended(false);
+  };
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      const photoModal = document.getElementById('photoModal');
+      if (photoModal && !photoModal.classList.contains('hidden')) closePhotoModal();
+    }
+  });
+
+  async function checkBackendVersion() {
+    if (!isConfigured()) return;
+    try {
+      const result = await apiGet('ping=1');
+
+      if (!result || !result.ok) {
+        console.warn('Versão operacional não confirmada.');
+        return;
+      }
+
+      if (result.rodada !== '2026_2') {
+        console.warn('Rodada operacional divergente:', result.rodada);
+      }
+
+      if (!result.versao) {
+        console.warn('Versão operacional ausente.');
+      }
+
+      if (result.versao && result.versao !== EXPECTED_BACKEND_VERSION) {
+        console.warn('Versão operacional divergente:', result.versao, 'esperada:', EXPECTED_BACKEND_VERSION);
+      }
+    } catch (err) {
+      console.warn('Falha ao verificar versão operacional:', err);
+    }
+  }
+
+  async function resolveBackgroundUrl(primaryFile, fallbackFile, size = 'w1600', options = {}) {
+    const context = options.context || 'background';
+    const expectedMobileFile = options.expectedMobileFile || '';
+    const fallbackSize = options.fallbackSize || size;
+
+    try {
+      const primary = await apiGet(`background=${encodeURIComponent(primaryFile)}&size=${encodeURIComponent(size)}`);
+      if (primary && primary.backgroundUrl) {
+        if (expectedMobileFile && primaryFile === expectedMobileFile) {
+          console.info(`[WC26 background] Imagem mobile carregada: ${expectedMobileFile}`, primary);
+        }
+        return { url: primary.backgroundUrl, file: primaryFile, source: 'primary', response: primary };
+      }
+
+      if (expectedMobileFile && primaryFile === expectedMobileFile) {
+        console.error(
+          `[WC26 background] Arquivo mobile não encontrado ou sem URL pública: ${expectedMobileFile}. ` +
+          'Verifique se o arquivo foi enviado ao Google Drive, se está na pasta correta, se tem permissão de visualização e se prepararBackgroundPaginaMobilePortrait2026_2() foi executada.',
+          primary || {}
+        );
+      } else {
+        console.warn(`[WC26 background] ${context} não encontrado ou sem URL pública: ${primaryFile}.`, primary || {});
+      }
+    } catch (err) {
+      if (expectedMobileFile && primaryFile === expectedMobileFile) {
+        console.error(`[WC26 background] Falha ao consultar o arquivo mobile ${expectedMobileFile}.`, err);
+      } else {
+        console.warn(`[WC26 background] Falha ao carregar ${context} ${primaryFile}:`, err);
       }
     }
 
+    if (fallbackFile && fallbackFile !== primaryFile) {
+      try {
+        const fallback = await apiGet(`background=${encodeURIComponent(fallbackFile)}&size=${encodeURIComponent(fallbackSize)}`);
+        if (fallback && fallback.backgroundUrl) {
+          if (expectedMobileFile && primaryFile === expectedMobileFile) {
+            console.warn(
+              `[WC26 background] Usando fallback desktop porque o arquivo mobile não foi carregado: ${fallbackFile}.`,
+              fallback
+            );
+          }
+          return { url: fallback.backgroundUrl, file: fallbackFile, source: 'fallback', response: fallback };
+        }
+
+        console.warn(`[WC26 background] Fallback sem URL pública: ${fallbackFile}.`, fallback || {});
+      } catch (err) {
+        console.warn(`[WC26 background] Falha ao carregar fallback ${fallbackFile}:`, err);
+      }
+    }
+
+    return { url: '', file: '', source: 'none', response: null };
+  }
+
+
+  function cssBackgroundUrl(url) {
+    return `url(${JSON.stringify(url)})`;
+  }
+
+  function clearBodyBackgroundInlineStyles() {
+    [
+      'backgroundImage',
+      'backgroundPosition',
+      'backgroundSize',
+      'backgroundRepeat',
+      'backgroundAttachment'
+    ].forEach(property => {
+      document.body.style[property] = '';
+    });
+  }
+
+  function clearMobilePageBackgroundLayer() {
+    document.body.classList.remove('mobile-page-bg-active');
+    document.body.style.removeProperty('--mobile-page-bg-image');
+  }
+
   async function loadPageBackground() {
-    try {
-      const result = await apiGet(`background=${encodeURIComponent(PAGE_BACKGROUND_FILE)}`);
-      if (!result || !result.backgroundUrl) { console.warn('Background global da página não retornado pelo Apps Script.'); return; }
-      document.body.style.backgroundImage = `linear-gradient(rgba(248,250,252,.66), rgba(248,250,252,.84)), url('${result.backgroundUrl}')`;
+    const requestSequence = ++pageBackgroundLoadSequence;
+    const mobile = isMobileViewport();
+    const primary = mobile ? PAGE_BACKGROUND_MOBILE_FILE : PAGE_BACKGROUND_FILE;
+    const fallback = mobile ? PAGE_BACKGROUND_FILE : '';
+
+    if (!mobile) clearMobilePageBackgroundLayer();
+
+    const result = await resolveBackgroundUrl(
+      primary,
+      fallback,
+      mobile ? 'w1200' : 'w2000',
+      {
+        context: 'background geral',
+        expectedMobileFile: mobile ? PAGE_BACKGROUND_MOBILE_FILE : '',
+        fallbackSize: mobile ? 'w1600' : 'w2000'
+      }
+    );
+
+    if (requestSequence != pageBackgroundLoadSequence) return;
+
+    const backgroundUrl = result.url;
+
+    if (!backgroundUrl) {
+      clearMobilePageBackgroundLayer();
+      clearBodyBackgroundInlineStyles();
+
+      document.body.classList.toggle('mobile-bg-fallback', mobile);
+      document.body.style.backgroundColor = '#f3f4f6';
+      return;
+    }
+
+    document.body.classList.remove('mobile-bg-fallback');
+
+    if (mobile) {
+      const gradient =
+        'linear-gradient(180deg, ' +
+        'rgba(248,250,252,.20) 0%, ' +
+        'rgba(248,250,252,.48) 48%, ' +
+        'rgba(248,250,252,.86) 100%)';
+
+      clearBodyBackgroundInlineStyles();
+
+      document.body.style.setProperty(
+        '--mobile-page-bg-image',
+        `${gradient}, ${cssBackgroundUrl(backgroundUrl)}`
+      );
+      document.body.classList.add('mobile-page-bg-active');
+    } else {
+      clearMobilePageBackgroundLayer();
+
+      document.body.style.backgroundImage =
+        `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ` +
+        `${cssBackgroundUrl(backgroundUrl)}`;
       document.body.style.backgroundPosition = 'center top';
       document.body.style.backgroundSize = 'cover';
       document.body.style.backgroundRepeat = 'no-repeat';
       document.body.style.backgroundAttachment = 'fixed';
-      document.body.style.backgroundColor = '#f3f4f6';
-    } catch (err) { console.warn('Falha ao carregar background global da página:', err); }
-  }
-
-    async function loadClosedBannerBackground() {
-      const requestSequence = ++closedBannerBackgroundLoadSequence;
-      const status = document.getElementById('backgroundStatus');
-      const mobile = window.matchMedia('(max-width: 767px)').matches;
-      const size = mobile ? 'w1200' : 'w1600';
-
-      try {
-        const result = await apiGet(
-          `background=${encodeURIComponent(PANEL_BACKGROUND_FILE)}&size=${encodeURIComponent(size)}`
-        );
-
-        if (requestSequence !== closedBannerBackgroundLoadSequence) return;
-
-        const backgroundUrl = result && result.backgroundUrl
-          ? result.backgroundUrl
-          : '';
-
-        document.querySelectorAll('.closed-banner').forEach(el => {
-          if (!backgroundUrl) {
-            el.style.backgroundImage = '';
-            el.style.backgroundPosition = '';
-            el.style.backgroundSize = '';
-            el.style.backgroundRepeat = '';
-            return;
-          }
-
-          const url = `url(${JSON.stringify(backgroundUrl)})`;
-
-          if (mobile) {
-            el.style.backgroundImage = [
-              'linear-gradient(rgba(5,7,11,.38), rgba(5,7,11,.56))',
-              url,
-              'linear-gradient(rgba(5,7,11,.64), rgba(5,7,11,.78))',
-              url
-            ].join(', ');
-            el.style.backgroundPosition = 'center, center top, center, center';
-            el.style.backgroundSize =
-              '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
-            el.style.backgroundRepeat =
-              'no-repeat, no-repeat, no-repeat, no-repeat';
-          } else {
-            el.style.backgroundImage =
-              `linear-gradient(rgba(5,7,11,.54),rgba(5,7,11,.68)), ${url}`;
-            el.style.backgroundPosition = 'center';
-            el.style.backgroundSize = 'cover';
-            el.style.backgroundRepeat = 'no-repeat';
-          }
-        });
-
-        if (!backgroundUrl) {
-          console.warn('Imagem de fundo do painel não retornada pelo Apps Script.');
-        }
-
-        if (status) status.textContent = '';
-      } catch (err) {
-        if (requestSequence !== closedBannerBackgroundLoadSequence) return;
-        if (status) status.textContent = '';
-        console.warn('Falha ao carregar imagem de fundo do painel:', err);
-      }
     }
 
-    checkBackendVersion();
-    loadPageBackground();
-    loadClosedBannerBackground();
+    document.body.style.backgroundColor = '#f3f4f6';
+  }
+
+
+  async function loadHeroBackground() {
+    const mobile = isMobileViewport();
+    const primary = mobile ? PANEL_BACKGROUND_MOBILE_FILE : PANEL_BACKGROUND_FILE;
+    const fallback = mobile ? PANEL_BACKGROUND_FILE : '';
+    const result = await resolveBackgroundUrl(primary, fallback, mobile ? 'w1200' : 'w1600', {
+    context: 'background do painel',
+    fallbackSize: mobile ? 'w1600' : 'w1600'
+  });
+  const backgroundUrl = result.url;
+
+  document.querySelectorAll('.hero, .closed-banner').forEach(el => {
+      if (!backgroundUrl) {
+        el.style.backgroundImage = '';
+        el.style.backgroundPosition = '';
+        el.style.backgroundSize = '';
+        el.style.backgroundRepeat = '';
+        return;
+      }
+
+      const url = cssBackgroundUrl(backgroundUrl);
+
+      if (mobile) {
+        el.style.backgroundImage = [
+          'linear-gradient(rgba(5,7,11,.38), rgba(5,7,11,.56))',
+          url,
+          'linear-gradient(rgba(5,7,11,.64), rgba(5,7,11,.78))',
+          url
+        ].join(', ');
+        el.style.backgroundPosition = 'center, center top, center, center';
+        el.style.backgroundSize = '100% 100%, calc(100% - 18px) auto, 100% 100%, cover';
+        el.style.backgroundRepeat = 'no-repeat, no-repeat, no-repeat, no-repeat';
+      } else {
+        el.style.backgroundImage =
+          `linear-gradient(rgba(5,7,11,.54),rgba(5,7,11,.68)), ${url}`;
+        el.style.backgroundPosition = 'center';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundRepeat = 'no-repeat';
+      }
+    });
+  }
+
+  function refreshFixedVotingOffsets() {
+    const header = document.getElementById('evaluatorHeader');
+    const draft = document.getElementById('draftBar');
+
+    if (!header || !draft) return;
+
+    const headerH = Math.ceil(header.getBoundingClientRect().height || header.offsetHeight || 0);
+    const draftVisible = !draft.classList.contains('hidden');
+    const draftH = draftVisible ? Math.ceil(draft.getBoundingClientRect().height || draft.offsetHeight || 0) : 0;
+    const chromeOffset = headerH + draftH + 18;
+
+    document.documentElement.style.setProperty('--header-h', `${headerH}px`);
+    document.documentElement.style.setProperty('--draft-h', `${draftH}px`);
+    document.documentElement.style.setProperty('--chrome-offset', `${chromeOffset}px`);
+  }
+
+  function setupFixedVotingOffsets() {
+    refreshFixedVotingOffsets();
 
     window.addEventListener('resize', () => {
-      const mobileNow = window.matchMedia('(max-width: 767px)').matches;
+      refreshFixedVotingOffsets();
 
-      if (mobileNow !== closedBannerLastMobileMode) {
-        closedBannerLastMobileMode = mobileNow;
-        loadClosedBannerBackground();
+      const mobileNow = isMobileViewport();
+      if (mobileNow !== lastMobileMode) {
+        lastMobileMode = mobileNow;
+        loadPageBackground();
+        loadHeroBackground();
       }
     }, { passive:true });
 
     window.addEventListener('orientationchange', () => {
-      setTimeout(loadClosedBannerBackground, 300);
+      setTimeout(refreshFixedVotingOffsets, 250);
+      setTimeout(() => {
+        loadPageBackground();
+        loadHeroBackground();
+      }, 300);
     });
-  </script>
 
-  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:start -->
-  <script id="wc26-global-background-script">
-  (function(){
-    const WC26_BG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-    const WC26_BG_DESKTOP_FILE = 'background-avaliacao-atletas-2026-2.png';
-    const WC26_BG_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
-
-    let wc26BgLastMode = null;
-    let wc26BgLastUrl = '';
-    let wc26BgLoadSequence = 0;
-
-    function wc26IsMobile(){
-      return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
-    }
-
-    function wc26CssUrl(url){
-      return `url(${JSON.stringify(url)})`;
-    }
-
-    function wc26Jsonp(params){
-      return new Promise(resolve => {
-        const callbackName = '__wc26BgCb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-        const script = document.createElement('script');
-        const sep = params ? '&' : '';
-
-        const cleanup = () => {
-          try { delete window[callbackName]; }
-          catch(e) { window[callbackName] = undefined; }
-          script.remove();
-        };
-
-        const timer = setTimeout(() => {
-          cleanup();
-          resolve({});
-        }, 8000);
-
-        window[callbackName] = data => {
-          clearTimeout(timer);
-          cleanup();
-          resolve(data || {});
-        };
-
-        script.onerror = () => {
-          clearTimeout(timer);
-          cleanup();
-          resolve({});
-        };
-
-        script.src = `${WC26_BG_WEBAPP_URL}?${params}${sep}callback=${callbackName}&_=${Date.now()}`;
-        document.head.appendChild(script);
+    if ('ResizeObserver' in window) {
+      const resizeObserver = new ResizeObserver(() => requestAnimationFrame(refreshFixedVotingOffsets));
+      ['evaluatorHeader', 'draftBar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) resizeObserver.observe(el);
       });
     }
 
-    async function wc26ResolveBgUrl(){
-      const mobile = wc26IsMobile();
-      const primary = mobile ? WC26_BG_MOBILE_FILE : WC26_BG_DESKTOP_FILE;
-      const size = mobile ? 'w1200' : 'w2000';
-
-      const primaryParams = new URLSearchParams({
-        background: primary,
-        size
-      }).toString();
-
-      const primaryResult = await wc26Jsonp(primaryParams);
-      if (primaryResult && primaryResult.backgroundUrl) return primaryResult.backgroundUrl;
-
-      if (mobile) {
-        const fallbackParams = new URLSearchParams({
-          background: WC26_BG_DESKTOP_FILE,
-          size: 'w1600'
-        }).toString();
-
-        const fallbackResult = await wc26Jsonp(fallbackParams);
-        if (fallbackResult && fallbackResult.backgroundUrl) return fallbackResult.backgroundUrl;
-      }
-
-      return '';
-    }
-
-    function wc26ClearBodyBackground(){
-      document.body.style.backgroundImage = '';
-      document.body.style.backgroundPosition = '';
-      document.body.style.backgroundSize = '';
-      document.body.style.backgroundRepeat = '';
-      document.body.style.backgroundAttachment = '';
-    }
-
-    function wc26ClearMobileBackground(){
-      document.body.style.removeProperty('--wc26-mobile-page-bg-image');
-    }
-
-    function wc26ApplyBg(url, mobile){
-      if (!url) {
-        wc26ClearMobileBackground();
-        wc26ClearBodyBackground();
-        return;
-      }
-
-      const mode = mobile ? 'mobile' : 'desktop';
-      const image = wc26CssUrl(url);
-
-      document.body.classList.add('wc26-global-background');
-
-      if (mobile) {
-        const gradient =
-          'linear-gradient(180deg, ' +
-          'rgba(248,250,252,.20) 0%, ' +
-          'rgba(248,250,252,.46) 52%, ' +
-          'rgba(248,250,252,.82) 100%)';
-
-        wc26ClearBodyBackground();
-        document.body.style.setProperty(
-          '--wc26-mobile-page-bg-image',
-          `${gradient}, ${image}`
-        );
-      } else {
-        wc26ClearMobileBackground();
-
-        document.body.style.backgroundImage =
-          `linear-gradient(rgba(248,250,252,.70), rgba(248,250,252,.88)), ${image}`;
-        document.body.style.backgroundPosition = 'center top';
-        document.body.style.backgroundSize = 'cover';
-        document.body.style.backgroundRepeat = 'no-repeat';
-        document.body.style.backgroundAttachment = 'fixed';
-      }
-
-      document.body.style.backgroundColor = '#f3f4f6';
-      wc26BgLastMode = mode;
-      wc26BgLastUrl = url;
-    }
-
-    async function wc26LoadBg(){
-      const requestSequence = ++wc26BgLoadSequence;
-      const mobile = wc26IsMobile();
-      const mode = mobile ? 'mobile' : 'desktop';
-
-      if (!mobile) wc26ClearMobileBackground();
-
-      if (wc26BgLastUrl && wc26BgLastMode === mode) {
-        wc26ApplyBg(wc26BgLastUrl, mobile);
-        return;
-      }
-
-      const url = await wc26ResolveBgUrl();
-
-      if (requestSequence !== wc26BgLoadSequence) return;
-
-      wc26ApplyBg(url, mobile);
-    }
-
-    window.wc26LoadGlobalBackground = wc26LoadBg;
-
-    window.addEventListener('DOMContentLoaded', wc26LoadBg);
-    window.addEventListener('load', wc26LoadBg);
-    window.addEventListener('resize', () => {
-      clearTimeout(window.__wc26BgResizeTimer);
-      window.__wc26BgResizeTimer = setTimeout(wc26LoadBg, 180);
+    const observer = new MutationObserver(() => setTimeout(refreshFixedVotingOffsets, 0));
+    ['step2', 'evaluatorHeader', 'draftBar', 'listWrapper'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el, { attributes:true, childList:true, subtree:false });
     });
 
-    setTimeout(wc26LoadBg, 0);
-    setTimeout(wc26LoadBg, 600);
-  })();
-  </script>
-  <!-- WC26_GLOBAL_BACKGROUND_SCRIPT:end -->
+    setTimeout(refreshFixedVotingOffsets, 0);
+    setTimeout(refreshFixedVotingOffsets, 250);
+    setTimeout(refreshFixedVotingOffsets, 800);
+  }
+
+  checkBackendVersion();
+  loadPageBackground();
+  loadHeroBackground();
+  loadAthletes();
+  setupFixedVotingOffsets();
+</script>
 </body>
 </html>
