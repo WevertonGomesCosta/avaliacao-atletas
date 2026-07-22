@@ -9,7 +9,10 @@
  * - Credenciais: código criado no primeiro acesso, armazenado como salt + SHA-256 na aba Credenciais.
  * - Sessão: token temporário em cache; endpoints sensíveis exigem token válido.
  * - Reset manual: apagar a linha do avaliador na aba Credenciais.
- * - O envio final salva votos, controle, rastreio idempotente da submissão e remove o rascunho. Rotinas pesadas devem ser executadas manualmente no encerramento.
+ * - O envio final salva votos, controle, rastreio idempotente da submissão e remove o rascunho.
+ * - O encerramento recalcula Ranking, Médias, Mediana, Moda, Outliers e Ranking - Sem outliers.
+ * - As abas Médias, Mediana e Moda usam os valores após a remoção iterativa dos outliers.
+ * - O download é feito diretamente pelo Google Drive.
  * - GET aceita JSONP via parâmetro callback para evitar bloqueio CORS em páginas HTML externas ao domínio do Apps Script.
  */
 
@@ -25,18 +28,22 @@ var CONFIG_2026_2 = {
   ABA_CONTROLE: 'Controle',
   ABA_RASCUNHO: 'Rascunho',
   ABA_RANKING: 'Ranking',
+  ABA_MEDIAS: 'Médias',
+  ABA_MEDIANA: 'Mediana',
+  ABA_MODA: 'Moda',
+  ABA_OUTLIERS: 'Outliers',
+  ABA_RANKING_SEM_OUTLIERS: 'Ranking - Sem outliers',
   ABA_CREDENCIAIS: 'Credenciais',
   ABA_SUBMISSOES: 'Submissoes',
   MAX_VOTOS_POR_ENVIO: 300,
   SESSION_TTL_SECONDS: 21600,
   REQUEST_RESULT_TTL_SECONDS: 600,
+  MAX_PASSAGENS_OUTLIERS: 20,
   COLLECTION_STATE_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_STATE',
   COLLECTION_STARTED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_STARTED_AT',
   COLLECTION_ENDED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_ENDED_AT',
   COLLECTION_ERROR_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_ERROR',
-  COLLECTION_REPORT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_REPORT',
-  OFFICIAL_XLSX_FILE_ID_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_OFFICIAL_XLSX_FILE_ID',
-  ARQUIVO_XLSX: 'AvaliacaoAtletas_2026_2.xlsx'
+  COLLECTION_REPORT_PROPERTY: 'AVALIACAO_ATLETAS_2026_2_COLLECTION_REPORT'
 };
 
 var POSICOES_VALIDAS_2026_2 = { D: true, M: true, A: true, G: true };
@@ -145,86 +152,6 @@ function restoreSheetSnapshot2026_2_(sheet, snapshot) {
   var range = sheet.getRange(1, 1, snapshot.rows, snapshot.columns);
   range.setValues(snapshot.values);
   range.setNumberFormats(snapshot.numberFormats);
-}
-
-function getDriveFileOrNull2026_2_(fileId) {
-  fileId = String(fileId || '').trim();
-  if (!fileId) return null;
-  try { return DriveApp.getFileById(fileId); }
-  catch (err) { return null; }
-}
-
-function exportOfficialXlsx2026_2_() {
-  var ss = getOperationalSpreadsheet_();
-  var sourceFileId = ss.getId();
-  var exportUrl = 'https://www.googleapis.com/drive/v3/files/' + sourceFileId +
-    '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  var response = UrlFetchApp.fetch(exportUrl, {
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    muteHttpExceptions: true
-  });
-  var code = response.getResponseCode();
-  if (code < 200 || code >= 300) {
-    throw new Error('Falha ao exportar XLSX. HTTP ' + code + ': ' + response.getContentText());
-  }
-
-  var properties = PropertiesService.getScriptProperties();
-  var propertyKey = CONFIG_2026_2.OFFICIAL_XLSX_FILE_ID_PROPERTY;
-  var previousFileId = String(properties.getProperty(propertyKey) || '').trim();
-  var previousFile = getDriveFileOrNull2026_2_(previousFileId);
-  var previousWasTrashed = false;
-  var newFile = null;
-
-  try {
-    var blob = response.getBlob().setName(CONFIG_2026_2.ARQUIVO_XLSX);
-    newFile = DriveApp.createFile(blob);
-
-    if (previousFile && previousFile.getId() !== newFile.getId() && !previousFile.isTrashed()) {
-      previousFile.setTrashed(true);
-      previousWasTrashed = true;
-    }
-
-    properties.setProperty(propertyKey, newFile.getId());
-
-    return {
-      url: newFile.getUrl(),
-      fileId: newFile.getId(),
-      previousFileId: previousFileId,
-      previousWasTrashed: previousWasTrashed,
-      replaced: Boolean(previousFileId && previousFileId !== newFile.getId())
-    };
-  } catch (err) {
-    if (newFile) {
-      try { newFile.setTrashed(true); }
-      catch (cleanupErr) { Logger.log('Falha ao remover XLSX incompleto: ' + cleanupErr.message); }
-    }
-    if (previousFile && previousWasTrashed) {
-      try { previousFile.setTrashed(false); }
-      catch (restoreErr) { Logger.log('Falha ao restaurar XLSX anterior: ' + restoreErr.message); }
-    }
-    if (previousFileId) properties.setProperty(propertyKey, previousFileId);
-    else properties.deleteProperty(propertyKey);
-    throw err;
-  }
-}
-
-function rollbackOfficialXlsx2026_2_(exportResult) {
-  if (!exportResult) return;
-  var properties = PropertiesService.getScriptProperties();
-  var propertyKey = CONFIG_2026_2.OFFICIAL_XLSX_FILE_ID_PROPERTY;
-  var newFile = getDriveFileOrNull2026_2_(exportResult.fileId);
-  var previousFile = getDriveFileOrNull2026_2_(exportResult.previousFileId);
-
-  if (newFile && !newFile.isTrashed()) newFile.setTrashed(true);
-  if (previousFile && exportResult.previousWasTrashed && previousFile.isTrashed()) {
-    previousFile.setTrashed(false);
-  }
-
-  if (exportResult.previousFileId) {
-    properties.setProperty(propertyKey, exportResult.previousFileId);
-  } else {
-    properties.deleteProperty(propertyKey);
-  }
 }
 
 function countCurrentRoundResponses2026_2_() {
@@ -1064,7 +991,21 @@ function encerrarVotacao2026_2() {
   var stateChanged = false;
   var rankingSheet = null;
   var rankingSnapshot = null;
-  var xlsxExportResult = null;
+  var mediasSheet = null;
+  var mediasSnapshot = null;
+  var mediasExisted = false;
+  var medianaSheet = null;
+  var medianaSnapshot = null;
+  var medianaExisted = false;
+  var modaSheet = null;
+  var modaSnapshot = null;
+  var modaExisted = false;
+  var outliersSheet = null;
+  var outliersSnapshot = null;
+  var outliersExisted = false;
+  var rankingSemOutliersSheet = null;
+  var rankingSemOutliersSnapshot = null;
+  var rankingSemOutliersExisted = false;
   var startedAt = new Date();
 
   try {
@@ -1084,14 +1025,48 @@ function encerrarVotacao2026_2() {
     stateChanged = true;
 
     var ss = getOperationalSpreadsheet_();
+    mediasExisted = Boolean(
+      ss.getSheetByName(CONFIG_2026_2.ABA_MEDIAS)
+    );
+    medianaExisted = Boolean(
+      ss.getSheetByName(CONFIG_2026_2.ABA_MEDIANA)
+    );
+    modaExisted = Boolean(
+      ss.getSheetByName(CONFIG_2026_2.ABA_MODA)
+    );
+    outliersExisted = Boolean(
+      ss.getSheetByName(CONFIG_2026_2.ABA_OUTLIERS)
+    );
+    rankingSemOutliersExisted = Boolean(
+      ss.getSheetByName(CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS)
+    );
+
     ensureOperationalStructure_(ss);
+
     rankingSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
     rankingSnapshot = snapshotSheet2026_2_(rankingSheet);
 
-    recalcularRanking2026_2_();
-    xlsxExportResult = exportOfficialXlsx2026_2_();
+    mediasSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MEDIAS);
+    mediasSnapshot = snapshotSheet2026_2_(mediasSheet);
 
-    var ranking = rankingSheet;
+    medianaSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MEDIANA);
+    medianaSnapshot = snapshotSheet2026_2_(medianaSheet);
+
+    modaSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MODA);
+    modaSnapshot = snapshotSheet2026_2_(modaSheet);
+
+    outliersSheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_OUTLIERS);
+    outliersSnapshot = snapshotSheet2026_2_(outliersSheet);
+
+    rankingSemOutliersSheet = ensureOperationalSheet_(
+      ss,
+      CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS
+    );
+    rankingSemOutliersSnapshot = snapshotSheet2026_2_(rankingSemOutliersSheet);
+
+    recalcularRanking2026_2_();
+    var semOutliers = recalcularRankingSemOutliers2026_2_();
+
     var completedAt = new Date();
     var report = {
       status: 'sucesso',
@@ -1101,10 +1076,18 @@ function encerrarVotacao2026_2() {
       encerradoEm: toIsoString_(completedAt),
       avaliadoresFinalizados: countCurrentRoundVotes_(),
       respostasRegistradas: countCurrentRoundResponses2026_2_(),
-      atletasNoRanking: Math.max(0, ranking.getLastRow() - 1),
-      xlsxUrl: xlsxExportResult.url,
-      xlsxFileId: xlsxExportResult.fileId,
-      xlsxSubstituido: xlsxExportResult.replaced
+      atletasNoRanking: Math.max(0, rankingSheet.getLastRow() - 1),
+      atletasNoRankingSemOutliers: Math.max(
+        0,
+        rankingSemOutliersSheet.getLastRow() - 1
+      ),
+      abaMedias: CONFIG_2026_2.ABA_MEDIAS,
+      abaMediana: CONFIG_2026_2.ABA_MEDIANA,
+      abaModa: CONFIG_2026_2.ABA_MODA,
+      valoresOutliersRemovidos: semOutliers.valoresRemovidos,
+      totalPassagensCalculadas: semOutliers.totalPassagensCalculadas,
+      maximoPassagensCalculadas: semOutliers.maximoPassagensCalculadas,
+      limitePassagens: CONFIG_2026_2.MAX_PASSAGENS_OUTLIERS
     };
 
     setCollectionState2026_2_(COLLECTION_STATES_2026_2.ENCERRADA, {
@@ -1118,15 +1101,97 @@ function encerrarVotacao2026_2() {
     return report;
   } catch (err) {
     var rollbackErrors = [];
+
     if (lockAcquired && stateChanged) {
-      if (xlsxExportResult) {
-        try { rollbackOfficialXlsx2026_2_(xlsxExportResult); }
-        catch (xlsxRollbackErr) { rollbackErrors.push('XLSX: ' + (xlsxRollbackErr.message || String(xlsxRollbackErr))); }
-      }
       if (rankingSheet && rankingSnapshot) {
-        try { restoreSheetSnapshot2026_2_(rankingSheet, rankingSnapshot); }
-        catch (rankingRollbackErr) { rollbackErrors.push('Ranking: ' + (rankingRollbackErr.message || String(rankingRollbackErr))); }
+        try {
+          restoreSheetSnapshot2026_2_(rankingSheet, rankingSnapshot);
+        } catch (rankingRollbackErr) {
+          rollbackErrors.push(
+            'Ranking: ' +
+            (rankingRollbackErr.message || String(rankingRollbackErr))
+          );
+        }
       }
+
+      if (mediasSheet) {
+        try {
+          if (mediasExisted && mediasSnapshot) {
+            restoreSheetSnapshot2026_2_(mediasSheet, mediasSnapshot);
+          } else {
+            ss.deleteSheet(mediasSheet);
+          }
+        } catch (mediasRollbackErr) {
+          rollbackErrors.push(
+            'Médias: ' +
+            (mediasRollbackErr.message || String(mediasRollbackErr))
+          );
+        }
+      }
+
+      if (medianaSheet) {
+        try {
+          if (medianaExisted && medianaSnapshot) {
+            restoreSheetSnapshot2026_2_(medianaSheet, medianaSnapshot);
+          } else {
+            ss.deleteSheet(medianaSheet);
+          }
+        } catch (medianaRollbackErr) {
+          rollbackErrors.push(
+            'Mediana: ' +
+            (medianaRollbackErr.message || String(medianaRollbackErr))
+          );
+        }
+      }
+
+      if (modaSheet) {
+        try {
+          if (modaExisted && modaSnapshot) {
+            restoreSheetSnapshot2026_2_(modaSheet, modaSnapshot);
+          } else {
+            ss.deleteSheet(modaSheet);
+          }
+        } catch (modaRollbackErr) {
+          rollbackErrors.push(
+            'Moda: ' +
+            (modaRollbackErr.message || String(modaRollbackErr))
+          );
+        }
+      }
+
+      if (outliersSheet) {
+        try {
+          if (outliersExisted && outliersSnapshot) {
+            restoreSheetSnapshot2026_2_(outliersSheet, outliersSnapshot);
+          } else {
+            ss.deleteSheet(outliersSheet);
+          }
+        } catch (outliersRollbackErr) {
+          rollbackErrors.push(
+            'Outliers: ' +
+            (outliersRollbackErr.message || String(outliersRollbackErr))
+          );
+        }
+      }
+
+      if (rankingSemOutliersSheet) {
+        try {
+          if (rankingSemOutliersExisted && rankingSemOutliersSnapshot) {
+            restoreSheetSnapshot2026_2_(
+              rankingSemOutliersSheet,
+              rankingSemOutliersSnapshot
+            );
+          } else {
+            ss.deleteSheet(rankingSemOutliersSheet);
+          }
+        } catch (semOutliersRollbackErr) {
+          rollbackErrors.push(
+            'Ranking - Sem outliers: ' +
+            (semOutliersRollbackErr.message || String(semOutliersRollbackErr))
+          );
+        }
+      }
+
       var failedAt = new Date();
       var errorReport = {
         status: 'erro',
@@ -1135,24 +1200,32 @@ function encerrarVotacao2026_2() {
         iniciadoEm: toIsoString_(startedAt),
         encerradoEm: toIsoString_(failedAt),
         message: (err.message || String(err)) +
-          (rollbackErrors.length ? ' | Falhas no rollback: ' + rollbackErrors.join('; ') : '')
+          (rollbackErrors.length
+            ? ' | Falhas no rollback: ' + rollbackErrors.join('; ')
+            : '')
       };
+
       setCollectionState2026_2_(COLLECTION_STATES_2026_2.ERRO, {
         iniciadoEm: errorReport.iniciadoEm,
         encerradoEm: errorReport.encerradoEm,
         erro: errorReport.message,
         relatorio: errorReport
       });
+
       Logger.log(JSON.stringify(errorReport, null, 2));
     } else {
       Logger.log('Encerramento não iniciado: ' + (err.message || String(err)));
     }
+
     throw err;
   } finally {
     if (lockAcquired) lock.releaseLock();
   }
 }
 
+/**
+ * Recalcula o ranking original, sem alterar a lógica já utilizada pelo sistema.
+ */
 function recalcularRanking2026_2_() {
   var ss = getOperationalSpreadsheet_();
   var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RESPOSTAS);
@@ -1162,67 +1235,992 @@ function recalcularRanking2026_2_() {
   for (var i = 1; i < data.length; i++) {
     var row = data[i];
     if (String(row[7] || '') !== CONFIG_2026_2.RODADA) continue;
+
     var atleta = String(row[2] || '').trim();
     if (!atleta) continue;
-    if (!grouped[atleta]) grouped[atleta] = { pos: [], nota: [], vel: [], mov: [] };
+
+    if (!grouped[atleta]) {
+      grouped[atleta] = { pos: [], nota: [], vel: [], mov: [] };
+    }
+
     grouped[atleta].pos.push(normalizarPosicao_(row[3]));
     grouped[atleta].nota.push(clampInt_(row[4], 0, 10));
     grouped[atleta].vel.push(clampInt_(row[5], 0, 5));
     grouped[atleta].mov.push(clampInt_(row[6], 0, 5));
   }
 
-  var header = [
-    'Atleta', 'Nº Votos', 'Posição (Moda)',
-    'Média Técnica', 'Média Velocidade', 'Média Movimentação',
-    'Mediana Técnica', 'Mediana Velocidade', 'Mediana Movimentação',
-    'Moda Técnica', 'Moda Velocidade', 'Moda Movimentação',
-    'CV Técnica (%)', 'CV Velocidade (%)', 'CV Movimentação (%)'
-  ];
+  var header = getRankingHeader2026_2_();
   var rows = [header];
   var names = Object.keys(grouped).sort();
 
   for (var n = 0; n < names.length; n++) {
     var name = names[n];
     var g = grouped[name];
-    rows.push([
+
+    rows.push(buildRankingRow2026_2_(
       name,
       g.nota.length,
-      modePos_(g.pos),
-      round2_(avg_(g.nota)), round2_(avg_(g.vel)), round2_(avg_(g.mov)),
-      round2_(median_(g.nota)), round2_(median_(g.vel)), round2_(median_(g.mov)),
-      modeNum_(g.nota), modeNum_(g.vel), modeNum_(g.mov),
-      round2_(cv_(g.nota)), round2_(cv_(g.vel)), round2_(cv_(g.mov))
-    ]);
+      g.pos,
+      g.nota,
+      g.vel,
+      g.mov
+    ));
   }
 
-  if (rows.length > 1) rows = [rows[0]].concat(rows.slice(1).sort(function(a, b) { return b[6] - a[6]; }));
-
-  var out = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
-  out.clearContents();
-  out.getRange(1, 1, rows.length, header.length).setValues(rows);
-  if (rows.length > 1) out.getRange(2, 4, rows.length - 1, 12).setNumberFormat('0.00');
+  sortRankingRows2026_2_(rows);
+  writeRankingRows2026_2_(
+    ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING),
+    rows,
+    header.length
+  );
 }
 
-function exportarPlanilhaXlsx2026_2() {
+
+/**
+ * Cria ou atualiza as abas "Médias", "Mediana", "Moda",
+ * "Outliers" e "Ranking - Sem outliers".
+ *
+ * A aba Respostas e o Ranking original não são modificados.
+ * Cada atleta e variável são recalculados iterativamente até uma passagem
+ * não encontrar nenhum novo outlier. O limite de segurança é definido por
+ * CONFIG_2026_2.MAX_PASSAGENS_OUTLIERS.
+ */
+function recalcularRankingSemOutliers2026_2_() {
+  var ss = getOperationalSpreadsheet_();
+  var sheet = ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RESPOSTAS);
+  var data = sheet.getDataRange().getValues();
+  var grouped = {};
+
+  for (var i = 1; i < data.length; i++) {
+    var row = data[i];
+    if (String(row[7] || '') !== CONFIG_2026_2.RODADA) continue;
+
+    var atleta = String(row[2] || '').trim();
+    if (!atleta) continue;
+
+    if (!grouped[atleta]) {
+      grouped[atleta] = { pos: [], nota: [], vel: [], mov: [] };
+    }
+
+    var metadata = {
+      atleta: atleta,
+      avaliador: String(row[1] || '').trim(),
+      timestamp: row[0] || '',
+      linhaRespostas: i + 1,
+      submissionId: String(row[8] || '').trim(),
+      rodada: String(row[7] || '').trim()
+    };
+
+    var posicao = normalizarPosicao_(row[3]);
+    if (posicao) {
+      grouped[atleta].pos.push(
+        criarRegistroOutlier2026_2_(posicao, metadata)
+      );
+    }
+
+    grouped[atleta].nota.push(
+      criarRegistroOutlier2026_2_(clampInt_(row[4], 0, 10), metadata)
+    );
+    grouped[atleta].vel.push(
+      criarRegistroOutlier2026_2_(clampInt_(row[5], 0, 5), metadata)
+    );
+    grouped[atleta].mov.push(
+      criarRegistroOutlier2026_2_(clampInt_(row[6], 0, 5), metadata)
+    );
+  }
+
+  var header = getRankingHeader2026_2_();
+  var estatisticaHeader = getEstatisticaHeader2026_2_();
+  var rankingRows = [header];
+  var mediasRows = [estatisticaHeader];
+  var medianaRows = [estatisticaHeader];
+  var modaRows = [estatisticaHeader];
+  var outliers = [];
+  var names = Object.keys(grouped).sort();
+  var totalPassagensCalculadas = 0;
+  var maximoPassagensCalculadas = 0;
+
+  for (var n = 0; n < names.length; n++) {
+    var name = names[n];
+    var g = grouped[name];
+
+    var posControle = filtrarPosicoesOutliersIterativo2026_2_(
+      g.pos,
+      name
+    );
+    var notaControle = filtrarOutliersIterativo2026_2_(
+      g.nota,
+      3,
+      4,
+      name,
+      'Nota'
+    );
+    var velControle = filtrarOutliersIterativo2026_2_(
+      g.vel,
+      2,
+      3,
+      name,
+      'Velocidade'
+    );
+    var movControle = filtrarOutliersIterativo2026_2_(
+      g.mov,
+      2,
+      3,
+      name,
+      'Movimentação'
+    );
+
+    var resultados = [
+      posControle,
+      notaControle,
+      velControle,
+      movControle
+    ];
+
+    for (var r = 0; r < resultados.length; r++) {
+      totalPassagensCalculadas += resultados[r].passagensCalculadas;
+      maximoPassagensCalculadas = Math.max(
+        maximoPassagensCalculadas,
+        resultados[r].passagensCalculadas
+      );
+      outliers = outliers.concat(resultados[r].outliers);
+    }
+
+    rankingRows.push(buildRankingRow2026_2_(
+      name,
+      g.nota.length,
+      posControle.valores,
+      notaControle.valores,
+      velControle.valores,
+      movControle.valores
+    ));
+
+    mediasRows.push(buildEstatisticaRow2026_2_(
+      name,
+      posControle.valores,
+      notaControle.valores,
+      velControle.valores,
+      movControle.valores,
+      'media'
+    ));
+
+    medianaRows.push(buildEstatisticaRow2026_2_(
+      name,
+      posControle.valores,
+      notaControle.valores,
+      velControle.valores,
+      movControle.valores,
+      'mediana'
+    ));
+
+    modaRows.push(buildEstatisticaRow2026_2_(
+      name,
+      posControle.valores,
+      notaControle.valores,
+      velControle.valores,
+      movControle.valores,
+      'moda'
+    ));
+  }
+
+  sortRankingRows2026_2_(rankingRows);
+  sortEstatisticaRows2026_2_(mediasRows);
+  sortEstatisticaRows2026_2_(medianaRows);
+  sortEstatisticaRows2026_2_(modaRows);
+  ordenarOutliers2026_2_(outliers);
+
+  var mediasSheet = ensureOperationalSheet_(
+    ss,
+    CONFIG_2026_2.ABA_MEDIAS
+  );
+  escreverEstatistica2026_2_(mediasSheet, mediasRows, '0.00');
+
+  var medianaSheet = ensureOperationalSheet_(
+    ss,
+    CONFIG_2026_2.ABA_MEDIANA
+  );
+  escreverEstatistica2026_2_(medianaSheet, medianaRows, '0.00');
+
+  var modaSheet = ensureOperationalSheet_(
+    ss,
+    CONFIG_2026_2.ABA_MODA
+  );
+  escreverEstatistica2026_2_(modaSheet, modaRows, '0');
+
+  var outliersSheet = ensureOperationalSheet_(
+    ss,
+    CONFIG_2026_2.ABA_OUTLIERS
+  );
+  escreverOutliers2026_2_(outliersSheet, outliers);
+
+  var rankingSemOutliersSheet = ensureOperationalSheet_(
+    ss,
+    CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS
+  );
+  writeRankingRows2026_2_(
+    rankingSemOutliersSheet,
+    rankingRows,
+    header.length
+  );
+
+  posicionarAbasFinais2026_2_(
+    ss,
+    mediasSheet,
+    medianaSheet,
+    modaSheet,
+    outliersSheet,
+    rankingSemOutliersSheet
+  );
+
+  var report = {
+    status: 'sucesso',
+    rodada: CONFIG_2026_2.RODADA,
+    abaMedias: CONFIG_2026_2.ABA_MEDIAS,
+    abaMediana: CONFIG_2026_2.ABA_MEDIANA,
+    abaModa: CONFIG_2026_2.ABA_MODA,
+    abaOutliers: CONFIG_2026_2.ABA_OUTLIERS,
+    abaRanking: CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS,
+    atletas: Math.max(0, rankingRows.length - 1),
+    valoresRemovidos: outliers.length,
+    totalPassagensCalculadas: totalPassagensCalculadas,
+    maximoPassagensCalculadas: maximoPassagensCalculadas,
+    limitePassagens: CONFIG_2026_2.MAX_PASSAGENS_OUTLIERS
+  };
+
+  Logger.log(JSON.stringify(report, null, 2));
+  return report;
+}
+
+
+/**
+ * Execução manual pelo editor do Apps Script, sem encerrar a coleta.
+ */
+function recalcularRankingSemOutliers2026_2() {
   var lock = LockService.getScriptLock();
   var lockAcquired = false;
 
   try {
     lock.waitLock(30000);
     lockAcquired = true;
-
-    var collection = getCollectionState2026_2_();
-    if (collection.estado !== COLLECTION_STATES_2026_2.ENCERRADA) {
-      throw new Error('A exportação manual do XLSX exige a coleta encerrada.');
-    }
-
-    var result = exportOfficialXlsx2026_2_();
-    Logger.log('Arquivo XLSX oficial: ' + result.url);
-    return result.url;
+    return recalcularRankingSemOutliers2026_2_();
   } finally {
     if (lockAcquired) lock.releaseLock();
   }
 }
+
+
+function getRankingHeader2026_2_() {
+  return [
+    'Atleta',
+    'Nº Votos',
+    'Posição (Moda)',
+    'Média Técnica',
+    'Média Velocidade',
+    'Média Movimentação',
+    'Mediana Técnica',
+    'Mediana Velocidade',
+    'Mediana Movimentação',
+    'Moda Técnica',
+    'Moda Velocidade',
+    'Moda Movimentação',
+    'CV Técnica (%)',
+    'CV Velocidade (%)',
+    'CV Movimentação (%)'
+  ];
+}
+
+
+function buildRankingRow2026_2_(name, numeroVotos, pos, nota, vel, mov) {
+  return [
+    name,
+    numeroVotos,
+    modePos_(pos),
+    round2_(avg_(nota)),
+    round2_(avg_(vel)),
+    round2_(avg_(mov)),
+    round2_(median_(nota)),
+    round2_(median_(vel)),
+    round2_(median_(mov)),
+    modeNum_(nota),
+    modeNum_(vel),
+    modeNum_(mov),
+    round2_(cv_(nota)),
+    round2_(cv_(vel)),
+    round2_(cv_(mov))
+  ];
+}
+
+
+function sortRankingRows2026_2_(rows) {
+  if (rows.length <= 1) return;
+
+  rows.splice.apply(
+    rows,
+    [1, rows.length - 1].concat(
+      rows.slice(1).sort(function(a, b) {
+        return b[6] - a[6];
+      })
+    )
+  );
+}
+
+
+function writeRankingRows2026_2_(sheet, rows, columns) {
+  var filter = sheet.getFilter();
+  if (filter) filter.remove();
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, columns).setValues(rows);
+  sheet.setFrozenRows(1);
+
+  sheet.getRange(1, 1, 1, columns)
+    .setFontWeight('bold')
+    .setFontColor('#ffffff')
+    .setBackground('#1f4e78')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrap(true);
+
+  if (rows.length > 1) {
+    sheet.getRange(2, 4, rows.length - 1, 12).setNumberFormat('0.00');
+    sheet.getRange(1, 1, rows.length, columns).createFilter();
+  }
+
+  sheet.autoResizeColumns(1, columns);
+}
+
+
+function getEstatisticaHeader2026_2_() {
+  return [
+    'Atleta',
+    'Posição (Moda)',
+    'Nota',
+    'Velocidade',
+    'Movimentação'
+  ];
+}
+
+
+function buildEstatisticaRow2026_2_(
+  name,
+  pos,
+  nota,
+  vel,
+  mov,
+  tipo
+) {
+  var calcular = null;
+
+  if (tipo === 'media') {
+    calcular = function(valores) {
+      return round2_(avg_(valores));
+    };
+  } else if (tipo === 'mediana') {
+    calcular = function(valores) {
+      return round2_(median_(valores));
+    };
+  } else if (tipo === 'moda') {
+    calcular = function(valores) {
+      return modeNum_(valores);
+    };
+  } else {
+    throw new Error('Tipo de estatística inválido: ' + tipo + '.');
+  }
+
+  return [
+    name,
+    modePos_(pos),
+    calcular(nota),
+    calcular(vel),
+    calcular(mov)
+  ];
+}
+
+
+function sortEstatisticaRows2026_2_(rows) {
+  if (rows.length <= 1) return;
+
+  rows.splice.apply(
+    rows,
+    [1, rows.length - 1].concat(
+      rows.slice(1).sort(function(a, b) {
+        var nota = Number(b[2] || 0) - Number(a[2] || 0);
+        if (nota !== 0) return nota;
+
+        var velocidade = Number(b[3] || 0) - Number(a[3] || 0);
+        if (velocidade !== 0) return velocidade;
+
+        var movimentacao = Number(b[4] || 0) - Number(a[4] || 0);
+        if (movimentacao !== 0) return movimentacao;
+
+        return String(a[0] || '').localeCompare(String(b[0] || ''));
+      })
+    )
+  );
+}
+
+
+function escreverEstatistica2026_2_(sheet, rows, numberFormat) {
+  var filter = sheet.getFilter();
+  if (filter) filter.remove();
+
+  var columns = getEstatisticaHeader2026_2_().length;
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, columns).setValues(rows);
+  sheet.setFrozenRows(1);
+
+  sheet.getRange(1, 1, 1, columns)
+    .setFontWeight('bold')
+    .setFontColor('#ffffff')
+    .setBackground('#548235')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrap(true);
+
+  if (rows.length > 1) {
+    sheet.getRange(2, 3, rows.length - 1, 3)
+      .setNumberFormat(numberFormat);
+    sheet.getRange(1, 1, rows.length, columns).createFilter();
+  }
+
+  sheet.autoResizeColumns(1, columns);
+  sheet.setColumnWidth(1, Math.max(sheet.getColumnWidth(1), 180));
+}
+
+
+function criarRegistroOutlier2026_2_(valor, metadata) {
+  return {
+    valor: valor,
+    atleta: metadata.atleta,
+    avaliador: metadata.avaliador,
+    timestamp: metadata.timestamp,
+    linhaRespostas: metadata.linhaRespostas,
+    submissionId: metadata.submissionId,
+    rodada: metadata.rodada
+  };
+}
+
+
+function filtrarOutliersIterativo2026_2_(
+  registros,
+  diferencaRevisar,
+  diferencaForte,
+  atleta,
+  variavel
+) {
+  var mantidos = registros ? registros.slice() : [];
+  var outliers = [];
+  var passagensCalculadas = 0;
+  var estabilizado = false;
+
+  if (mantidos.length < 8) {
+    return {
+      valores: extrairValoresOutliers2026_2_(mantidos),
+      registros: mantidos,
+      outliers: outliers,
+      passagensCalculadas: 0,
+      estabilizado: true
+    };
+  }
+
+  for (
+    var passagem = 1;
+    passagem <= CONFIG_2026_2.MAX_PASSAGENS_OUTLIERS;
+    passagem++
+  ) {
+    passagensCalculadas++;
+
+    var resultado = detectarOutliersNumericosUmaPassagem2026_2_(
+      mantidos,
+      diferencaRevisar,
+      diferencaForte,
+      atleta,
+      variavel,
+      passagem
+    );
+
+    if (!resultado.removidos.length) {
+      estabilizado = true;
+      break;
+    }
+
+    if (!resultado.mantidos.length && mantidos.length) {
+      break;
+    }
+
+    mantidos = resultado.mantidos;
+    outliers = outliers.concat(resultado.removidos);
+
+    if (mantidos.length < 8) {
+      estabilizado = true;
+      break;
+    }
+  }
+
+  return {
+    valores: extrairValoresOutliers2026_2_(mantidos),
+    registros: mantidos,
+    outliers: outliers,
+    passagensCalculadas: passagensCalculadas,
+    estabilizado: estabilizado
+  };
+}
+
+
+function detectarOutliersNumericosUmaPassagem2026_2_(
+  registros,
+  diferencaRevisar,
+  diferencaForte,
+  atleta,
+  variavel,
+  passagem
+) {
+  var valores = extrairValoresOutliers2026_2_(registros).sort(function(a, b) {
+    return a - b;
+  });
+
+  if (valores.length < 8) {
+    return { mantidos: registros.slice(), removidos: [] };
+  }
+
+  var mediana = median_(valores);
+  var q1 = percentilLinear2026_2_(valores, 0.25);
+  var q3 = percentilLinear2026_2_(valores, 0.75);
+  var iqr = q3 - q1;
+  var limiteInferior = q1 - 1.5 * iqr;
+  var limiteSuperior = q3 + 1.5 * iqr;
+  var frequencias = {};
+
+  for (var i = 0; i < valores.length; i++) {
+    var chave = String(valores[i]);
+    frequencias[chave] = (frequencias[chave] || 0) + 1;
+  }
+
+  var mantidos = [];
+  var removidos = [];
+
+  for (var r = 0; r < registros.length; r++) {
+    var registro = registros[r];
+    var valor = Number(registro.valor);
+    var foraDasCercas =
+      valor < limiteInferior ||
+      valor > limiteSuperior;
+
+    var diferenca = Math.abs(valor - mediana);
+    var frequencia = frequencias[String(valor)] || 0;
+    var proporcao = frequencia / valores.length;
+    var severidade = '';
+
+    if (
+      foraDasCercas &&
+      diferenca >= diferencaForte &&
+      proporcao <= 0.10
+    ) {
+      severidade = 'Discrepante forte';
+    } else if (
+      foraDasCercas &&
+      diferenca >= diferencaRevisar &&
+      proporcao <= 0.15
+    ) {
+      severidade = 'Revisar';
+    }
+
+    if (!severidade) {
+      mantidos.push(registro);
+      continue;
+    }
+
+    removidos.push(criarOutlierEncontrado2026_2_(registro, {
+      atleta: atleta,
+      variavel: variavel,
+      passagem: passagem,
+      severidade: severidade,
+      referencia: mediana,
+      mediana: mediana,
+      q1: q1,
+      q3: q3,
+      iqr: iqr,
+      limiteInferior: limiteInferior,
+      limiteSuperior: limiteSuperior,
+      wilsonInferior: '',
+      frequencia: frequencia,
+      totalAntes: valores.length,
+      proporcao: proporcao,
+      criterio:
+        'Fora das cercas de Tukey; diferença absoluta mínima ' +
+        (severidade === 'Discrepante forte'
+          ? diferencaForte + '; frequência ≤ 10%'
+          : diferencaRevisar + '; frequência ≤ 15%')
+    }));
+  }
+
+  return { mantidos: mantidos, removidos: removidos };
+}
+
+
+function filtrarPosicoesOutliersIterativo2026_2_(registros, atleta) {
+  var mantidos = registros ? registros.slice() : [];
+  var outliers = [];
+  var passagensCalculadas = 0;
+  var estabilizado = false;
+
+  if (mantidos.length < 10) {
+    return {
+      valores: extrairValoresOutliers2026_2_(mantidos),
+      registros: mantidos,
+      outliers: outliers,
+      passagensCalculadas: 0,
+      estabilizado: true
+    };
+  }
+
+  for (
+    var passagem = 1;
+    passagem <= CONFIG_2026_2.MAX_PASSAGENS_OUTLIERS;
+    passagem++
+  ) {
+    passagensCalculadas++;
+
+    var resultado = detectarOutliersPosicaoUmaPassagem2026_2_(
+      mantidos,
+      atleta,
+      passagem
+    );
+
+    if (!resultado.removidos.length) {
+      estabilizado = true;
+      break;
+    }
+
+    if (!resultado.mantidos.length && mantidos.length) {
+      break;
+    }
+
+    mantidos = resultado.mantidos;
+    outliers = outliers.concat(resultado.removidos);
+
+    if (mantidos.length < 10) {
+      estabilizado = true;
+      break;
+    }
+  }
+
+  return {
+    valores: extrairValoresOutliers2026_2_(mantidos),
+    registros: mantidos,
+    outliers: outliers,
+    passagensCalculadas: passagensCalculadas,
+    estabilizado: estabilizado
+  };
+}
+
+
+function detectarOutliersPosicaoUmaPassagem2026_2_(
+  registros,
+  atleta,
+  passagem
+) {
+  if (registros.length < 10) {
+    return { mantidos: registros.slice(), removidos: [] };
+  }
+
+  var frequencias = {};
+  for (var i = 0; i < registros.length; i++) {
+    var posicao = normalizarPosicao_(registros[i].valor);
+    if (posicao) {
+      frequencias[posicao] = (frequencias[posicao] || 0) + 1;
+    }
+  }
+
+  var ordem = ['G', 'D', 'M', 'A'];
+  var maiorFrequencia = 0;
+  var modas = [];
+
+  for (var j = 0; j < ordem.length; j++) {
+    var item = ordem[j];
+    var frequencia = frequencias[item] || 0;
+
+    if (frequencia > maiorFrequencia) {
+      maiorFrequencia = frequencia;
+      modas = [item];
+    } else if (
+      frequencia === maiorFrequencia &&
+      frequencia > 0
+    ) {
+      modas.push(item);
+    }
+  }
+
+  if (modas.length !== 1) {
+    return { mantidos: registros.slice(), removidos: [] };
+  }
+
+  var moda = modas[0];
+  var wilsonInferior = limiteInferiorWilson2026_2_(
+    maiorFrequencia,
+    registros.length
+  );
+
+  if (wilsonInferior < 0.60) {
+    return { mantidos: registros.slice(), removidos: [] };
+  }
+
+  var mantidos = [];
+  var removidos = [];
+
+  for (var r = 0; r < registros.length; r++) {
+    var registro = registros[r];
+    var valor = normalizarPosicao_(registro.valor);
+    var frequenciaValor = frequencias[valor] || 0;
+    var proporcao = frequenciaValor / registros.length;
+
+    if (valor === moda || proporcao > 0.10) {
+      mantidos.push(registro);
+      continue;
+    }
+
+    removidos.push(criarOutlierEncontrado2026_2_(registro, {
+      atleta: atleta,
+      variavel: 'Posição',
+      passagem: passagem,
+      severidade: 'Revisar',
+      referencia: moda,
+      mediana: '',
+      q1: '',
+      q3: '',
+      iqr: '',
+      limiteInferior: '',
+      limiteSuperior: '',
+      wilsonInferior: wilsonInferior,
+      frequencia: frequenciaValor,
+      totalAntes: registros.length,
+      proporcao: proporcao,
+      criterio:
+        'Posição não modal com frequência ≤ 10%; ' +
+        'limite inferior do IC95% de Wilson da moda ≥ 60%'
+    }));
+  }
+
+  return { mantidos: mantidos, removidos: removidos };
+}
+
+
+function criarOutlierEncontrado2026_2_(registro, diagnostico) {
+  return {
+    atleta: diagnostico.atleta,
+    variavel: diagnostico.variavel,
+    valor: registro.valor,
+    passagem: diagnostico.passagem,
+    severidade: diagnostico.severidade,
+    avaliador: registro.avaliador,
+    timestamp: registro.timestamp,
+    linhaRespostas: registro.linhaRespostas,
+    submissionId: registro.submissionId,
+    rodada: registro.rodada,
+    totalAntes: diagnostico.totalAntes,
+    frequencia: diagnostico.frequencia,
+    proporcao: diagnostico.proporcao,
+    referencia: diagnostico.referencia,
+    mediana: diagnostico.mediana,
+    q1: diagnostico.q1,
+    q3: diagnostico.q3,
+    iqr: diagnostico.iqr,
+    limiteInferior: diagnostico.limiteInferior,
+    limiteSuperior: diagnostico.limiteSuperior,
+    wilsonInferior: diagnostico.wilsonInferior,
+    criterio: diagnostico.criterio
+  };
+}
+
+
+function extrairValoresOutliers2026_2_(registros) {
+  var valores = [];
+  for (var i = 0; i < registros.length; i++) {
+    valores.push(registros[i].valor);
+  }
+  return valores;
+}
+
+
+function getOutliersHeader2026_2_() {
+  return [
+    'Atleta',
+    'Variável',
+    'Valor removido',
+    'Passagem',
+    'Severidade',
+    'Avaliador',
+    'Timestamp',
+    'Linha Respostas',
+    'Submission ID',
+    'Rodada',
+    'N antes da passagem',
+    'Frequência do valor',
+    'Proporção do valor (%)',
+    'Referência',
+    'Mediana',
+    'Q1',
+    'Q3',
+    'IQR',
+    'Limite inferior',
+    'Limite superior',
+    'Wilson inferior',
+    'Critério'
+  ];
+}
+
+
+function escreverOutliers2026_2_(sheet, outliers) {
+  var filter = sheet.getFilter();
+  if (filter) filter.remove();
+
+  var header = getOutliersHeader2026_2_();
+  var rows = [header];
+
+  for (var i = 0; i < outliers.length; i++) {
+    var item = outliers[i];
+    rows.push([
+      item.atleta,
+      item.variavel,
+      item.valor,
+      item.passagem,
+      item.severidade,
+      item.avaliador,
+      item.timestamp,
+      item.linhaRespostas,
+      item.submissionId,
+      item.rodada,
+      item.totalAntes,
+      item.frequencia,
+      item.proporcao * 100,
+      item.referencia,
+      item.mediana,
+      item.q1,
+      item.q3,
+      item.iqr,
+      item.limiteInferior,
+      item.limiteSuperior,
+      item.wilsonInferior,
+      item.criterio
+    ]);
+  }
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, header.length).setValues(rows);
+  sheet.setFrozenRows(1);
+
+  sheet.getRange(1, 1, 1, header.length)
+    .setFontWeight('bold')
+    .setFontColor('#ffffff')
+    .setBackground('#9c0006')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrap(true);
+
+  if (rows.length > 1) {
+    sheet.getRange(2, 7, rows.length - 1, 1)
+      .setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    sheet.getRange(2, 13, rows.length - 1, 1)
+      .setNumberFormat('0.00');
+    sheet.getRange(2, 15, rows.length - 1, 7)
+      .setNumberFormat('0.00');
+    sheet.getRange(1, 1, rows.length, header.length).createFilter();
+  }
+
+  sheet.autoResizeColumns(1, header.length);
+  sheet.setColumnWidth(22, 420);
+}
+
+
+function ordenarOutliers2026_2_(outliers) {
+  var ordemVariavel = {
+    'Posição': 0,
+    'Nota': 1,
+    'Velocidade': 2,
+    'Movimentação': 3
+  };
+
+  outliers.sort(function(a, b) {
+    var atletaA = String(a.atleta || '').toLowerCase();
+    var atletaB = String(b.atleta || '').toLowerCase();
+    if (atletaA < atletaB) return -1;
+    if (atletaA > atletaB) return 1;
+
+    var variavelA = ordemVariavel[a.variavel];
+    var variavelB = ordemVariavel[b.variavel];
+    if (variavelA !== variavelB) return variavelA - variavelB;
+    if (a.passagem !== b.passagem) return a.passagem - b.passagem;
+    return a.linhaRespostas - b.linhaRespostas;
+  });
+}
+
+
+function posicionarAbasFinais2026_2_(
+  ss,
+  mediasSheet,
+  medianaSheet,
+  modaSheet,
+  outliersSheet,
+  rankingSemOutliersSheet
+) {
+  // Ordem final obrigatória:
+  // Médias, Mediana, Moda, Outliers, Ranking - Sem outliers.
+  // Assim, Outliers e Ranking - Sem outliers permanecem como as duas últimas.
+  var sheets = [
+    mediasSheet,
+    medianaSheet,
+    modaSheet,
+    outliersSheet,
+    rankingSemOutliersSheet
+  ];
+
+  for (var i = 0; i < sheets.length; i++) {
+    ss.setActiveSheet(sheets[i]);
+    ss.moveActiveSheet(ss.getNumSheets());
+  }
+}
+
+
+function percentilLinear2026_2_(valoresOrdenados, proporcao) {
+  if (!valoresOrdenados.length) return 0;
+  if (valoresOrdenados.length === 1) return valoresOrdenados[0];
+
+  var posicao = (valoresOrdenados.length - 1) * proporcao;
+  var inferior = Math.floor(posicao);
+  var superior = Math.ceil(posicao);
+
+  if (inferior === superior) return valoresOrdenados[inferior];
+
+  return valoresOrdenados[inferior] +
+    (valoresOrdenados[superior] - valoresOrdenados[inferior]) *
+    (posicao - inferior);
+}
+
+
+function limiteInferiorWilson2026_2_(sucessos, total) {
+  if (!total) return 0;
+
+  var z = 1.959963984540054;
+  var proporcao = sucessos / total;
+  var denominador = 1 + (z * z) / total;
+  var centro =
+    (proporcao + (z * z) / (2 * total)) /
+    denominador;
+  var margem =
+    z *
+    Math.sqrt(
+      (
+        proporcao * (1 - proporcao) +
+        (z * z) / (4 * total)
+      ) /
+      total
+    ) /
+    denominador;
+
+  return centro - margem;
+}
+
 
 // ─────────────────────────────────────────────────────────────
 // Estrutura das abas
@@ -1239,6 +2237,11 @@ function ensureOperationalStructure_(ss) {
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_CREDENCIAIS);
   ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_SUBMISSOES);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MEDIAS);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MEDIANA);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_MODA);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_OUTLIERS);
+  ensureOperationalSheet_(ss, CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS);
 }
 
 function ensureOperationalSheet_(ss, name) {
@@ -1252,8 +2255,19 @@ function ensureOperationalSheet_(ss, name) {
     headers = ['timestamp', 'avaliador', 'status', 'rodada', 'submission_id'];
   } else if (name === CONFIG_2026_2.ABA_RASCUNHO) {
     headers = ['timestamp', 'avaliador', 'draft_json', 'rodada'];
-  } else if (name === CONFIG_2026_2.ABA_RANKING) {
+  } else if (
+    name === CONFIG_2026_2.ABA_RANKING ||
+    name === CONFIG_2026_2.ABA_RANKING_SEM_OUTLIERS
+  ) {
     headers = ['Atleta', 'Nº Votos', 'Posição (Moda)', 'Média Técnica', 'Média Velocidade', 'Média Movimentação', 'Mediana Técnica', 'Mediana Velocidade', 'Mediana Movimentação', 'Moda Técnica', 'Moda Velocidade', 'Moda Movimentação', 'CV Técnica (%)', 'CV Velocidade (%)', 'CV Movimentação (%)'];
+  } else if (
+    name === CONFIG_2026_2.ABA_MEDIAS ||
+    name === CONFIG_2026_2.ABA_MEDIANA ||
+    name === CONFIG_2026_2.ABA_MODA
+  ) {
+    headers = getEstatisticaHeader2026_2_();
+  } else if (name === CONFIG_2026_2.ABA_OUTLIERS) {
+    headers = getOutliersHeader2026_2_();
   } else if (name === CONFIG_2026_2.ABA_CREDENCIAIS) {
     headers = ['timestamp', 'avaliador', 'avaliador_key', 'salt', 'codigo_hash', 'status', 'ultimo_login'];
   } else if (name === CONFIG_2026_2.ABA_SUBMISSOES) {
