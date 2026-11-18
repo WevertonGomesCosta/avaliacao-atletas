@@ -47,7 +47,8 @@ var CONFIG_2027_1 = {
   COLLECTION_ERROR_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_ERROR',
   COLLECTION_REPORT_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_REPORT',
   OPEN_APPROVAL_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_ABERTURA_AUTORIZADA',
-  READONLY_VALIDATION_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_VALIDACAO_LEITURA'
+  READONLY_VALIDATION_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_VALIDACAO_LEITURA',
+  PILOT_EVALUATORS_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_PILOTO_AVALIADORES'
 };
 
 var POSICOES_VALIDAS_2027_1 = { D: true, M: true, A: true, G: true };
@@ -55,6 +56,7 @@ var JSONP_CALLBACK_ = '';
 
 var COLLECTION_STATES_2027_1 = {
   PREPARACAO: 'preparacao',
+  PILOTO: 'piloto',
   ABERTA: 'aberta',
   ENCERRANDO: 'encerrando',
   ENCERRADA: 'encerrada',
@@ -86,6 +88,7 @@ function getCollectionState2027_1_() {
     rodada: CONFIG_2027_1.RODADA,
     estado: state,
     aberta: state === COLLECTION_STATES_2027_1.ABERTA,
+    pilotoAtivo: state === COLLECTION_STATES_2027_1.PILOTO,
     iniciadoEm: properties.getProperty(CONFIG_2027_1.COLLECTION_STARTED_AT_PROPERTY) || '',
     encerradoEm: properties.getProperty(CONFIG_2027_1.COLLECTION_ENDED_AT_PROPERTY) || '',
     erro: properties.getProperty(CONFIG_2027_1.COLLECTION_ERROR_PROPERTY) || '',
@@ -100,6 +103,7 @@ function getPublicCollectionState2027_1_() {
     rodada: collection.rodada,
     estado: collection.estado,
     aberta: collection.aberta,
+    pilotoAtivo: collection.pilotoAtivo,
     iniciadoEm: collection.iniciadoEm,
     encerradoEm: collection.encerradoEm,
     validacaoLeituraAtiva: isReadOnlyValidationEnabled2027_1_()
@@ -220,11 +224,39 @@ function handleReadOnlyValidation2027_1_(avaliadorRaw, avaliadorKey, data) {
   throw new Error('Ação não autorizada no modo de leitura.');
 }
 
+/**
+ * O piloto permite a votação REAL na planilha 2027_1 exclusivamente para
+ * avaliadores enumerados explicitamente nas Propriedades do script.
+ * A propriedade não habilita a votação dos demais atletas.
+ */
+function getPilotEvaluatorKeys2027_1_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(
+    CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY
+  ) || '';
+  var seen = {};
+  return String(raw).split(/[;,\n]/).map(function(value) {
+    return nameKey_(value);
+  }).filter(function(key) {
+    if (!key || seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
+}
+
+function assertPilotEvaluatorAuthorized2027_1_(avaliadorKey) {
+  var state = getCollectionState2027_1_();
+  if (state.estado !== COLLECTION_STATES_2027_1.PILOTO) return;
+  var allowed = getPilotEvaluatorKeys2027_1_();
+  if (!allowed.length || allowed.indexOf(avaliadorKey) < 0) {
+    throw new Error('Votação 2027.1 em piloto restrito. Este avaliador ainda não foi autorizado.');
+  }
+}
+
 function assertCollectionOpen2027_1_(operation) {
   var collection = getCollectionState2027_1_();
-  if (!collection.aberta) {
+  if (!collection.aberta && !collection.pilotoAtivo) {
     throw new Error(
-      'A coleta 2027.1 não está aberta para ' + String(operation || 'esta operação') +
+      'A coleta 2027.1 não está aberta para  + String(operation || 'esta operação') +
       '. Estado atual: ' + collection.estado + '.'
     );
   }
@@ -339,6 +371,8 @@ function doPost(e) {
 
     // Bloqueio de todos os outros POSTs antes de qualquer escrita em abas.
     assertCollectionOpen2027_1_('acessar o sistema');
+    // Veto antes de abrir as abas: todos os endpoints POST são restritos no piloto.
+    assertPilotEvaluatorAuthorized2027_1_(avaliadorKey);
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
     var result;
@@ -1104,6 +1138,61 @@ function statusColeta2027_1() {
   return result;
 }
 
+/**
+ * Ativação administrativa da fase piloto sem abrir a votação ao público.
+ * Exige exatamente um avaliador existente na fonte oficial de atletas.
+ * A rotina não altera nenhuma aba da planilha.
+ */
+function iniciarPiloto2027_1() {
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    lock.waitLock(30000);
+    locked = true;
+    var current = getCollectionState2027_1_();
+    if (current.estado !== COLLECTION_STATES_2027_1.PREPARACAO &&
+        current.estado !== COLLECTION_STATES_2027_1.PILOTO) {
+      throw new Error('Piloto somente pode iniciar a partir do estado preparacao.');
+    }
+    var allowed = getPilotEvaluatorKeys2027_1_();
+    if (allowed.length !== 1) {
+      throw new Error('Configure exatamente um avaliador no piloto de 2027_1.');
+    }
+    var athletes = readCurrentAthletes_();
+    var exists = athletes.some(function(a) { return a.key === allowed[0]; });
+    if (!exists) {
+      throw new Error('Avaliador autorizado para piloto não consta na lista oficial de 2027.');
+    }
+    var result = setCollectionState2027_1_(COLLECTION_STATES_2027_1.PILOTO);
+    Logger.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+/**
+ * Suspensão imediata do piloto, sem apagar rascunhos nem votos de 2027_1.
+ * As avaliações enviadas são reais e permanecem sujeitas às regras da edição.
+ */
+function suspenderPiloto2027_1() {
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    lock.waitLock(30000);
+    locked = true;
+    var current = getCollectionState2027_1_();
+    if (current.estado !== COLLECTION_STATES_2027_1.PILOTO) {
+      throw new Error('A coleta não está em modo piloto.');
+    }
+    var result = setCollectionState2027_1_(COLLECTION_STATES_2027_1.PREPARACAO);
+    Logger.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
 function reabrirColeta2027_1() {
   // Falha fechada: a liberação exige decisão manual após a aprovação dos testes.
   if (PropertiesService.getScriptProperties().getProperty(CONFIG_2027_1.OPEN_APPROVAL_PROPERTY) !== 'sim') {
@@ -1155,8 +1244,8 @@ function encerrarVotacao2027_1() {
     lockAcquired = true;
 
     var current = getCollectionState2027_1_();
-    if (current.estado === COLLECTION_STATES_2027_1.ENCERRANDO) {
-      throw new Error('Já existe um encerramento em andamento.');
+    if (current.estado !== COLLECTION_STATES_2027_1.ABERTA) {
+      throw new Error('O encerramento só é permitido após a abertura geral, nunca durante o piloto.');
     }
 
     setCollectionState2027_1_(COLLECTION_STATES_2027_1.ENCERRANDO, {
