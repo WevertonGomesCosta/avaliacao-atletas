@@ -1,0 +1,214 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const backend = fs.readFileSync(path.join(root, 'APPS_SCRIPT_2027_1.gs'), 'utf8');
+const preview = fs.readFileSync(path.join(root, 'pagina_avaliacao_2027_1.html'), 'utf8');
+
+const IDS = Object.freeze({
+  current: '1Z2ka_kuc1huKSiN7fTFDAJyIqPbMiqOZ9Ky6yGe4iEc',
+  target: '16_y--j2Hz9qsUbNb1S3jRYgem84l3SKSifpF5DKSzn8',
+  old1: '1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw',
+  old2: '1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM'
+});
+
+const notesHeader = ['Nome', 'Posição', 'Nota', 'Velocidade', 'Movimentação'];
+const responseHeaderOld = ['timestamp', 'avaliador', 'atleta_avaliado',
+  'posicao', 'nota', 'velocidade', 'movimentacao'];
+const responseHeaderNew = [...responseHeaderOld, 'rodada', 'submission_id'];
+const tables = {
+  [IDS.current]: { 'Notas pelada': [
+    notesHeader,
+    ['Ana', 'M', 7, 4, 4],
+    ['João', 'A', 8, 5, 4],
+    ['Bruno', 'D', 6, 3, 3],
+    ['Clarice', 'G', 7, 4, 4],
+    ['Eva', 'M', 7, 4, 4]
+  ] },
+  [IDS.old1]: { Respostas: [
+    responseHeaderOld,
+    ['2026-02-01', 'Ána', 'João', 'A', 7, 3, 2],
+    ['2026-02-01', 'Ana', 'Bruno', 'D', 6, 3, 3],
+    ['2026-02-01', 'Eva', 'João', 'A', 8, 4, 4]
+  ] },
+  [IDS.old2]: { Respostas: [
+    responseHeaderNew,
+    ['2026-07-01', 'Ana', 'Joao', 'A', 9, 4, 5, '2026_2', 's1'],
+    ['2026-07-01', 'Ana', 'Bruno', 'D', 10, 5, 5, '2027_1', 's2'],
+    ['2026-07-01', 'Bruno', 'João', 'A', 5, 3, 4, '2026_2', 's3'],
+    ['2026-07-01', 'Ana', 'Clarice', 'G', 7, 4, 4, '2026_2', 's4']
+  ] },
+  [IDS.target]: { Controle: [
+    ['timestamp', 'avaliador', 'status', 'rodada', 'submission_id'],
+    ['2026-07-01', 'Ana', 'Finalizado', '2026_2', 'old-id']
+  ] }
+};
+
+function makeEnvironment() {
+  const writes = [];
+  const accessed = [];
+  const values = new Map();
+  const cache = new Map();
+  const properties = {
+    getProperty(k) { return values.has(k) ? values.get(k) : null; },
+    setProperty(k, v) { values.set(k, String(v)); },
+    deleteProperty(k) { values.delete(k); }
+  };
+  const env = {
+    SpreadsheetApp: {
+      openByUrl(url) {
+        accessed.push(url);
+        const id = Object.keys(tables).find(k => url.includes(k));
+        if (!id) throw new Error('Planilha inesperada: ' + url);
+        return {
+          getSheetByName(tab) {
+            const rows = tables[id][tab];
+            if (!rows) return null;
+            return {
+              getLastRow() { return rows.length; },
+              getDataRange() {
+                return { getValues() { return rows.map(r => [...r]); } };
+              },
+              getRange(first, col, number = 1, width = 1) {
+                return {
+                  getValues() {
+                    return rows.slice(first - 1, first - 1 + number)
+                      .map(r => r.slice(col - 1, col - 1 + width));
+                  },
+                  setValues() { writes.push({ id, tab }); }
+                };
+              },
+              appendRow() { writes.push({ id, tab }); }
+            };
+          }
+        };
+      }
+    },
+    PropertiesService: { getScriptProperties() { return properties; } },
+    CacheService: { getScriptCache() {
+      return {
+        put(k, v) { cache.set(k, v); },
+        get(k) { return cache.get(k) || null; }
+      };
+    } },
+    LockService: { getScriptLock() { return {
+      waitLock() {}, releaseLock() {}
+    }; } },
+    ContentService: {
+      MimeType: { JSON: 'application/json', JAVASCRIPT: 'text/javascript' },
+      createTextOutput(s) { return {
+        text: s, setMimeType() { return this; }
+      }; }
+    },
+    Logger: { log() {} }
+  };
+  const ctx = vm.createContext(env);
+  vm.runInContext(backend, ctx, { filename: 'APPS_SCRIPT_2027_1.gs' });
+  return { ctx, accessed, writes, values };
+}
+
+test('backend e JavaScript da página compilam', () => {
+  assert.doesNotThrow(() => new vm.Script(backend));
+  const inline = [...preview.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .map(m => m[1]).filter(Boolean);
+  assert.equal(inline.length, 1);
+  assert.doesNotThrow(() => new vm.Script(inline[0]));
+});
+
+test('versão 2027_1 está isolada do backend legado e não publica rota', () => {
+  assert.ok(fs.existsSync(path.join(root, 'APPS_SCRIPT_2026_2.gs')));
+  assert.ok(fs.existsSync(path.join(root, 'index.html')));
+  assert.match(backend, /RODADA:\s*'2027_1'/);
+  assert.match(backend, /URL_AVALIACAO_2027_1:.*16_y--j2Hz9qsUbNb1S3jRYgem84l3SKSifpF5DKSzn8/);
+  assert.match(backend, /URL_NOTAS_ATUAIS:.*1Z2ka_kuc1huKSiN7fTFDAJyIqPbMiqOZ9Ky6yGe4iEc/);
+  assert.match(preview, /COLE_AQUI_URL_NOVA_IMPLANTACAO_2027_1/);
+  assert.doesNotMatch(preview, /AKfycbxftw_r_sSRHhdUebWZ/);
+  assert.match(preview, /Versão do backend incompatível/);
+});
+
+test('estado inicial é preparação e bloqueia qualquer POST antes de escrever', () => {
+  const { ctx, writes, accessed } = makeEnvironment();
+  const state = ctx.getCollectionState2027_1_();
+  assert.equal(state.estado, 'preparacao');
+  assert.equal(state.aberta, false);
+  assert.throws(() => ctx.assertCollectionOpen2027_1_('enviar votos'), /não está aberta/);
+  assert.throws(() => ctx.reabrirColeta2027_1(), /não autorizada/);
+  const request = {
+    parameter: { payload: JSON.stringify({
+      requestId: 'request_1234567890abcdef',
+      action: 'auth',
+      avaliador: 'Ana', codigo: '1234', createIfMissing: true
+    }) }
+  };
+  const result = ctx.doPost(request);
+  assert.match(result.text, /preparacao/);
+  assert.equal(accessed.length, 0);
+  assert.equal(writes.length, 0);
+});
+
+test('abertura só é possível com aprovação administrativa explícita', () => {
+  const { ctx, values } = makeEnvironment();
+  const key = ctx.CONFIG_2027_1.OPEN_APPROVAL_PROPERTY;
+  assert.equal(values.has(key), false);
+  values.set(key, 'sim');
+  assert.equal(ctx.reabrirColeta2027_1().aberta, true);
+});
+
+test('histórico só contém notas do próprio avaliador autenticado e da rodada correta', () => {
+  const { ctx, writes, accessed } = makeEnvironment();
+  const got = ctx.getHistoryWithDefaults_('Ana');
+  assert.equal(got.status, 'ok');
+  assert.equal(got.history['2026_1'].João.nota, 7);
+  assert.equal(got.history['2026_2'].João.nota, 9);
+  assert.equal(got.history['2026_2'].Clarice.nota, 7);
+  assert.equal(got.history['2026_2'].Bruno, undefined);
+  assert.equal(got.history['2026_1'].Eva, undefined);
+  assert.equal(got.defaults.João.nota, 9);
+  assert.equal(got.defaults.João.source, '2026_2');
+  assert.equal(got.defaults.Bruno.nota, 6);
+  assert.equal(got.defaults.Bruno.source, '2026_1');
+  assert.equal(got.defaults.Clarice.pos, 'G');
+  assert.equal(got.defaults.Eva, undefined);
+  assert.equal(got.defaults.Ana, undefined);
+  assert.equal(writes.length, 0);
+  assert.ok(accessed.some(u => u.includes(IDS.old1)));
+  assert.ok(accessed.some(u => u.includes(IDS.old2)));
+  assert.ok(!accessed.some(u => u.includes(IDS.target)));
+});
+
+test('não revela votos de terceiros e não inventa defaults', () => {
+  const { ctx, writes } = makeEnvironment();
+  const got = ctx.getHistoryWithDefaults_('Eva');
+  assert.equal(got.history['2026_1'].João.nota, 8);
+  assert.equal(got.history['2026_2'].João, undefined);
+  assert.equal(got.defaults.João.source, '2026_1');
+  assert.equal(got.defaults.Clarice, undefined);
+  assert.equal(writes.length, 0);
+});
+
+test('registros finalizados em 2026_2 não bloqueiam nem contam em 2027_1', () => {
+  const { ctx, writes } = makeEnvironment();
+  const ss = ctx.SpreadsheetApp.openByUrl('https://docs.google.com/spreadsheets/d/' + IDS.target + '/edit');
+  const control = ss.getSheetByName('Controle');
+  assert.equal(ctx.findControleRow_(control, ctx.nameKey_('Ana')), -1);
+  assert.equal(ctx.countCurrentRoundVotes_(), 0);
+  assert.equal(writes.length, 0);
+});
+
+test('consulta visual é somente leitura, sem sobrescrever notas atuais', () => {
+  assert.match(preview, /Minhas notas anteriores/);
+  assert.match(preview, /2026_2 — última avaliação/);
+  assert.match(preview, /2026_1 — primeira avaliação/);
+  assert.match(preview, /Ocultar histórico/);
+  assert.match(preview, /action:'getHistory'/);
+  const h = preview.match(/function setHistoryEdition\([\s\S]*?(?=  function selectPos\()/);
+  assert.ok(h, 'Função de consulta não encontrada');
+  assert.doesNotMatch(h[0], /applyState\s*\(|scheduleDraftSave\s*\(|apiPost\s*\(/);
+  assert.match(preview, /refreshHistoricalCards\(\)/);
+  assert.match(preview, /latestDefaults/);
+});
