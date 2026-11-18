@@ -114,6 +114,11 @@ function makeEnvironment() {
 
 test('backend e JavaScript da página compilam', () => {
   assert.doesNotThrow(() => new vm.Script(backend));
+  for (const file of ['DIAGNOSTICO_2027_1.gs', 'PRE_ENCERRAMENTO_2027_1.gs']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.doesNotThrow(() => new vm.Script(source), file);
+    assert.match(source, /CONFIG_2027_1/);
+  }
   const inline = [...preview.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(m => m[1]).filter(Boolean);
   assert.equal(inline.length, 1);
@@ -211,4 +216,26 @@ test('consulta visual é somente leitura, sem sobrescrever notas atuais', () => 
   assert.doesNotMatch(h[0], /applyState\s*\(|scheduleDraftSave\s*\(|apiPost\s*\(/);
   assert.match(preview, /refreshHistoricalCards\(\)/);
   assert.match(preview, /latestDefaults/);
+});
+
+test('token de sessão é obrigatório e vinculado ao avaliador', () => {
+  const { ctx } = makeEnvironment();
+  assert.throws(() => ctx.validateSessionOrThrow_('Ana', 'sem-token'), /Sessão expirada/);
+  assert.match(backend, /data\.action === 'getHistory'/);
+  const authSection = backend.slice(
+    backend.indexOf("if (data.action === 'auth')"),
+    backend.indexOf("storeRequestResult_(requestId, result);")
+  );
+  assert.ok(authSection.indexOf('validateSessionOrThrow_') <
+    authSection.indexOf("data.action === 'getHistory'"),
+    'Endpoint getHistory precisa vir depois da validação de sessão');
+});
+
+test('histórico é somente leitura e não altera nem ranking nem planilhas originais', () => {
+  const { ctx, writes } = makeEnvironment();
+  ctx.getHistoryWithDefaults_('Ana');
+  ctx.getHistoryWithDefaults_('Bruno');
+  assert.equal(writes.length, 0);
+  assert.doesNotMatch(backend.match(/function getHistoryWithDefaults_([\s\S]*?)(?=\/\/ ─+[\r\n]+\/\/ Rascunho)/)[0],
+    /appendRow\(|setValues\(|deleteRow\(|clearContents\(/);
 });
