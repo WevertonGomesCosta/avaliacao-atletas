@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/26bd.svg" />
-  <title>Avaliação Coletiva de Atletas — 2026.2</title>
+  <title>Avaliação Coletiva de Atletas — 2027.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -68,7 +68,7 @@
     }
 
     body::before {
-      content:"26";
+      content:"27";
       position:fixed;
       right:-.55em;
       bottom:-.42em;
@@ -783,15 +783,15 @@
         <div class="wc26-title-line">
           <span class="wc26-ball-mark text-3xl leading-none" aria-hidden="true">⚽</span>
           <div>
-            <span class="wc26-title-kicker">Copa do Mundo 2026</span>
-            <h1 class="text-2xl md:text-3xl font-black text-white">Painel de Avaliação — 2026.2</h1>
+            <span class="wc26-title-kicker">Pelada — 1º Semestre de 2027</span>
+            <h1 class="text-2xl md:text-3xl font-black text-white">Painel de Avaliação — 2027.1</h1>
           </div>
-          <div class="wc26-crest" aria-hidden="true"><strong>26</strong><span>🏆</span></div>
+          <div class="wc26-crest" aria-hidden="true"><strong>27</strong><span>🏆</span></div>
         </div>
         <div class="hero-badge-row">
-          <span class="world-cup-badge">⚽ Copa 2026</span>
-          <span class="brasil-badge">🇧🇷 Brasil</span>
-          <span class="hexa-badge">⭐ Rumo ao hexa</span>
+          <span class="world-cup-badge">⚽ Temporada 2027</span>
+          <span class="brasil-badge">1º Semestre</span>
+          <span class="hexa-badge">Avaliação 2027.1</span>
         </div>
         <div class="wc26-wave" aria-hidden="true">
           <span class="brgreen"></span><span class="yellow"></span><span class="brblue"></span><span class="red"></span><span class="green"></span><span class="blue"></span>
@@ -871,7 +871,7 @@
           </div>
         </div>
         <div id="defaultBanner" class="wc26-card-accent hidden mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-          As notas que você registrou na primeira avaliação foram carregadas como ponto de partida.
+          Suas últimas notas de 2026.2 foram carregadas como ponto de partida. Quando não havia avaliação em 2026.2, foram recuperadas as notas de 2026.1.
         </div>
 
         <section id="playersSection" class="mb-8">
@@ -911,7 +911,7 @@
     <section id="step3" class="hidden wc26-card-accent rounded-3xl bg-white/95 shadow-2xl p-5 md:p-8 text-center mt-8 border border-white/80 backdrop-blur">
     <div class="text-5xl mb-3">🏆</div>
     <h1 class="text-2xl md:text-3xl font-black text-gray-800 mb-2">Obrigado por finalizar sua avaliação!</h1>
-    <p class="text-gray-600 text-sm md:text-base">Suas notas foram registradas para a rodada 2026.2.</p>
+    <p class="text-gray-600 text-sm md:text-base">Suas notas foram registradas para a rodada 2027.1.</p>
 
     <p class="mt-5 text-xs md:text-sm font-bold text-gray-500">Escolha um vídeo para continuar no clima da Seleção:</p>
     <div id="finalVideoButtons" class="mt-4 grid gap-3"></div>
@@ -1029,8 +1029,8 @@
   </div>
 
 <script>
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxftw_r_sSRHhdUebWZ_0DbPsw9m0rpbr-AEQf1TxyqLpTJRzWSYP1TnUzfFpSKCAuHCA/exec';
-  const EXPECTED_BACKEND_VERSION = '2026_2-2026-06-19-versionamento';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwW0i7_nIJCV5LmFy4gA0Y1QgwQripe4IV5TfLzJ0B818yNSU_EebULeqXwYHelNXjn/exec';
+  const EXPECTED_BACKEND_VERSION = '2027_1-2026-11-18-historico';
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
   const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
@@ -1288,14 +1288,25 @@
   }
 
   async function loadAthletes() {
+    const enterBtn = document.getElementById('enterBtn');
+    enterBtn.disabled = true;
     if (!isConfigured()) {
       document.getElementById('configAlert').classList.remove('hidden');
       sel.innerHTML = '<option value="">Sistema indisponível no momento</option>';
+      document.getElementById('loadStatus').innerText = 'Configure a URL /exec da implantação do Apps Script 2027.1.';
       return;
     }
 
     try {
-      const result = await apiGet('athletes=1');
+      // Impede votação contra um backend de outra rodada ou versão desatualizada.
+      await checkBackendVersion();
+      const [result, collection] = await Promise.all([
+        apiGet('athletes=1'),
+        apiGet('collectionStatus=1')
+      ]);
+      if (!collection || collection.rodada !== '2027_1') {
+        throw new Error('O estado da coleta não corresponde à rodada 2027.1.');
+      }
       atletas = Array.isArray(result.athletes) ? result.athletes : [];
       if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
 
@@ -1307,10 +1318,19 @@
         sel.appendChild(o);
       });
 
-      document.getElementById('loadStatus').innerText = `${atletas.length} atletas disponíveis para avaliação.`;
+      if (collection.estado === 'aberta' && collection.aberta === true) {
+        enterBtn.disabled = false;
+        document.getElementById('loadStatus').innerText = `${atletas.length} atletas disponíveis para avaliação.`;
+      } else {
+        document.getElementById('loadStatus').innerText =
+          `${atletas.length} atletas cadastrados. A avaliação 2027.1 está fechada (estado: ${collection.estado || 'desconhecido'}).`;
+      }
     } catch (e) {
-      sel.innerHTML = '<option value="">Erro ao carregar atletas</option>';
+      enterBtn.disabled = true;
+      sel.innerHTML = '<option value="">Sistema indisponível no momento</option>';
       document.getElementById('loadStatus').innerText = e.message || 'Falha ao carregar dados.';
+      document.getElementById('configAlert').textContent = e.message || 'Erro de comunicação com o Apps Script.';
+      document.getElementById('configAlert').classList.remove('hidden');
       showToast(e.message || 'Erro ao carregar atletas.', 'error', 6000);
     }
   }
@@ -1992,7 +2012,7 @@
       const result = await apiGet('count=1');
       if (result.count !== undefined) {
         const el = document.getElementById('voterCount');
-        el.innerText = `${result.count} já votaram em 2026.2`;
+        el.innerText = `${result.count} já votaram em 2027.1`;
         el.classList.remove('hidden');
       }
     } catch { }
@@ -2213,29 +2233,18 @@
   });
 
   async function checkBackendVersion() {
-    if (!isConfigured()) return;
-    try {
-      const result = await apiGet('ping=1');
-
-      if (!result || !result.ok) {
-        console.warn('Versão operacional não confirmada.');
-        return;
-      }
-
-      if (result.rodada !== '2026_2') {
-        console.warn('Rodada operacional divergente:', result.rodada);
-      }
-
-      if (!result.versao) {
-        console.warn('Versão operacional ausente.');
-      }
-
-      if (result.versao && result.versao !== EXPECTED_BACKEND_VERSION) {
-        console.warn('Versão operacional divergente:', result.versao, 'esperada:', EXPECTED_BACKEND_VERSION);
-      }
-    } catch (err) {
-      console.warn('Falha ao verificar versão operacional:', err);
+    if (!isConfigured()) throw new Error('A URL do Apps Script de 2027.1 não foi configurada.');
+    const result = await apiGet('ping=1');
+    if (!result || result.ok !== true || result.rodada !== '2027_1' ||
+        result.versao !== EXPECTED_BACKEND_VERSION) {
+      throw new Error(
+        'Backend de avaliação incompatível. Recebido: ' +
+        JSON.stringify({ rodada: result && result.rodada, versao: result && result.versao }) +
+        '. Esperado: rodada 2027_1, versão ' + EXPECTED_BACKEND_VERSION +
+        '. Atualize a implantação do Apps Script.'
+      );
     }
+    return result;
   }
 
   async function resolveBackgroundUrl(primaryFile, fallbackFile, size = 'w1600', options = {}) {
@@ -2255,7 +2264,7 @@
       if (expectedMobileFile && primaryFile === expectedMobileFile) {
         console.error(
           `[WC26 background] Arquivo mobile não encontrado ou sem URL pública: ${expectedMobileFile}. ` +
-          'Verifique se o arquivo foi enviado ao Google Drive, se está na pasta correta, se tem permissão de visualização e se prepararBackgroundPaginaMobilePortrait2026_2() foi executada.',
+          'Verifique se o arquivo foi enviado ao Google Drive, se está na pasta correta, se tem permissão de visualização e se prepararBackgroundPaginaMobilePortrait2027_1() foi executada.',
           primary || {}
         );
       } else {
@@ -2475,7 +2484,6 @@
     setTimeout(refreshFixedVotingOffsets, 800);
   }
 
-  checkBackendVersion();
   loadPageBackground();
   loadHeroBackground();
   loadAthletes();
