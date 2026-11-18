@@ -376,6 +376,7 @@
       user-select:none;
     }
 
+    .history-edition-btn[aria-pressed="true"] { background:#005eb8; color:white; border-color:#005eb8; }
     .pos-btn:active { transform:scale(.95); }
     .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
     .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
@@ -874,6 +875,16 @@
           As notas que você registrou na última avaliação foram carregadas como ponto de partida.
         </div>
 
+        <div id="historyChooser" class="wc26-card-accent mb-4 rounded-2xl border border-blue-200 bg-white/95 p-4 shadow-sm" aria-label="Histórico de avaliações">
+          <h3 class="text-sm font-black text-gray-800 mb-1">Escolher avaliação anterior</h3>
+          <p class="text-xs text-gray-600 mb-3">Selecione a edição cujas notas deseja usar como ponto de partida. A troca substitui as notas exibidas, após confirmação.</p>
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Edição de referência">
+            <button type="button" data-history-edition="2026_2" aria-pressed="false" onclick="selectHistoricalEdition('2026_2')" class="history-edition-btn flex-1 min-w-[110px] border-2 border-blue-300 bg-blue-50 text-blue-900 px-4 py-3 rounded-xl font-black text-sm hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">2026_2</button>
+            <button type="button" data-history-edition="2026_1" aria-pressed="false" onclick="selectHistoricalEdition('2026_1')" class="history-edition-btn flex-1 min-w-[110px] border-2 border-blue-300 bg-blue-50 text-blue-900 px-4 py-3 rounded-xl font-black text-sm hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">2026_1</button>
+          </div>
+          <p id="historySelectionStatus" class="text-[11px] font-semibold text-gray-600 mt-3" role="status" aria-live="polite">Notas iniciais da última edição disponível.</p>
+        </div>
+
         <section id="playersSection" class="mb-8">
           <div class="mb-3 flex items-center justify-between gap-3">
             <div>
@@ -1057,6 +1068,7 @@
   let finalSubmissionInProgress = false;
   let activeSubmissionId = '';
   let lastDraftHash = '';
+  let historicalSelectionInFlight = false;
   let hasUnsavedChanges = false;
   let sessionToken = '';
   let credentialExists = false;
@@ -1575,6 +1587,10 @@
     document.getElementById('step2').classList.remove('hidden');
     document.getElementById('draftBar').classList.remove('hidden');
     document.getElementById('defaultBanner').classList.toggle('hidden', source !== 'default');
+    document.querySelectorAll('.history-edition-btn').forEach(button => button.setAttribute('aria-pressed', 'false'));
+    document.getElementById('historySelectionStatus').textContent = source === 'draft'
+      ? 'Rascunho recuperado. Selecionar uma edição substituirá suas notas atuais.'
+      : 'Notas iniciais da última edição disponível. Selecione outra edição para trocar.';
     document.getElementById('searchAthlete').value = '';
 
     setFilter('TODOS');
@@ -1594,6 +1610,71 @@
     setTimeout(refreshFixedVotingOffsets, 300);
     window.scrollTo(0, 0);
   }
+
+  // Permite escolher de qual avaliação carregar as próprias notas após o login.
+  // A confirmação protege rascunhos e alterações; o backend valida a sessão.
+  window.selectHistoricalEdition = async edition => {
+    if (edition !== '2026_2' && edition !== '2026_1') return;
+    if (!currentEvaluator || !sessionToken || finalSubmissionInProgress || historicalSelectionInFlight) return;
+    const accepted = window.confirm(
+      `Carregar suas notas de ${edition}? Isso substituirá as notas atuais exibidas, inclusive as do rascunho. Deseja continuar?`
+    );
+    if (!accepted) return;
+
+    const buttons = document.querySelectorAll('.history-edition-btn');
+    historicalSelectionInFlight = true;
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      const response = await apiPost({
+        action: 'getDefaults', avaliador: currentEvaluator, sessionToken, historico: edition
+      });
+      // Backend anterior ignorava o parâmetro historico: nunca aplicar notas da edição errada.
+      if (!response || response.status !== 'ok' || response.historico !== edition ||
+          !response.defaults || typeof response.defaults !== 'object') {
+        throw new Error('O Apps Script precisa ser atualizado para permitir escolher a edição histórica.');
+      }
+      const defaults = response.defaults;
+      const count = Object.keys(defaults).length;
+      if (!count) {
+        showToast(`Nenhuma nota sua encontrada em ${edition}. As notas atuais foram mantidas.`, 'warning', 5500);
+        return;
+      }
+
+      // Aguarda uma gravação anterior antes de reconstituir a tela.
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      clearDraftRetryTimer();
+      if (draftSaveInFlight) await draftSaveInFlight;
+
+      currentFilter = 'TODOS';
+      document.getElementById('searchAthlete').value = '';
+      renderAthletesList(currentEvaluator);
+      applyState(defaults, 'default', null);
+      const banner = document.getElementById('defaultBanner');
+      banner.textContent = edition === '2026_2'
+        ? 'As notas que você registrou na última avaliação foram carregadas como ponto de partida.'
+        : 'As notas que você registrou na avaliação 2026_1 foram carregadas como ponto de partida.';
+      banner.classList.remove('hidden');
+      buttons.forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.historyEdition === edition));
+      });
+      document.getElementById('historySelectionStatus').textContent =
+        `${count} atleta(s) com notas de ${edition} carregadas. As alterações serão salvas no rascunho de 2027_1.`;
+
+      // Substituição explicitamente autorizada: autosave do estado da rodada atual.
+      lastDraftHash = '';
+      lastDraftSavedAt = null;
+      hasUnsavedChanges = true;
+      resetDraftRetryState();
+      scheduleDraftSave();
+      showToast(`Notas de ${edition} carregadas para ${count} atleta(s).`, 'success', 4200);
+    } catch (e) {
+      showToast(e.message || 'Falha ao carregar notas históricas. Suas notas foram mantidas.', 'error', 6500);
+    } finally {
+      historicalSelectionInFlight = false;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  };
 
   function metricLabels(a) {
     if (isGoalkeeper(a)) {
