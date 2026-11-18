@@ -381,3 +381,70 @@ test('página de validação não contém operações de escrita nem controles d
   assert.match(readOnlyPage, /2026_1/);
   assert.match(readOnlyPage, /2026_2/);
 });
+
+
+test('piloto começa desativado e requer um único avaliador autorizado no cadastro 2027', () => {
+  const { ctx, writes, values } = makeEnvironment();
+  assert.equal(ctx.getPublicCollectionState2027_1_().pilotoAtivo, false);
+  assert.throws(() => ctx.iniciarPiloto2027_1(), /exatamente um avaliador/);
+  values.set(ctx.CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY, 'Pessoa inexistente');
+  assert.throws(() => ctx.iniciarPiloto2027_1(), /não consta na lista oficial/);
+  values.set(ctx.CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY, 'Ana; Bruno');
+  assert.throws(() => ctx.iniciarPiloto2027_1(), /exatamente um avaliador/);
+  assert.equal(ctx.getCollectionState2027_1_().estado, 'preparacao');
+  assert.equal(writes.length, 0);
+});
+
+test('piloto permite somente o avaliador cadastrado e preserva bloqueio dos demais', () => {
+  const { ctx, writes, values, accessed } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY, 'Ána');
+  const state = ctx.iniciarPiloto2027_1();
+  assert.equal(state.estado, 'piloto');
+  assert.equal(state.aberta, false);
+  assert.equal(state.pilotoAtivo, true);
+  assert.equal(ctx.getPublicCollectionState2027_1_().pilotoAtivo, true);
+  assert.equal(ctx.getPublicCollectionState2027_1_().aberta, false);
+  assert.doesNotThrow(() => ctx.assertCollectionOpen2027_1_('votar'));
+  assert.doesNotThrow(() => ctx.assertPilotEvaluatorAuthorized2027_1_('ana'));
+  assert.throws(() => ctx.assertPilotEvaluatorAuthorized2027_1_('bruno'),
+    /não foi autorizado/);
+
+  // Negação ocorre antes de qualquer abertura de aba ou tentativa de escrita.
+  const blocked = performPost(ctx, 'auth', 'Bruno', {
+    codigo: '9876', createIfMissing: false
+  });
+  assert.equal(blocked.status, 'erro');
+  assert.match(blocked.message, /piloto restrito/);
+  assert.equal(writes.length, 0);
+  assert.equal(accessed.filter(x => x.includes(IDS.target)).length, 0);
+
+  // Limpa a lista no meio do piloto: a liberação falha fechada.
+  values.delete(ctx.CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY);
+  assert.throws(() => ctx.assertPilotEvaluatorAuthorized2027_1_('ana'),
+    /não foi autorizado/);
+});
+
+test('piloto não libera acesso público nem permite encerrar a votação', () => {
+  const { ctx, values, writes } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.PILOT_EVALUATORS_PROPERTY, 'Ana');
+  ctx.iniciarPiloto2027_1();
+  assert.equal(ctx.getCollectionState2027_1_().estado, 'piloto');
+  assert.throws(() => ctx.encerrarVotacao2027_1(), /encerramento só é permitido/);
+  assert.equal(ctx.getCollectionState2027_1_().estado, 'piloto');
+  assert.equal(writes.length, 0);
+  const paused = ctx.suspenderPiloto2027_1();
+  assert.equal(paused.estado, 'preparacao');
+  assert.equal(paused.aberta, false);
+  assert.equal(ctx.getPublicCollectionState2027_1_().pilotoAtivo, false);
+  assert.throws(() => ctx.assertCollectionOpen2027_1_('votar'), /não está aberta/);
+});
+
+test('página completa 2027.1 admite piloto e informa votação restrita e real', () => {
+  assert.match(preview, /state\.estado === 'piloto' && state\.pilotoAtivo === true/);
+  assert.match(preview, /PILOTO RESTRITO/);
+  assert.match(preview, /votos registrados são reais/);
+  assert.match(preview, /action:'submitVotes'/);
+  assert.match(preview, /action:'saveDraft'/);
+  assert.match(preview, /action:'getHistory'/);
+  assert.match(preview, /COLE_AQUI_URL_NOVA_IMPLANTACAO_2027_1/);
+});
