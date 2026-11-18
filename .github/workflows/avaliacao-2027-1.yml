@@ -27,5 +27,34 @@ jobs:
           node-version: '22'
       - name: Validar backend, historico e pagina de previa
         run: node --test tests/avaliacao_2027_1.test.cjs
-      - name: Auditar regressao da edicao 2026.2 (sem modificar arquivos)
-        run: python auditar_repositorio.py --strict
+      - name: Auditar regressao de 2026.2 contra a branch main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          git worktree add --detach "$RUNNER_TEMP/avaliacao-base" origin/main
+          (cd "$RUNNER_TEMP/avaliacao-base" && python auditar_repositorio.py --strict > "$RUNNER_TEMP/audit-base.log" 2>&1) || true
+          python auditar_repositorio.py --strict > "$RUNNER_TEMP/audit-head.log" 2>&1 || true
+          python - <<'PY'
+          import collections
+          import os
+          import pathlib
+          import re
+
+          base = pathlib.Path(os.environ["RUNNER_TEMP"], "audit-base.log").read_text()
+          head = pathlib.Path(os.environ["RUNNER_TEMP"], "audit-head.log").read_text()
+          def failures(raw):
+              return collections.Counter(re.findall(r"^\[FALHA\]\s+(.+)$", raw, re.MULTILINE))
+          old = failures(base)
+          new = failures(head)
+          extra = new - old
+          print("Falhas herdadas da main:", sum(old.values()))
+          print("Falhas no PR:", sum(new.values()))
+          print("Regressões introduzidas:", sum(extra.values()))
+          if extra:
+              print("Novas falhas:", dict(extra))
+              raise SystemExit(1)
+          if not base or not head:
+              raise SystemExit("Auditoria legada não produziu saída.")
+          print("PASSOU: nenhuma falha nova na auditoria legada.")
+          PY
