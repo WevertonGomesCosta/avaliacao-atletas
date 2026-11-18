@@ -2,7 +2,7 @@
  * Apps Script — AvaliacaoAtletas 2027.1
  *
  * Contrato operacional:
- * - Fonte única de nomes e notas-base: aba "Notas pelada" da planilha Controle Pelada - 2º Semestre - 2026.
+ * - Fonte única de nomes e notas-base: aba "Notas pelada" da planilha Controle Pelada - 1º Semestre - 2027.
  * - Histórico individual: 2026_1 e 2026_2, leitura restrita ao avaliador autenticado.
  * - Defaults: última avaliação válida por atleta (2026_2, fallback 2026_1).
  * - Escrita operacional: planilha AvaliacaoAtletas_2027_1 (somente após liberação manual).
@@ -46,7 +46,8 @@ var CONFIG_2027_1 = {
   COLLECTION_ENDED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_ENDED_AT',
   COLLECTION_ERROR_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_ERROR',
   COLLECTION_REPORT_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_REPORT',
-  OPEN_APPROVAL_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_ABERTURA_AUTORIZADA'
+  OPEN_APPROVAL_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_ABERTURA_AUTORIZADA',
+  READONLY_VALIDATION_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_VALIDACAO_LEITURA'
 };
 
 var POSICOES_VALIDAS_2027_1 = { D: true, M: true, A: true, G: true };
@@ -100,7 +101,8 @@ function getPublicCollectionState2027_1_() {
     estado: collection.estado,
     aberta: collection.aberta,
     iniciadoEm: collection.iniciadoEm,
-    encerradoEm: collection.encerradoEm
+    encerradoEm: collection.encerradoEm,
+    validacaoLeituraAtiva: isReadOnlyValidationEnabled2027_1_()
   };
 }
 
@@ -123,6 +125,99 @@ function setCollectionState2027_1_(state, details) {
   }
 
   return getCollectionState2027_1_();
+}
+
+/**
+ * O modo de validação é opt-in e só existe enquanto a coleta estiver
+ * em preparação. Não autoriza nenhuma escrita em planilhas.
+ */
+function isReadOnlyValidationEnabled2027_1_() {
+  var state = getCollectionState2027_1_();
+  return state.estado === COLLECTION_STATES_2027_1.PREPARACAO &&
+    PropertiesService.getScriptProperties().getProperty(
+      CONFIG_2027_1.READONLY_VALIDATION_PROPERTY
+    ) === 'sim';
+}
+
+function assertReadOnlyValidation2027_1_() {
+  if (!isReadOnlyValidationEnabled2027_1_()) {
+    throw new Error('Consulta de validação não autorizada ou coleta fora de preparação.');
+  }
+}
+
+/**
+ * A senha é verificada exclusivamente na aba Credenciais de 2027.
+ * Não cria contas e não atualiza a coluna ultimo_login.
+ * O token usa namespace próprio, sem acesso aos endpoints de escrita.
+ */
+function authenticateReadOnlyPreview2027_1_(avaliadorRaw, avaliadorKey, data) {
+  var codigo = String(data.codigo || '');
+  if (codigo.length < 4 || data.createIfMissing === true ||
+      String(data.createIfMissing) === 'true') {
+    throw new Error('Validação somente para credenciais já cadastradas.');
+  }
+
+  var ss = getOperationalSpreadsheet_();
+  var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_CREDENCIAIS);
+  if (!sheet) throw new Error('Aba Credenciais ausente na planilha 2027_1.');
+
+  var row = findCredentialRow_(sheet, avaliadorKey);
+  if (row < 2) throw new Error('Credencial não cadastrada para este avaliador.');
+  var values = sheet.getRange(row, 1, 1, 7).getValues()[0];
+  if (String(values[5] || 'ativo').trim().toLowerCase() !== 'ativo') {
+    throw new Error('Credencial desativada.');
+  }
+  if (codeHash_(String(values[3] || ''), codigo) !== String(values[4] || '')) {
+    throw new Error('Código incorreto.');
+  }
+
+  var token = generateToken_();
+  CacheService.getScriptCache().put(
+    'readonly_preview_session_' + token,
+    JSON.stringify({ avaliadorKey: avaliadorKey, scope: 'historico_2027_1' }),
+    CONFIG_2027_1.SESSION_TTL_SECONDS
+  );
+  return {
+    status: 'ok',
+    sessionToken: token,
+    scope: 'historico_2027_1',
+    expiresInSeconds: CONFIG_2027_1.SESSION_TTL_SECONDS
+  };
+}
+
+function validateReadOnlyPreviewSession2027_1_(avaliadorRaw, token) {
+  token = String(token || '').trim();
+  if (!token) throw new Error('Sessão de consulta ausente.');
+  var cached = CacheService.getScriptCache().get('readonly_preview_session_' + token);
+  if (!cached) throw new Error('Sessão de consulta expirada.');
+  var payload;
+  try { payload = JSON.parse(cached); }
+  catch (err) { throw new Error('Sessão de consulta inválida.'); }
+  if (payload.scope !== 'historico_2027_1' ||
+      payload.avaliadorKey !== nameKey_(avaliadorRaw)) {
+    throw new Error('Sessão de consulta não corresponde ao avaliador.');
+  }
+}
+
+/**
+ * Em preparação, somente duas ações de POST são autorizadas.
+ * Outras ações seguem até assertCollectionOpen2027_1_ e são recusadas.
+ */
+function handleReadOnlyValidation2027_1_(avaliadorRaw, avaliadorKey, data) {
+  assertReadOnlyValidation2027_1_();
+  if (data.action === 'authPreview') {
+    return authenticateReadOnlyPreview2027_1_(avaliadorRaw, avaliadorKey, data);
+  }
+  if (data.action === 'getHistoryPreview') {
+    validateReadOnlyPreviewSession2027_1_(avaliadorRaw, data.sessionToken || '');
+    var result = getHistoryWithDefaults_(avaliadorRaw);
+    result.athletes = readCurrentAthletes_().map(function(a) {
+      return { nome: a.nome, posicao: a.posicao };
+    });
+    result.scope = 'historico_2027_1';
+    return result;
+  }
+  throw new Error('Ação não autorizada no modo de leitura.');
 }
 
 function assertCollectionOpen2027_1_(operation) {
@@ -232,7 +327,17 @@ function doPost(e) {
       return json_(missingName);
     }
 
-    // Sem aprovacão administrativa, nenhum POST altera abas (nem cabeçalhos).
+    // A validação utiliza apenas leitura de planilhas e CacheService.
+    // Este bloco é anterior à criação/verificação de estrutura operacional.
+    if (data.action === 'authPreview' || data.action === 'getHistoryPreview') {
+      var previewResult = handleReadOnlyValidation2027_1_(
+        avaliadorRaw, avaliadorKey, data
+      );
+      storeRequestResult_(requestId, previewResult);
+      return json_(previewResult);
+    }
+
+    // Bloqueio de todos os outros POSTs antes de qualquer escrita em abas.
     assertCollectionOpen2027_1_('acessar o sistema');
     var ss = getOperationalSpreadsheet_();
     ensureOperationalStructure_(ss);
