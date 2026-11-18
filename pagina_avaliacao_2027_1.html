@@ -1313,8 +1313,10 @@
         throw new Error('Versão do backend incompatível com a avaliação 2027.1.');
       }
       const state = await apiGet('collectionStatus=1');
-      if (!state || state.rodada !== '2027_1' || state.aberta !== true || state.estado !== 'aberta') {
-        throw new Error('A avaliação 2027.1 permanece fechada durante a preparação.');
+      const openPublic = !!state && state.estado === 'aberta' && state.aberta === true;
+      const openPilot = !!state && state.estado === 'piloto' && state.pilotoAtivo === true && state.aberta === false;
+      if (!state || state.rodada !== '2027_1' || (!openPublic && !openPilot)) {
+        throw new Error('A avaliação 2027.1 ainda não está disponível para votação.');
       }
       const result = await apiGet('athletes=1');
       atletas = Array.isArray(result.athletes) ? result.athletes : [];
@@ -1328,7 +1330,9 @@
         sel.appendChild(o);
       });
 
-      document.getElementById('loadStatus').innerText = `${atletas.length} atletas disponíveis para avaliação.`;
+      document.getElementById('loadStatus').innerText = openPilot
+        ? `${atletas.length} atletas cadastrados · PILOTO RESTRITO: somente o avaliador autorizado pode votar. Os votos registrados são reais.`
+        : `${atletas.length} atletas disponíveis para avaliação.`;
     } catch (e) {
       sel.innerHTML = '<option value="">Erro ao carregar atletas</option>';
       document.getElementById('loadStatus').innerText = e.message || 'Falha ao carregar dados.';
