@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Consulta histórica — Avaliação 2027.1 (somente leitura)</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #17243b; background: #f5f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.5; }
+    main { width: min(1050px, calc(100% - 32px)); margin: 32px auto 80px; }
+    header { background: #101c36; color: white; border-radius: 20px; padding: 28px; }
+    h1 { margin: 5px 0 10px; font-size: clamp(1.5rem, 3vw, 2.35rem); }
+    h2 { font-size: 1.2rem; margin: 0 0 12px; }
+    p { margin: 0 0 12px; }
+    header p { color: #d7e1f5; margin: 0; }
+    .eyebrow { color: #a8c8ff; font-size: .8rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; }
+    .flag { display: inline-block; background: #fff4d1; color: #6c4510; border-radius: 100px; padding: 6px 12px; font-size: .78rem; font-weight: 800; margin: 14px 0 0; }
+    section { border-radius: 16px; background: white; border: 1px solid #e0e6f1; margin-top: 18px; padding: 24px; box-shadow: 0 5px 22px rgba(16,28,54,.04); }
+    .muted { color: #56647a; font-size: .88rem; }
+    .error { border: 1px solid #ffc9c9; background: #fff0f0; color: #942322; padding: 12px 16px; border-radius: 10px; margin-top: 16px; }
+    .ok { border: 1px solid #bee6d5; background: #eefbf3; color: #21583f; padding: 12px 16px; border-radius: 10px; margin-top: 16px; }
+    [hidden] { display: none !important; }
+    form { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(180px, .7fr) auto; gap: 14px; align-items: end; }
+    label { display: block; font-size: .85rem; font-weight: 750; }
+    label span { display: block; margin-bottom: 6px; }
+    select, input, button { width: 100%; font: inherit; }
+    select, input { border: 1px solid #b8c5d9; background: white; padding: 12px 14px; border-radius: 10px; min-height: 46px; }
+    button { cursor: pointer; border: 0; background: #2054a6; color: white; padding: 12px 17px; border-radius: 10px; min-height: 46px; font-weight: 750; }
+    button:hover:not(:disabled) { background: #143e7e; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    button.secondary { background: #ecf0f8; color: #28446b; width: auto; }
+    button.secondary:hover { background: #dee6f5; }
+    .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+    .metric { background: #f3f6fc; border-radius: 12px; padding: 14px; }
+    .metric b { display: block; font-size: 1.5rem; }
+    .metric span { color: #596a83; font-size: .8rem; }
+    .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 16px 0; }
+    .toolbar label { flex: 1; min-width: 180px; }
+    .headrow { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    .scroll { overflow-x: auto; border: 1px solid #e0e6f1; border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #e9eef6; }
+    th { background: #f2f5fb; color: #455672; font-size: .8rem; white-space: nowrap; }
+    td { font-size: .88rem; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .empty { color: #66758d; }
+    .source { font-weight: 650; color: #2054a6; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    @media (max-width: 720px) { main { margin-top: 16px; } header, section { padding: 18px; } form { grid-template-columns: 1fr; } .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } th, td { padding: 10px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Pelada — 1º semestre de 2027</div>
+    <h1>Consulta individual de avaliações anteriores</h1>
+    <p>Verifique as notas que você atribuiu em 2026_1 e 2026_2. Esta página não edita notas nem permite enviar avaliações.</p>
+    <div class="flag">VALIDAÇÃO CONTROLADA · SOMENTE LEITURA</div>
+  </header>
+
+  <p id="status" class="muted" role="status" aria-live="polite" style="margin:18px 2px 0;">Verificando configuração e estado da coleta…</p>
+  <div id="alert" class="error" role="alert" hidden></div>
+
+  <section id="loginSection" hidden>
+    <h2>Identificação do avaliador</h2>
+    <p class="muted">Use o código de acesso que já está cadastrado na aba Credenciais de 2027_1. Não é possível criar ou redefinir códigos neste modo.</p>
+    <form id="loginForm" autocomplete="off">
+      <label><span>Avaliador</span><select id="evaluator" required><option value="">Selecione seu nome</option></select></label>
+      <label><span>Código de acesso</span><input id="code" type="password" required minlength="4" autocomplete="off" inputmode="text"></label>
+      <button id="loginBtn" type="submit">Consultar histórico</button>
+    </form>
+  </section>
+
+  <section id="historySection" hidden>
+    <div class="headrow">
+      <div>
+        <h2 id="historyTitle">Minhas avaliações anteriores</h2>
+        <p class="muted">Os valores abaixo são registros históricos, não controles editáveis de 2027_1.</p>
+      </div>
+      <button type="button" class="secondary" id="logoutBtn">Sair</button>
+    </div>
+    <div class="summary" aria-label="Resumo dos registros históricos">
+      <div class="metric"><b id="countCurrent">0</b><span>Atletas atuais</span></div>
+      <div class="metric"><b id="count20261">0</b><span>Avaliados em 2026_1</span></div>
+      <div class="metric"><b id="count20262">0</b><span>Avaliados em 2026_2</span></div>
+      <div class="metric"><b id="countDefaults">0</b><span>Com notas para pré-preencher</span></div>
+    </div>
+    <div class="toolbar">
+      <label><span>Consultar edição histórica</span>
+        <select id="edition">
+          <option value="2026_2">2026_2 — última avaliação</option>
+          <option value="2026_1">2026_1 — primeira avaliação</option>
+        </select>
+      </label>
+      <label><span>Pesquisar atleta</span><input id="search" type="search" placeholder="Nome do atleta"></label>
+    </div>
+    <p id="tableStatus" class="muted" aria-live="polite"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Atleta</th><th>Posição</th><th>Técnica</th><th>Velocidade</th><th>Movimentação</th><th>Origem sugerida 2027_1</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+/* Somente inserir a URL da NOVA implantação 2027_1, jamais a de 2026_2. */
+const APPS_SCRIPT_URL = 'COLE_AQUI_URL_NOVA_IMPLANTACAO_2027_1';
+const EXPECTED_BACKEND_VERSION = '2027_1-2026-11-18-preparacao';
+
+let sessionToken = '';
+let evaluator = '';
+let history = { '2026_1': {}, '2026_2': {} };
+let defaults = {};
+let athletes = [];
+
+const el = id => document.getElementById(id);
+const isConfigured = () => /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(APPS_SCRIPT_URL);
+const show = (id, active) => { el(id).hidden = !active; };
+const status = msg => { el('status').textContent = msg; };
+function error(message) {
+  el('alert').textContent = String(message || 'Erro de comunicação.');
+  show('alert', true);
+}
+function clearError() { el('alert').textContent = ''; show('alert', false); }
+function requestId() {
+  if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+  return 'request_' + Date.now() + '_' + Math.random().toString(36).slice(2) +
+    Math.random().toString(36).slice(2);
+}
+function get(params) {
+  return new Promise((resolve, reject) => {
+    const callback = '__historicoConsulta_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    let timer = null;
+    function cleanup() {
+      clearTimeout(timer);
+      try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+      script.remove();
+    }
+    window[callback] = data => {
+      cleanup();
+      if (data && data.error) reject(new Error(data.error));
+      else resolve(data || {});
+    };
+    script.onerror = () => { cleanup(); reject(new Error('Falha ao consultar o backend.')); };
+    timer = setTimeout(() => { cleanup(); reject(new Error('Tempo esgotado na consulta.')); }, 20000);
+    script.src = APPS_SCRIPT_URL + '?' + params + '&callback=' + callback + '&_=' + Date.now();
+    document.body.appendChild(script);
+  });
+}
+function dispatchPost(payload) {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement('iframe');
+    const frame = 'historicoPost_' + requestId().replace(/[^a-zA-Z0-9_]/g, '_');
+    iframe.name = frame;
+    iframe.hidden = true;
+    iframe.setAttribute('aria-hidden', 'true');
+    const form = document.createElement('form');
+    form.hidden = true;
+    form.method = 'POST';
+    form.action = APPS_SCRIPT_URL;
+    form.target = frame;
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = 'payload';
+    field.value = JSON.stringify(payload);
+    form.appendChild(field);
+    document.body.append(iframe, form);
+    try {
+      form.submit();
+      setTimeout(() => { form.remove(); iframe.remove(); }, 60000);
+      resolve();
+    } catch (e) {
+      form.remove();
+      iframe.remove();
+      reject(new Error('Falha ao enviar requisição de consulta.'));
+    }
+  });
+}
+async function post(payload) {
+  const id = requestId();
+  await dispatchPost({ ...payload, requestId: id });
+  const stop = Date.now() + 55000;
+  while (Date.now() < stop) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    const result = await get('requestStatus=' + encodeURIComponent(id));
+    if (result.status === 'pending') continue;
+    if (result.status === 'erro') throw new Error(result.message || 'Consulta rejeitada.');
+    return result;
+  }
+  throw new Error('Tempo esgotado aguardando resposta de consulta.');
+}
+async function initialize() {
+  if (!isConfigured()) {
+    status('Prévia não configurada: falta o endereço da implantação exclusiva de 2027_1.');
+    error('Configure apenas a URL /exec do novo Apps Script 2027_1 no arquivo local. A coleta continua fechada.');
+    return;
+  }
+  try {
+    const backend = await get('ping=1');
+    if (backend.ok !== true || backend.rodada !== '2027_1' ||
+        backend.versao !== EXPECTED_BACKEND_VERSION) {
+      throw new Error('Backend incompatível: não utilize uma implantação de 2026_2.');
+    }
+    const state = await get('collectionStatus=1');
+    if (state.rodada !== '2027_1' || state.estado !== 'preparacao' ||
+        state.aberta !== false || state.validacaoLeituraAtiva !== true) {
+      throw new Error('Modo de validação não autorizado. A coleta deve estar em preparação, com leitura habilitada.');
+    }
+    const roster = await get('athletes=1');
+    const list = Array.isArray(roster.athletes) ? roster.athletes : [];
+    if (!list.length) throw new Error('Cadastro de atletas indisponível.');
+    athletes = list.map(a => ({ nome: String(a.nome || ''), posicao: String(a.posicao || '') }));
+    athletes.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    for (const a of athletes) {
+      const option = document.createElement('option');
+      option.value = a.nome;
+      option.textContent = a.nome;
+      el('evaluator').appendChild(option);
+    }
+    status('Sistema 2027_1 em preparação · Validação de leitura habilitada · Nenhum voto pode ser gravado.');
+    show('loginSection', true);
+  } catch (e) { error(e.message); status('Consulta histórica indisponível.'); }
+}
+async function login(event) {
+  event.preventDefault();
+  clearError();
+  const name = el('evaluator').value;
+  const code = el('code').value;
+  if (!name || code.length < 4) return;
+  const btn = el('loginBtn');
+  btn.disabled = true;
+  try {
+    const auth = await post({ action: 'authPreview', avaliador: name, codigo: code, createIfMissing: false });
+    if (auth.status !== 'ok' || auth.scope !== 'historico_2027_1' || !auth.sessionToken) {
+      throw new Error('Sessão de consulta não autorizada.');
+    }
+    sessionToken = auth.sessionToken;
+    const result = await post({ action: 'getHistoryPreview', avaliador: name, sessionToken });
+    if (result.status !== 'ok' || result.scope !== 'historico_2027_1') {
+      throw new Error('Histórico de validação indisponível.');
+    }
+    evaluator = name;
+    history = result.history || { '2026_1': {}, '2026_2': {} };
+    defaults = result.defaults || {};
+    if (Array.isArray(result.athletes)) {
+      athletes = result.athletes.map(a => ({ nome: String(a.nome || ''), posicao: String(a.posicao || '') }));
+      athletes.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }
+    el('countCurrent').textContent = String(athletes.length);
+    el('count20261').textContent = String(Object.keys(history['2026_1'] || {}).length);
+    el('count20262').textContent = String(Object.keys(history['2026_2'] || {}).length);
+    el('countDefaults').textContent = String(Object.keys(defaults).length);
+    el('historyTitle').textContent = 'Histórico individual de ' + name;
+    el('code').value = '';
+    show('loginSection', false);
+    show('historySection', true);
+    renderHistory();
+  } catch (e) {
+    sessionToken = '';
+    el('code').value = '';
+    error(e.message);
+  } finally { btn.disabled = false; }
+}
+function renderHistory() {
+  const edition = el('edition').value;
+  const query = el('search').value.trim().toLocaleLowerCase('pt-BR');
+  const data = history[edition] || {};
+  const filtered = athletes.filter(a => a.nome.toLocaleLowerCase('pt-BR').includes(query) && a.nome !== evaluator);
+  const tbody = el('rows');
+  tbody.replaceChildren();
+  for (const athlete of filtered) {
+    const values = data[athlete.nome];
+    const suggested = defaults[athlete.nome];
+    const row = document.createElement('tr');
+    const cells = [
+      athlete.nome,
+      values ? values.pos : (athlete.posicao || '—'),
+      values ? values.nota : '—',
+      values ? values.vel : '—',
+      values ? values.mov : '—',
+      suggested ? suggested.source : 'Sem histórico'
+    ];
+    for (const value of cells) {
+      const cell = document.createElement('td');
+      cell.textContent = String(value);
+      row.appendChild(cell);
+    }
+    tbody.appendChild(row);
+  }
+  el('tableStatus').textContent = filtered.length + ' atleta(s) exibido(s) · Edição ' + edition +
+    ' · “—” indica ausência de avaliação nessa edição.';
+}
+function logout() {
+  sessionToken = '';
+  evaluator = '';
+  history = { '2026_1': {}, '2026_2': {} };
+  defaults = {};
+  el('code').value = '';
+  el('search').value = '';
+  el('rows').replaceChildren();
+  show('historySection', false);
+  show('loginSection', true);
+  clearError();
+}
+el('loginForm').addEventListener('submit', login);
+el('edition').addEventListener('change', renderHistory);
+el('search').addEventListener('input', renderHistory);
+el('logoutBtn').addEventListener('click', logout);
+initialize();
+</script>
+</body>
+</html>
