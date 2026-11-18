@@ -27,3 +27,5 @@ jobs:
           node-version: '22'
       - name: Validar backend, historico e pagina de previa
         run: node --test tests/avaliacao_2027_1.test.cjs
+      - name: Auditar regressao da edicao 2026.2 (sem modificar arquivos)
+        run: python auditar_repositorio.py --strict
