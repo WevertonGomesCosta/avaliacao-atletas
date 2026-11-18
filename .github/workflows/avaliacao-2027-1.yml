@@ -7,6 +7,7 @@ on:
       - 'DIAGNOSTICO_2027_1.gs'
       - 'PRE_ENCERRAMENTO_2027_1.gs'
       - 'pagina_avaliacao_2027_1.html'
+      - 'consulta_historico_2027_1.html'
       - 'tests/avaliacao_2027_1.test.cjs'
       - '.github/workflows/avaliacao-2027-1.yml'
   workflow_dispatch:
