@@ -5,10 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const crypto = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
 const backend = fs.readFileSync(path.join(root, 'APPS_SCRIPT_2027_1.gs'), 'utf8');
 const preview = fs.readFileSync(path.join(root, 'pagina_avaliacao_2027_1.html'), 'utf8');
+const readOnlyPage = fs.readFileSync(path.join(root, 'consulta_historico_2027_1.html'), 'utf8');
 
 const IDS = Object.freeze({
   current: '1Z2ka_kuc1huKSiN7fTFDAJyIqPbMiqOZ9Ky6yGe4iEc',
@@ -43,10 +45,19 @@ const tables = {
     ['2026-07-01', 'Bruno', 'João', 'A', 5, 3, 4, '2026_2', 's3'],
     ['2026-07-01', 'Ana', 'Clarice', 'G', 7, 4, 4, '2026_2', 's4']
   ] },
-  [IDS.target]: { Controle: [
-    ['timestamp', 'avaliador', 'status', 'rodada', 'submission_id'],
-    ['2026-07-01', 'Ana', 'Finalizado', '2026_2', 'old-id']
-  ] }
+  [IDS.target]: {
+    Controle: [
+      ['timestamp', 'avaliador', 'status', 'rodada', 'submission_id'],
+      ['2026-07-01', 'Ana', 'Finalizado', '2026_2', 'old-id']
+    ],
+    Credenciais: [
+      ['timestamp', 'avaliador', 'avaliador_key', 'salt', 'codigo_hash', 'status', 'ultimo_login'],
+      ['2026-07-01', 'Ana', 'ana', 'salt-ana',
+        crypto.createHash('sha256').update('salt-ana|1234').digest('hex'), 'ativo', '2026-07-01'],
+      ['2026-07-01', 'Bruno', 'bruno', 'salt-bruno',
+        crypto.createHash('sha256').update('salt-bruno|9876').digest('hex'), 'inativo', '2026-07-01']
+    ]
+  }
 };
 
 function makeEnvironment() {
@@ -105,7 +116,16 @@ function makeEnvironment() {
         text: s, setMimeType() { return this; }
       }; }
     },
-    Logger: { log() {} }
+    Logger: { log() {} },
+    Utilities: {
+      getUuid() { return crypto.randomUUID(); },
+      Charset: { UTF_8: 'UTF_8' },
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      computeDigest(_algorithm, source) {
+        return [...crypto.createHash('sha256').update(String(source), 'utf8').digest()]
+          .map(x => x > 127 ? x - 256 : x);
+      }
+    }
   };
   const ctx = vm.createContext(env);
   vm.runInContext(backend, ctx, { filename: 'APPS_SCRIPT_2027_1.gs' });
@@ -123,6 +143,10 @@ test('backend e JavaScript da página compilam', () => {
     .map(m => m[1]).filter(Boolean);
   assert.equal(inline.length, 1);
   assert.doesNotThrow(() => new vm.Script(inline[0]));
+  const readOnlyInline = [...readOnlyPage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .map(m => m[1]).filter(Boolean);
+  assert.equal(readOnlyInline.length, 1);
+  assert.doesNotThrow(() => new vm.Script(readOnlyInline[0]));
 });
 
 test('versão 2027_1 está isolada do backend legado e não publica rota', () => {
@@ -238,4 +262,122 @@ test('histórico é somente leitura e não altera nem ranking nem planilhas orig
   assert.equal(writes.length, 0);
   assert.doesNotMatch(backend.match(/function getHistoryWithDefaults_([\s\S]*?)(?=\/\/ ─+[\r\n]+\/\/ Rascunho)/)[0],
     /appendRow\(|setValues\(|deleteRow\(|clearContents\(/);
+});
+
+function performPost(ctx, action, evaluator, extra = {}) {
+  return JSON.parse(ctx.doPost({
+    parameter: { payload: JSON.stringify({
+      action, avaliador: evaluator,
+      requestId: 'read_only_test_' + crypto.randomUUID(),
+      ...extra
+    }) }
+  }).text);
+}
+
+test('modo de validação começa desativado e não expõe histórico sem autorização', () => {
+  const { ctx, writes, accessed } = makeEnvironment();
+  assert.equal(ctx.getPublicCollectionState2027_1_().validacaoLeituraAtiva, false);
+  const forbidden = performPost(ctx, 'authPreview', 'Ana', { codigo: '1234' });
+  assert.equal(forbidden.status, 'erro');
+  assert.match(forbidden.message, /não autorizada|não autorizado/);
+  assert.equal(writes.length, 0);
+  assert.equal(accessed.length, 0);
+});
+
+test('validação autenticada permite histórico próprio sem gravar em nenhuma das quatro planilhas', () => {
+  const { ctx, writes, accessed, values } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.READONLY_VALIDATION_PROPERTY, 'sim');
+  assert.equal(ctx.getCollectionState2027_1_().estado, 'preparacao');
+  assert.equal(ctx.getPublicCollectionState2027_1_().validacaoLeituraAtiva, true);
+
+  const auth = performPost(ctx, 'authPreview', 'Ana', { codigo: '1234', createIfMissing: false });
+  assert.equal(auth.status, 'ok');
+  assert.equal(auth.scope, 'historico_2027_1');
+  assert.ok(auth.sessionToken);
+  const result = performPost(ctx, 'getHistoryPreview', 'Ana', { sessionToken: auth.sessionToken });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.scope, 'historico_2027_1');
+  assert.equal(result.history['2026_2'].João.nota, 9);
+  assert.equal(result.history['2026_1'].Bruno.nota, 6);
+  assert.equal(result.defaults.Bruno.source, '2026_1');
+  assert.equal(result.defaults.João.source, '2026_2');
+  assert.equal(result.athletes.length, 5);
+  assert.ok(accessed.some(x => x.includes(IDS.target)));
+  assert.ok(accessed.some(x => x.includes(IDS.old1)));
+  assert.ok(accessed.some(x => x.includes(IDS.old2)));
+  assert.ok(accessed.some(x => x.includes(IDS.current)));
+  assert.equal(writes.length, 0);
+  assert.throws(() => ctx.validateSessionOrThrow_('Ana', auth.sessionToken), /Sessão expirada/);
+});
+
+test('sessão de consulta não permite consultar histórico de outro avaliador', () => {
+  const { ctx, values, writes } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.READONLY_VALIDATION_PROPERTY, 'sim');
+  const auth = performPost(ctx, 'authPreview', 'Ana', { codigo: '1234' });
+  assert.equal(auth.status, 'ok');
+  const wrongName = performPost(ctx, 'getHistoryPreview', 'Bruno', { sessionToken: auth.sessionToken });
+  assert.equal(wrongName.status, 'erro');
+  assert.match(wrongName.message, /não corresponde/);
+  const noToken = performPost(ctx, 'getHistoryPreview', 'Ana');
+  assert.equal(noToken.status, 'erro');
+  const badToken = performPost(ctx, 'getHistoryPreview', 'Ana', { sessionToken: 'aleatorio' });
+  assert.equal(badToken.status, 'erro');
+  assert.equal(writes.length, 0);
+});
+
+test('validação não permite senha incorreta, credencial desativada ou criação de nova credencial', () => {
+  const { ctx, values, writes } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.READONLY_VALIDATION_PROPERTY, 'sim');
+  assert.match(performPost(ctx, 'authPreview', 'Ana', { codigo: '4321' }).message, /incorreto/);
+  assert.match(performPost(ctx, 'authPreview', 'Bruno', { codigo: '9876' }).message, /desativada/);
+  assert.match(performPost(ctx, 'authPreview', 'Eva', { codigo: '1234' }).message, /não cadastrada/);
+  assert.match(performPost(ctx, 'authPreview', 'Ana',
+    { codigo: '1234', createIfMissing: true }).message, /somente para credenciais/);
+  assert.equal(writes.length, 0);
+});
+
+test('nenhuma ação operacional é autorizada durante validação, nem com token de consulta', () => {
+  const { ctx, writes, values } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.READONLY_VALIDATION_PROPERTY, 'sim');
+  const auth = performPost(ctx, 'authPreview', 'Ana', { codigo: '1234' });
+  assert.equal(auth.status, 'ok');
+  for (const action of ['auth', 'checkFinalized', 'getDraft', 'getDefaults',
+    'getHistory', 'saveDraft', 'clearDraft', 'submitVotes']) {
+    const response = performPost(ctx, action, 'Ana', {
+      sessionToken: auth.sessionToken,
+      codigo: '1234',
+      state: { João: { nota: 9 } },
+      submissionId: 'submission_123456789012345',
+      votos: [{ atleta: 'João', posicao: 'A', nota: 9, velocidade: 4, movimentacao: 5 }]
+    });
+    assert.equal(response.status, 'erro', action);
+    assert.match(response.message, /não está aberta/, action);
+  }
+  assert.equal(writes.length, 0);
+  assert.equal(ctx.getCollectionState2027_1_().estado, 'preparacao');
+});
+
+test('a validação é automaticamente recusada quando a coleta não estiver em preparação', () => {
+  const { ctx, writes, values } = makeEnvironment();
+  values.set(ctx.CONFIG_2027_1.READONLY_VALIDATION_PROPERTY, 'sim');
+  for (const state of ['aberta', 'encerrando', 'encerrada', 'erro']) {
+    values.set(ctx.CONFIG_2027_1.COLLECTION_STATE_PROPERTY, state);
+    assert.equal(ctx.getPublicCollectionState2027_1_().validacaoLeituraAtiva, false);
+    const result = performPost(ctx, 'authPreview', 'Ana', { codigo: '1234' });
+    assert.equal(result.status, 'erro');
+  }
+  assert.equal(writes.length, 0);
+});
+
+test('página de validação não contém operações de escrita nem controles de avaliação', () => {
+  assert.match(readOnlyPage, /VALIDAÇÃO CONTROLADA/);
+  assert.match(readOnlyPage, /COLE_AQUI_URL_NOVA_IMPLANTACAO_2027_1/);
+  assert.match(readOnlyPage, /action: 'authPreview'/);
+  assert.match(readOnlyPage, /action: 'getHistoryPreview'/);
+  assert.match(readOnlyPage, /validacaoLeituraAtiva/);
+  assert.doesNotMatch(readOnlyPage, /action:\s*['"](?:auth|saveDraft|clearDraft|submitVotes)['"]/);
+  assert.doesNotMatch(readOnlyPage, /onclick=['"](?:saveDraft|executeSubmit)/);
+  assert.doesNotMatch(readOnlyPage, /AKfycbxftw_r_sSRHhdUebWZ/);
+  assert.match(readOnlyPage, /2026_1/);
+  assert.match(readOnlyPage, /2026_2/);
 });
