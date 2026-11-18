@@ -256,7 +256,7 @@ function assertCollectionOpen2027_1_(operation) {
   var collection = getCollectionState2027_1_();
   if (!collection.aberta && !collection.pilotoAtivo) {
     throw new Error(
-      'A coleta 2027.1 não está aberta para  + String(operation || 'esta operação') +
+      'A coleta 2027.1 não está aberta para ' + String(operation || 'esta operação') +
       '. Estado atual: ' + collection.estado + '.'
     );
   }
