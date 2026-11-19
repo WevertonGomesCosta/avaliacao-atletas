@@ -118,6 +118,30 @@ test('novo rascunho é criado, relido e devolve recibo verificado', () => {
   assert.equal(JSON.parse(sheet.records[1][2]).Bia.nota, 7);
 });
 
+test('leitura concorrente nunca devolve rascunho de outro avaliador', () => {
+  const { ctx } = contextForBackend();
+  const sheet = sheetWithRows([
+    headers,
+    [new Date(), 'Maria', '{"nota":4}', '2027_1'],
+    [new Date(), 'João', '{"nota":8}', '2027_1']
+  ]);
+  const original = sheet.getRange.bind(sheet);
+  sheet.getRange = function(row, col, nrows = 1, ncols = 1) {
+    const range = original(row, col, nrows, ncols);
+    if (row === 3 && col === 1 && ncols === 4) {
+      return {
+        ...range,
+        getValues: () => [[new Date(), 'Maria', '{"nota":4}', '2027_1']]
+      };
+    }
+    return range;
+  };
+  assert.throws(
+    () => ctx.getDraft_('João', ssFor(sheet)),
+    /Rascunho alterado durante a consulta/
+  );
+});
+
 test('divergência do conteúdo persistido rejeita recibo e não declara sucesso', () => {
   const { ctx } = contextForBackend();
   const sheet = sheetWithRows([headers]);
