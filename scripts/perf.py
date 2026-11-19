@@ -9,13 +9,14 @@ Abertura sem login (somente leitura):
   python scripts/perf.py --runs 5
 
 Login e histórico, com atuação manual no navegador:
-  python scripts/perf.py --profile desktop --interactive --allow-history
-  python scripts/perf.py --profile mobile --interactive --allow-history
+  python scripts/perf.py --profile desktop --interactive
+  python scripts/perf.py --profile mobile --interactive
 
 Este script nunca preenche credenciais, envia votos ou grava rascunhos por conta própria.
 No modo interativo, ações feitas manualmente no aplicativo podem gravar dados.
-A troca de históricos só é confirmada se autorizado com --allow-history.
-Sem autorização, os diálogos de substituição serão cancelados.
+Ao clicar em 2026_1 ou 2026_2 no navegador de auditoria, o diálogo nativo
+será confirmado automaticamente. O clique no botão é a autorização de troca.
+No navegador normal, a confirmação nativa continua sendo exibida.
 """
 
 import argparse
@@ -305,7 +306,9 @@ async def measure(browser, profile, url, timeout_ms, interactive, allow_history)
                         "Carregar suas notas de 2026_2?"
                     ))
                 )
-                if historical_confirmation and allow_history:
+                if historical_confirmation:
+                    # O usuário clicou deliberadamente no botão que avisa
+                    # sobre a substituição. Não cancelar silenciosamente.
                     await dialog.accept()
                 else:
                     await dialog.dismiss()
@@ -377,6 +380,19 @@ async def measure(browser, profile, url, timeout_ms, interactive, allow_history)
             # Um botão local encerra a medição sem navegar ou enviar dados.
             await page.evaluate("""
                 () => {
+                  const historyPanel = document.getElementById('historyChooser');
+                  if (historyPanel) {
+                    const notice = document.createElement('p');
+                    notice.textContent = 'MODO DE AUDITORIA: clicar em 2026_1 ou 2026_2 confirma automaticamente a troca de notas, sem a janela nativa de confirmação.';
+                    notice.setAttribute('role', 'note');
+                    Object.assign(notice.style, {
+                      border:'1px solid #92400e', background:'#fef3c7',
+                      color:'#78350f', borderRadius:'8px',
+                      padding:'8px 10px', marginBottom:'10px',
+                      fontSize:'12px', fontWeight:'600'
+                    });
+                    historyPanel.prepend(notice);
+                  }
                   const stop = document.createElement('button');
                   stop.type = 'button';
                   stop.textContent = 'Encerrar auditoria';
@@ -431,7 +447,7 @@ async def main():
     parser.add_argument("--interactive", action="store_true", help="Login manual no navegador")
     parser.add_argument(
         "--allow-history", action="store_true",
-        help="Autoriza confirmação automática apenas da troca de histórico clicada no navegador"
+        help="Opção anterior mantida por compatibilidade (a troca já é permitida após clique)"
     )
     parser.add_argument("--timeout", type=int, default=45000, help="Timeout em milissegundos")
     parser.add_argument("--out", default="", help="Arquivo de relatório JSON")
@@ -446,13 +462,16 @@ async def main():
     selected = ["desktop", "mobile"] if args.profile == "ambos" else [args.profile]
     runs = 1 if args.interactive else args.runs
     if args.interactive:
-        if args.allow_history:
-            print("Histórico autorizado para este teste: confirme escolhendo a edição no navegador.")
-        else:
-            print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
-            print("Para testar a troca, execute novamente com --allow-history.")
+        print(
+            "ATENÇÃO: neste navegador de auditoria, clicar em 2026_1/2026_2 "
+            "confirma automaticamente a substituição das notas exibidas."
+        )
+        print(
+            "Não clique nas edições históricas se não desejar substituir as notas "
+            "e possivelmente atualizar o rascunho de 2027_1."
+        )
     report = {
-        "version": "lote4-v6",
+        "version": "lote4-v7",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
