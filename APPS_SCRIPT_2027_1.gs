@@ -39,6 +39,8 @@ var CONFIG_2027_1 = {
   MAX_VOTOS_POR_ENVIO: 300,
   SESSION_TTL_SECONDS: 21600,
   REQUEST_RESULT_TTL_SECONDS: 600,
+  HISTORICAL_CACHE_TTL_SECONDS: 300,
+  HISTORICAL_CACHE_VERSION: 'v1',
   MAX_PASSAGENS_OUTLIERS: 20,
   COLLECTION_STATE_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_STATE',
   COLLECTION_STARTED_AT_PROPERTY: 'AVALIACAO_ATLETAS_2027_1_COLLECTION_STARTED_AT',
@@ -733,6 +735,61 @@ function prepararBackgroundPaginaMobilePortrait2027_1() {
  * Consulta exclusivamente o avaliador autenticado no doPost; não grava nas
  * planilhas históricas. O histórico 2026_2 prevalece sobre o de 2026_1.
  */
+/**
+ * Guarda por cinco minutos somente linhas históricas do avaliador indicado.
+ * Cada edição possui chave separada. A lista atual de atletas permanece
+ * dinâmica e é sempre consultada em readCurrentAthletes_().
+ */
+function getCachedHistoricalRows2027_1_(source, evaluatorKey) {
+  var cache = null;
+  var key = 'hist_2027_1_' + CONFIG_2027_1.HISTORICAL_CACHE_VERSION + '_' +
+    source.rodada + '_' + bytesToHex_(Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256, evaluatorKey, Utilities.Charset.UTF_8
+    ));
+  try {
+    cache = CacheService.getScriptCache();
+    var raw = cache.get(key);
+    if (raw !== null && raw !== undefined) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    Logger.log('Cache histórico indisponível: ' + (err.message || String(err)));
+  }
+
+  var ss = SpreadsheetApp.openByUrl(source.url);
+  var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_RESPOSTAS);
+  if (!sheet) throw new Error('Aba Respostas ausente na avaliação ' + source.rodada + '.');
+  var values = sheet.getDataRange().getValues();
+  var selected = values;
+  if (values.length > 1) {
+    var idxAval = headerIndex_(values[0], ['avaliador']);
+    var idxRodada = source.exigirRodada ? headerIndex_(values[0], ['rodada']) : -1;
+    if (idxAval >= 0 && (!source.exigirRodada || idxRodada >= 0)) {
+      selected = [values[0]];
+      for (var i = 1; i < values.length; i++) {
+        var row = values[i];
+        if (nameKey_(row[idxAval]) !== evaluatorKey) continue;
+        if (source.exigirRodada && String(row[idxRodada] || '').trim() !== source.rodada) continue;
+        selected.push(row);
+      }
+    }
+  }
+
+  // Em erro de CacheService, conserva a leitura direta como fonte de verdade.
+  if (cache) {
+    try {
+      var serialized = JSON.stringify(selected);
+      if (Utilities.newBlob(serialized).getBytes().length < 90000) {
+        cache.put(key, serialized, CONFIG_2027_1.HISTORICAL_CACHE_TTL_SECONDS);
+      }
+    } catch (err) {
+      Logger.log('Falha ao gravar cache histórico: ' + (err.message || String(err)));
+    }
+  }
+  return selected;
+}
+
 function getDefaultsFromFirstRound_(avaliadorRaw, historicoSelecionado) {
   // Sem parâmetro, preserva o comportamento 2026_2 (mais recente com fallback).
   // A escolha explícita usa somente a edição histórica solicitada.
@@ -760,11 +817,7 @@ function getDefaultsFromFirstRound_(avaliadorRaw, historicoSelecionado) {
 
   for (var s = 0; s < sources.length; s++) {
     var source = sources[s];
-    var ss = SpreadsheetApp.openByUrl(source.url);
-    var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_RESPOSTAS);
-    if (!sheet) throw new Error('Aba Respostas ausente na avaliação ' + source.rodada + '.');
-
-    var values = sheet.getDataRange().getValues();
+    var values = getCachedHistoricalRows2027_1_(source, evaluatorKey);
     if (values.length < 2) continue;
 
     var header = values[0];
@@ -842,7 +895,12 @@ function saveDraft_(ss, avaliadorRaw, avaliadorKey, state) {
   if (row > 0) sheet.getRange(row, 1, 1, 4).setValues(values);
   else sheet.appendRow(values[0]);
 
-  return { status: 'sucesso', savedAt: toIsoString_(ts) };
+  // O recibo só é disponibilizado após aplicar a escrita ainda sob bloqueio.
+  SpreadsheetApp.flush();
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, serialized, Utilities.Charset.UTF_8
+  );
+  return { status: 'sucesso', savedAt: toIsoString_(ts), stateDigest: bytesToHex_(digest) };
 }
 
 function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos, submissionIdRaw) {
