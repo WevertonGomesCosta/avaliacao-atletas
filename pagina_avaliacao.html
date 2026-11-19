@@ -2006,6 +2006,19 @@
     }, 2200);
   }
 
+  // Confere o recibo SHA-256 sem nova leitura quando o servidor publicou
+  // o estado do rascunho; indisponibilidade de WebCrypto mantém a verificação antiga.
+  async function draftReceiptDigest(state) {
+    if (!window.crypto || !window.crypto.subtle || typeof TextEncoder === 'undefined') return '';
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(state || {}));
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch (_) {
+      return '';
+    }
+  }
+
   async function verifyDraftSaved(expectedHash, tries = 5) {
     for (let i = 0; i < tries; i++) {
       await wait(700 + i * 350);
@@ -2043,8 +2056,23 @@
     let sessionInvalid = false;
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
-        await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
-        const verification = await verifyDraftSaved(expectedHash);
+        // O salvamento automático aceita recibo SHA-256 apenas quando coincidir
+        // com o estado enviado e a gravação já tiver sido aplicada no servidor.
+        // O salvamento manual continua verificando os dados na planilha.
+        const digestPromise = options.requireReadback
+          ? Promise.resolve('')
+          : draftReceiptDigest(state);
+        const saved = await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
+        const localDigest = await digestPromise;
+        const receiptConfirmed = !options.requireReadback && saved &&
+          saved.status === 'sucesso' &&
+          typeof saved.stateDigest === 'string' &&
+          localDigest.length === 64 &&
+          saved.stateDigest === localDigest;
+        // Se servidor antigo, digest ausente ou divergente, mantém o readback.
+        const verification = receiptConfirmed
+          ? { confirmed:true, savedAt:saved.savedAt || null }
+          : await verifyDraftSaved(expectedHash);
 
         if (verification.confirmed) {
           lastDraftHash = expectedHash;
@@ -2084,7 +2112,10 @@
   async function saveDraft(options = {}) {
     if (draftSaveInFlight) return draftSaveInFlight;
 
-    draftSaveInFlight = saveDraftWithVerification(3, { silent:options.automatic === true });
+    draftSaveInFlight = saveDraftWithVerification(3, {
+      silent: options.automatic === true,
+      requireReadback: options.automatic !== true
+    });
     try {
       return await draftSaveInFlight;
     } finally {
@@ -2108,8 +2139,19 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
 
     try {
+      // Se o usuário clicar durante um salvamento automático, aguardar
+      // a operação e confirmar também o estado mais recente da tela.
+      const joinedAutomatic = !!draftSaveInFlight;
+      if (joinedAutomatic) await draftSaveInFlight;
       const ok = await saveDraft();
-      if (ok) showToast('Rascunho salvo e confirmado com sucesso.', 'success');
+      const readback = ok && joinedAutomatic
+        ? await verifyDraftSaved(draftStateHash(collectState()))
+        : { confirmed:ok };
+      if (ok && readback.confirmed) {
+        showToast('Rascunho salvo e confirmado com sucesso.', 'success');
+      } else if (ok) {
+        showToast('Confirmação pendente. Tente salvar manualmente novamente.', 'warning', 6000);
+      }
     } catch (e) {
       showToast(e.message || 'Erro ao salvar rascunho.', 'error');
     } finally {
