@@ -175,7 +175,13 @@ function doGet(e) {
     var p = e.parameter;
     JSONP_CALLBACK_ = p.callback || '';
 
-    if (p.ping !== undefined) return json_(versaoOperacional2027_1());
+    if (p.ping !== undefined) {
+      var ping = versaoOperacional2027_1();
+      ping.features = { loginBootstrap: true };
+      // Novo frontend recebe os atletas no próprio ping. Frontend antigo continua compatível.
+      if (p.includeAthletes !== undefined) ping.athletes = publicAthletes_();
+      return json_(ping);
+    }
     if (p.collectionStatus !== undefined) return json_(getPublicCollectionState2027_1_());
     if (p.athletes !== undefined) return json_({ athletes: publicAthletes_() });
     if (p.background !== undefined) {
@@ -209,13 +215,12 @@ function doPost(e) {
 
   var data = {};
   var requestId = '';
-  var lock = LockService.getScriptLock();
+  var lock = null;
   var lockAcquired = false;
 
   try {
-    lock.waitLock(30000);
-    lockAcquired = true;
-
+    // A identificação da requisição ocorre antes de aguardar o bloqueio:
+    // até um erro de concorrência pode ser retornado pelo requestStatus.
     data = parsePostData_(e);
     requestId = normalizeRequestId_(data.requestId || '');
     if (!requestId) {
@@ -230,34 +235,68 @@ function doPost(e) {
       return json_(missingName);
     }
 
-    var ss = getOperationalSpreadsheet_();
-    ensureOperationalStructure_(ss);
+    var action = String(data.action || '');
+    var isSubmission = action === 'submitVotes' || Array.isArray(data.votos);
+    var changesData = action === 'auth' || action === 'loginBootstrap' ||
+      action === 'saveDraft' || action === 'clearDraft' || isSubmission;
+
+    // Somente alterações de credenciais, rascunhos e votos precisam de
+    // exclusão mútua. Leituras de rascunho, histórico e finalização não bloqueiam.
+    if (changesData) {
+      lock = LockService.getScriptLock();
+      lock.waitLock(30000);
+      lockAcquired = true;
+    }
+
+    // Leituras históricas e de rascunho não precisam abrir a planilha operacional
+    // antecipadamente. Não preparar todas as 11 abas a cada POST.
+    var ss = (action === 'getDefaults' || action === 'getDraft')
+      ? null : getOperationalSpreadsheet_();
     var result;
 
-    if (data.action === 'auth') {
+    if (action === 'auth' || action === 'loginBootstrap') {
       result = handleAuth_(ss, avaliadorRaw, avaliadorKey, data);
+
+      if (action === 'loginBootstrap' && result.status === 'ok') {
+        // A gravação/consulta de credenciais termina aqui. Histórico e rascunho
+        // são leituras potencialmente longas e ficam fora do bloqueio.
+        lock.releaseLock();
+        lockAcquired = false;
+
+        var controle = ss.getSheetByName(CONFIG_2027_1.ABA_CONTROLE);
+        result.finalized = controle ? findControleRow_(controle, avaliadorKey) > 0 : false;
+
+        if (!result.finalized) {
+          var draft = getDraft_(avaliadorRaw);
+          result.draft = draft.draft || null;
+          result.savedAt = draft.savedAt || null;
+          if (!result.draft) {
+            result.defaults = getDefaultsFromFirstRound_(avaliadorRaw);
+          }
+        }
+      }
     } else {
       validateSessionOrThrow_(avaliadorRaw, data.sessionToken || data.token || '');
 
-      if (data.action === 'checkFinalized') {
-        var controle = ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CONTROLE);
-        result = { status: 'ok', exists: findControleRow_(controle, avaliadorKey) > 0 };
-      } else if (data.action === 'getDraft') {
+      if (action === 'checkFinalized') {
+        var controle = ss.getSheetByName(CONFIG_2027_1.ABA_CONTROLE);
+        result = { status: 'ok', exists: controle ? findControleRow_(controle, avaliadorKey) > 0 : false };
+      } else if (action === 'getDraft') {
         result = getDraft_(avaliadorRaw);
         result.status = 'ok';
-      } else if (data.action === 'getDefaults') {
+      } else if (action === 'getDefaults') {
         result = {
           status: 'ok',
           defaults: getDefaultsFromFirstRound_(avaliadorRaw, data.historico),
           historico: String(data.historico || 'auto')
         };
-      } else if (data.action === 'saveDraft') {
+      } else if (action === 'saveDraft') {
         result = saveDraft_(ss, avaliadorRaw, avaliadorKey, data.state || {});
-      } else if (data.action === 'clearDraft') {
+      } else if (action === 'clearDraft') {
         assertCollectionOpen2027_1_('remover rascunho');
         deleteDraftRow_(ss, avaliadorKey);
         result = { status: 'sucesso' };
-      } else if (data.action === 'submitVotes' || Array.isArray(data.votos)) {
+      } else if (isSubmission) {
         result = submitVotes_(
           ss,
           avaliadorRaw,
@@ -290,8 +329,8 @@ function getCredentialStatus_(avaliadorRaw) {
   var key = nameKey_(avaliadorRaw);
   if (!key) return { exists: false };
   var ss = getOperationalSpreadsheet_();
-  var sheet = ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CREDENCIAIS);
-  return { exists: findCredentialRow_(sheet, key) > 0 };
+  var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_CREDENCIAIS);
+  return { exists: sheet ? findCredentialRow_(sheet, key) > 0 : false };
 }
 
 function handleAuth_(ss, avaliadorRaw, avaliadorKey, data) {
@@ -779,7 +818,8 @@ function getDraft_(avaliadorRaw) {
   var evaluatorKey = nameKey_(avaliadorRaw);
   if (!evaluatorKey) return { draft: null };
   var ss = getOperationalSpreadsheet_();
-  var sheet = ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RASCUNHO);
+  var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_RASCUNHO);
+  if (!sheet) return { draft: null };
   var row = findDraftRow_(sheet, evaluatorKey);
   if (row < 1) return { draft: null };
 
