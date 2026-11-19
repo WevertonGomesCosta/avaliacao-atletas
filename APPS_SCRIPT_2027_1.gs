@@ -1343,7 +1343,7 @@ function recalcularRanking2027_1_() {
 
   sortRankingRows2027_1_(rows);
   writeRankingRows2027_1_(
-    ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING),
+    ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING, true),
     rows,
     header.length
   );
@@ -1505,31 +1505,36 @@ function recalcularRankingSemOutliers2027_1_() {
 
   var mediasSheet = ensureOperationalSheet_(
     ss,
-    CONFIG_2027_1.ABA_MEDIAS
+    CONFIG_2027_1.ABA_MEDIAS,
+    true
   );
   escreverEstatistica2027_1_(mediasSheet, mediasRows, '0.00');
 
   var medianaSheet = ensureOperationalSheet_(
     ss,
-    CONFIG_2027_1.ABA_MEDIANA
+    CONFIG_2027_1.ABA_MEDIANA,
+    true
   );
   escreverEstatistica2027_1_(medianaSheet, medianaRows, '0.00');
 
   var modaSheet = ensureOperationalSheet_(
     ss,
-    CONFIG_2027_1.ABA_MODA
+    CONFIG_2027_1.ABA_MODA,
+    true
   );
   escreverEstatistica2027_1_(modaSheet, modaRows, '0');
 
   var outliersSheet = ensureOperationalSheet_(
     ss,
-    CONFIG_2027_1.ABA_OUTLIERS
+    CONFIG_2027_1.ABA_OUTLIERS,
+    true
   );
   escreverOutliers2027_1_(outliersSheet, outliers);
 
   var rankingSemOutliersSheet = ensureOperationalSheet_(
     ss,
-    CONFIG_2027_1.ABA_RANKING_SEM_OUTLIERS
+    CONFIG_2027_1.ABA_RANKING_SEM_OUTLIERS,
+    true
   );
   writeRankingRows2027_1_(
     rankingSemOutliersSheet,
@@ -2304,21 +2309,35 @@ function getOperationalSpreadsheet_() {
 }
 
 function ensureOperationalStructure_(ss) {
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RESPOSTAS);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CONTROLE);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RASCUNHO);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CREDENCIAIS);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_SUBMISSOES);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MEDIAS);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MEDIANA);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MODA);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_OUTLIERS);
-  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING_SEM_OUTLIERS);
+  // Criar e validar abas somente na preparação manual ou no encerramento.
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RESPOSTAS, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CONTROLE, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RASCUNHO, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_CREDENCIAIS, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_SUBMISSOES, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MEDIAS, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MEDIANA, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_MODA, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_OUTLIERS, true);
+  ensureOperationalSheet_(ss, CONFIG_2027_1.ABA_RANKING_SEM_OUTLIERS, true);
 }
 
-function ensureOperationalSheet_(ss, name) {
+function ensureOperationalSheet_(ss, name, allowInitialization) {
   var sheet = ss.getSheetByName(name);
+
+  // Caminho cotidiano: buscar a aba existente, sem escrever ou criar nada.
+  if (!allowInitialization) {
+    if (!sheet) {
+      throw new Error(
+        'Aba operacional "' + name + '" ausente. Execute prepararPlanilhaOperacional2027_1() ' +
+        'para criar ou verificar a estrutura antes de usar o aplicativo.'
+      );
+    }
+    return sheet;
+  }
+
+  // Somente a preparação e os cálculos explícitos podem criar uma aba.
   if (!sheet) sheet = ss.insertSheet(name);
 
   var headers = null;
@@ -2347,7 +2366,24 @@ function ensureOperationalSheet_(ss, name) {
     headers = ['timestamp', 'submission_id', 'avaliador', 'avaliador_key', 'status', 'rodada', 'votos_validos', 'message', 'updated_at'];
   }
 
-  if (headers) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (headers) {
+    // Uma aba já preenchida não pode ter seus cabeçalhos regravados.
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    } else {
+      var actualHeaders = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+      for (var i = 0; i < headers.length; i++) {
+        if (String(actualHeaders[i] === null ? '' : actualHeaders[i]).trim() !== headers[i]) {
+          throw new Error(
+            'Cabeçalho incompatível na aba "' + name + '", coluna ' + (i + 1) +
+            ': esperado "' + headers[i] + '", encontrado "' +
+            String(actualHeaders[i] === null ? '' : actualHeaders[i]) +
+            '". A estrutura não foi modificada.'
+          );
+        }
+      }
+    }
+  }
   return sheet;
 }
 
