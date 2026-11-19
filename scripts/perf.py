@@ -50,13 +50,27 @@ PROFILES = {
 # códigos, tokens, notas, conteúdos das respostas ou URLs com parâmetros.
 PROBE = r"""
 (() => {
-  const data = window.__perfL4 = { readyMs:null, lcpMs:null, cls:0, events:[] };
+  const data = window.__perfL4 = {
+    readyMs:null, lcpMs:null, cls:0, events:[], postFormsObserved:0
+  };
   const t = () => performance.now();
   const marks = {};
-  const start = name => { marks[name] = t(); };
+  let postsBeforeManual = 0;
+  const start = name => {
+    marks[name] = t();
+    if (name === 'salvar_manual') postsBeforeManual = data.postFormsObserved;
+  };
   const finish = (name, status='ok') => {
     if (marks[name] == null) return;
-    data.events.push({ phase:name, status, ms:+(t()-marks[name]).toFixed(1) });
+    const newPosts = name === 'salvar_manual'
+      ? data.postFormsObserved - postsBeforeManual : null;
+    // Confirmação visual sem novo POST não é medição de escrita remota.
+    if (name === 'salvar_manual' && status === 'ok' && newPosts === 0) {
+      status = 'sem_novo_post';
+    }
+    const event = { phase:name, status, ms:+(t()-marks[name]).toFixed(1) };
+    if (newPosts !== null) event.formsPostObserved = newPosts;
+    data.events.push(event);
     delete marks[name];
   };
   try {
@@ -78,6 +92,20 @@ PROBE = r"""
     }).observe({ type:'layout-shift', buffered:true });
   } catch (_) {}
   document.addEventListener('DOMContentLoaded', () => {
+    // O aplicativo monta um form POST em um iframe oculto. Contar somente
+    // a criação do formulário, sem inspecionar os seus dados.
+    if (document.body) {
+      new MutationObserver(mutations => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (node.nodeType !== 1 || node.tagName !== 'FORM') continue;
+            if (node.method.toUpperCase() !== 'POST') continue;
+            if (!node.action.startsWith('https://script.google.com/')) continue;
+            data.postFormsObserved++;
+          }
+        }
+      }).observe(document.body, { childList:true });
+    }
     const load = document.getElementById('loadStatus');
     const markReady = () => {
       if (data.readyMs != null || !load) return;
@@ -105,11 +133,6 @@ PROBE = r"""
     observe('historySelectionStatus', () => finish('historico'), {
       childList:true, subtree:true, characterData:true, attributes:false
     });
-    observe('draftStatus', el => {
-      if (/rascunho salvo|rascunho com confirma[cç][aã]o pendente/i.test(el.textContent)) {
-        finish('salvar_manual');
-      }
-    }, {childList:true, subtree:true, characterData:true, attributes:false});
     observe('toastContainer', el => {
       const last = el.lastElementChild;
       if (!last) return;
@@ -117,8 +140,16 @@ PROBE = r"""
         finish('login', 'erro');
       }
       if (marks.salvar_manual != null) {
-        if (last.classList.contains('toast-success')) finish('salvar_manual');
-        else if (last.classList.contains('toast-error')) finish('salvar_manual', 'erro');
+        const message = last.textContent || '';
+        if (last.classList.contains('toast-success') &&
+            message.includes('Rascunho salvo e confirmado com sucesso.')) {
+          finish('salvar_manual');
+        } else if (last.classList.contains('toast-warning') &&
+                   /Rascunho não confirmado:|Confirmação pendente/i.test(message)) {
+          finish('salvar_manual', 'pendente');
+        } else if (last.classList.contains('toast-error')) {
+          finish('salvar_manual', 'erro');
+        }
       }
       if (marks.historico != null && last.classList.contains('toast-error')) {
         finish('historico', 'erro');
@@ -384,7 +415,7 @@ async def main():
             print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
             print("Para testar a troca, execute novamente com --allow-history.")
     report = {
-        "version": "lote4-v3",
+        "version": "lote4-v4",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
@@ -409,7 +440,14 @@ async def main():
                 report["samples"].append(row)
                 if args.interactive:
                     for event in row.get("events", []):
-                        print(f"  {event['phase']}: {event['ms']} ms ({event['status']})")
+                        post_info = (
+                            f", forms_POST_observados={event['formsPostObserved']}"
+                            if event.get("formsPostObserved") is not None else ""
+                        )
+                        print(
+                            f"  {event['phase']}: {event['ms']} ms "
+                            f"({event['status']}{post_info})"
+                        )
                 if row.get("http_errors_by_source"):
                     print(f"  HTTP por serviço/código: {row['http_errors_by_source']}")
                 if row.get("lcp_region") is not None:
