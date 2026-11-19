@@ -167,6 +167,8 @@ SNAPSHOT = r"""
 def percentile95(numbers):
     if not numbers:
         return None
+    if len(numbers) < 20:
+        return None  # p95 não informativo com poucas repetições.
     ordered = sorted(numbers)
     return round(ordered[int(0.95 * (len(ordered) - 1))], 1)
 
@@ -177,6 +179,22 @@ def measure(browser, profile, url, timeout_ms, interactive):
     )
     page = context.new_page()
     page.add_init_script(script=PROBE)
+    if interactive:
+        # O Playwright dispensa diálogos por padrão. Pedir aprovação explícita
+        # antes de permitir trocar um histórico e substituir notas exibidas.
+        def confirm_dialog(dialog):
+            try:
+                answer = input(
+                    "Confirmar a substituição das notas exibidas? [s/N]: "
+                ).strip().lower()
+                if answer in {"s", "sim"}:
+                    dialog.accept()
+                else:
+                    dialog.dismiss()
+            except (EOFError, KeyboardInterrupt):
+                dialog.dismiss()
+
+        page.on("dialog", confirm_dialog)
     errors = {"js": 0, "network": 0, "http": 0}
     page.on("pageerror", lambda _: errors.__setitem__("js", errors["js"] + 1))
     page.on("requestfailed", lambda _: errors.__setitem__("network", errors["network"] + 1))
@@ -260,6 +278,9 @@ def main():
             for j in range(runs):
                 row = measure(browser, profile, args.url, args.timeout, args.interactive)
                 report["samples"].append(row)
+                if args.interactive:
+                    for event in row.get("events", []):
+                        print(f"  {event['phase']}: {event['ms']} ms ({event['status']})")
                 print(
                     f"{profile} {j+1}/{runs}: pronto={row.get('ready_ms')}ms "
                     f"FCP={row.get('fcp_ms')}ms LCP={row.get('lcp_ms')}ms "
@@ -283,9 +304,13 @@ def main():
                 r[field] for r in records
                 if isinstance(r.get(field), (int, float))
             ]
+            if not values:
+                return "indisponível"
+            p95 = percentile95(values)
             return (
-                f"{statistics.median(values):.1f}/{percentile95(values):.1f} ms"
-                if values else "indisponível"
+                f"{statistics.median(values):.1f}/{p95:.1f} ms"
+                if p95 is not None else
+                f"{statistics.median(values):.1f}/n.d. ms"
             )
 
         failures = sum(
