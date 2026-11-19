@@ -216,7 +216,31 @@ def measure(browser, profile, url, timeout_ms, interactive):
             print(f"\n[{profile}] Navegador aberto. Faça login e, se desejar, carregue um histórico.")
             print("Salve rascunhos somente em avaliações nas quais esteja autorizado a gravar.")
             print("NÃO envie votos finais apenas para executar o teste.")
-            input("Pressione Enter para encerrar a coleta deste perfil... ")
+            # Aguardar por input() bloquearia o loop de eventos do Playwright,
+            # impedindo que o diálogo nativo de confirmação fosse respondido.
+            # Um botão local encerra a medição sem navegar ou enviar dados.
+            page.evaluate("""
+                () => {
+                  const stop = document.createElement('button');
+                  stop.type = 'button';
+                  stop.textContent = 'Encerrar auditoria';
+                  stop.setAttribute('aria-label', 'Encerrar auditoria de desempenho');
+                  Object.assign(stop.style, {
+                    position:'fixed', top:'8px', right:'8px', zIndex:'2147483647',
+                    background:'#111827', color:'#ffffff', padding:'8px 12px',
+                    border:'2px solid #ffffff', borderRadius:'8px', fontSize:'12px'
+                  });
+                  stop.addEventListener('click', () => {
+                    window.__perfL4.done = true;
+                  });
+                  document.body.appendChild(stop);
+                }
+            """)
+            print("Ao terminar, clique 'Encerrar auditoria' no topo da página.")
+            page.wait_for_function(
+                "window.__perfL4 && window.__perfL4.done === true",
+                timeout=0
+            )
         row.update(page.evaluate(SNAPSHOT))
     except Exception as exc:
         row["timeout"] = True
