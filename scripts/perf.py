@@ -147,7 +147,7 @@ SNAPSHOT = r"""
   const loadText = document.getElementById('loadStatus')?.textContent || '';
   return {
     dom_ms: nav ? +(nav.domContentLoadedEventEnd-nav.startTime).toFixed(1) : null,
-    load_ms: nav ? +(nav.loadEventEnd-nav.startTime).toFixed(1) : null,
+    load_ms: nav && nav.loadEventEnd > 0 ? +(nav.loadEventEnd-nav.startTime).toFixed(1) : null,
     fcp_ms: firstPaint ? +firstPaint.startTime.toFixed(1) : null,
     lcp_ms: probe.lcpMs,
     cls: +(probe.cls || 0).toFixed(4),
@@ -211,7 +211,13 @@ def measure(browser, profile, url, timeout_ms, interactive):
             )
         except BrowserTimeout:
             row["timeout"] = True
-        page.wait_for_timeout(350)
+        # Aguarda os recursos da página quando possível, sem transformar
+        # um recurso lento em falha de autenticação.
+        try:
+            page.wait_for_load_state("load", timeout=15000)
+        except BrowserTimeout:
+            pass
+        page.wait_for_timeout(850)
         if interactive:
             print(f"\n[{profile}] Navegador aberto. Faça login e, se desejar, carregue um histórico.")
             print("Salve rascunhos somente em avaliações nas quais esteja autorizado a gravar.")
@@ -313,7 +319,7 @@ def main():
                 )
         browser.close()
 
-    destination = Path(args.out) if args.out else Path("reports") / (
+    destination = Path(args.out) if args.out else Path("tmp") / (
         f"perf-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -338,7 +344,10 @@ def main():
             )
 
         failures = sum(
-            bool(r["timeout"] or any(r["errors"].values())) for r in records
+            bool(
+                r["timeout"] or any(r["errors"].values()) or
+                r.get("ready_state") not in {"aberta", "fechada"}
+            ) for r in records
         )
         print(
             f"{profile:<12} | {fmt('ready_ms'):<18} | "
