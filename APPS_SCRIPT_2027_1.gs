@@ -892,15 +892,34 @@ function saveDraft_(ss, avaliadorRaw, avaliadorKey, state) {
   var serialized = JSON.stringify(state || {});
   var values = [[ts, String(avaliadorRaw || '').trim(), serialized, CONFIG_2027_1.RODADA]];
 
-  if (row > 0) sheet.getRange(row, 1, 1, 4).setValues(values);
-  else sheet.appendRow(values[0]);
+  if (row > 0) {
+    sheet.getRange(row, 1, 1, 4).setValues(values);
+  } else {
+    sheet.appendRow(values[0]);
+    row = sheet.getLastRow();
+  }
 
-  // O recibo só é disponibilizado após aplicar a escrita ainda sob bloqueio.
+  // Confirmar o conteúdo efetivamente lido da célula após flush, ainda sob
+  // LockService. Essa verificação substitui o POST getDraft adicional apenas
+  // quando o frontend também conferir o hash recebido.
   SpreadsheetApp.flush();
+  var persisted = sheet.getRange(row, 1, 1, 4).getValues()[0];
+  var persistedJson = String(persisted[2] || '');
+  if (nameKey_(persisted[1]) !== avaliadorKey ||
+      String(persisted[3] || '') !== CONFIG_2027_1.RODADA ||
+      persistedJson !== serialized) {
+    throw new Error('Falha ao confirmar a gravação do rascunho. Tente novamente.');
+  }
+
   var digest = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256, serialized, Utilities.Charset.UTF_8
+    Utilities.DigestAlgorithm.SHA_256, persistedJson, Utilities.Charset.UTF_8
   );
-  return { status: 'sucesso', savedAt: toIsoString_(ts), stateDigest: bytesToHex_(digest) };
+  return {
+    status: 'sucesso',
+    savedAt: toIsoString_(persisted[0]),
+    stateDigest: bytesToHex_(digest),
+    readbackVerified: true
+  };
 }
 
 function submitVotes_(ss, avaliadorRaw, avaliadorKey, votos, submissionIdRaw) {
@@ -2462,9 +2481,16 @@ function isFinalizado_(status) {
 function findDraftRow_(sheet, evaluatorKey) {
   var last = sheet.getLastRow();
   if (last < 2) return -1;
-  var values = sheet.getRange(2, 1, last - 1, 4).getValues();
-  for (var i = 0; i < values.length; i++) {
-    if (nameKey_(values[i][1]) === evaluatorKey && String(values[i][3] || '') === CONFIG_2027_1.RODADA) return i + 2;
+
+  // A coluna C contém todo o JSON dos rascunhos. Não carregar os dados
+  // de outros avaliadores para localizar a linha de um único usuário.
+  var names = sheet.getRange(2, 2, last - 1, 1).getValues();
+  for (var i = 0; i < names.length; i++) {
+    if (nameKey_(names[i][0]) !== evaluatorKey) continue;
+    var row = i + 2;
+    if (String(sheet.getRange(row, 4).getValue() || '') === CONFIG_2027_1.RODADA) {
+      return row;
+    }
   }
   return -1;
 }
