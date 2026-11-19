@@ -877,6 +877,12 @@ function getDraft_(avaliadorRaw, operationalSs) {
   if (row < 1) return { draft: null };
 
   var values = sheet.getRange(row, 1, 1, 4).getValues()[0];
+  // A linha pode mudar entre a localização e a leitura caso uma submissão
+  // concorrente exclua um rascunho. Nunca retornar dados de outro avaliador.
+  if (nameKey_(values[1]) !== evaluatorKey ||
+      String(values[3] || '') !== CONFIG_2027_1.RODADA) {
+    throw new Error('Rascunho alterado durante a consulta. Recarregue a avaliação.');
+  }
   try {
     return { draft: JSON.parse(values[2] || '{}'), savedAt: toIsoString_(values[0]) };
   } catch (err) {
