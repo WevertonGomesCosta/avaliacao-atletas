@@ -301,18 +301,37 @@ async def measure(browser, profile, url, timeout_ms, interactive, allow_history)
     page.on("pageerror", lambda _: errors.__setitem__("js", errors["js"] + 1))
     page.on("requestfailed", lambda _: errors.__setitem__("network", errors["network"] + 1))
     http_sources = {}
+    http_diagnostic = {"post_redirect_403": 0, "other_http_errors": 0}
+
     def track_response(response):
         if response.status >= 400:
             errors["http"] += 1
             request = response.request
+            category = request_category(response)
+            origin = service_group(response.url)
             label = ":".join((
-                service_group(response.url),
+                origin,
                 str(response.status),
                 request.method.upper(),
                 request.resource_type,
-                request_category(response)
+                category
             ))
             http_sources[label] = http_sources.get(label, 0) + 1
+
+            # Um 403 na navegação secundária de POST não corresponde
+            # necessariamente à falha da operação de negócio. Mantê-lo como
+            # diagnóstico explícito, sem descartá-lo nem confundi-lo com
+            # falhas em JSONP, imagens ou requisições principais.
+            secondary = (
+                origin == "apps_script" and response.status == 403 and
+                request.method.upper() == "GET" and
+                request.resource_type == "document" and
+                category == "post_ou_redirecionamento"
+            )
+            if secondary:
+                http_diagnostic["post_redirect_403"] += 1
+            else:
+                http_diagnostic["other_http_errors"] += 1
 
     page.on("response", track_response)
     row = {"profile": profile, "timeout": False}
@@ -369,6 +388,7 @@ async def measure(browser, profile, url, timeout_ms, interactive, allow_history)
     finally:
         row["errors"] = errors
         row["http_errors_by_source"] = dict(sorted(http_sources.items()))
+        row["http_diagnostic"] = dict(http_diagnostic)
         try:
             await context.close()
         except PlaywrightError:
@@ -415,7 +435,7 @@ async def main():
             print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
             print("Para testar a troca, execute novamente com --allow-history.")
     report = {
-        "version": "lote4-v4",
+        "version": "lote4-v5",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
@@ -450,6 +470,7 @@ async def main():
                         )
                 if row.get("http_errors_by_source"):
                     print(f"  HTTP por serviço/código: {row['http_errors_by_source']}")
+                    print(f"  Diagnóstico HTTP: {row.get('http_diagnostic', {})}")
                 if row.get("lcp_region") is not None:
                     print(
                         f"  Elemento LCP: região={row['lcp_region']}, "
@@ -469,7 +490,7 @@ async def main():
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nRelatório salvo: {destination}")
-    print("Perfil       | Pronto mediana/p95 | FCP mediana/p95 | LCP mediana/p95 | Falhas")
+    print("Perfil       | Pronto mediana/p95 | FCP mediana/p95 | LCP mediana/p95 | Falhas funcionais")
     for profile in selected:
         records = [r for r in report["samples"] if r["profile"] == profile]
 
@@ -489,14 +510,23 @@ async def main():
 
         failures = sum(
             bool(
-                r["timeout"] or any(r["errors"].values()) or
-                r.get("ready_state") not in {"aberta", "fechada"}
+                r["timeout"] or r["errors"]["js"] or r["errors"]["network"] or
+                r.get("ready_state") not in {"aberta", "fechada"} or
+                r.get("http_diagnostic", {}).get("other_http_errors", 0) or
+                any(
+                    event.get("status") in {"erro", "pendente"}
+                    for event in r.get("events", [])
+                )
             ) for r in records
         )
         print(
             f"{profile:<12} | {fmt('ready_ms'):<18} | "
             f"{fmt('fcp_ms'):<18} | {fmt('lcp_ms'):<18} | {failures}/{len(records)}"
         )
+    print(
+        "Respostas HTTP 403 de redirecionamento POST continuam no relatório "
+        "como diagnóstico; não são tratadas automaticamente como falha funcional."
+    )
     print("Perfil móvel emulado: não substitui teste em celular físico.")
 
 
