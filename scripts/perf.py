@@ -17,6 +17,7 @@ No modo interativo, ações feitas manualmente no aplicativo podem gravar dados.
 """
 
 import argparse
+import asyncio
 import datetime as dt
 import json
 import shutil
@@ -25,7 +26,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
+from playwright.async_api import async_playwright, TimeoutError as BrowserTimeout, Error as PlaywrightError
 
 SITE = "https://wevertongomescosta.github.io/avaliacao-atletas/"
 PROFILES = {
@@ -59,7 +60,14 @@ PROBE = r"""
   try {
     new PerformanceObserver(list => {
       const entries = list.getEntries();
-      if (entries.length) data.lcpMs = +entries[entries.length-1].startTime.toFixed(1);
+      if (entries.length) {
+        const e = entries[entries.length-1];
+        data.lcpMs = +e.startTime.toFixed(1);
+        data.lcpTag = e.element?.tagName || null;
+        data.lcpRegion = e.element?.closest('#step1') ? 'entrada' :
+          e.element?.closest('#step2') ? 'avaliacao' :
+          e.element?.closest('#step3') ? 'finalizacao' : 'outro';
+      }
     }).observe({ type:'largest-contentful-paint', buffered:true });
   } catch (_) {}
   try {
@@ -150,6 +158,8 @@ SNAPSHOT = r"""
     load_ms: nav && nav.loadEventEnd > 0 ? +(nav.loadEventEnd-nav.startTime).toFixed(1) : null,
     fcp_ms: firstPaint ? +firstPaint.startTime.toFixed(1) : null,
     lcp_ms: probe.lcpMs,
+    lcp_region: probe.lcpRegion || null,
+    lcp_tag: probe.lcpTag || null,
     cls: +(probe.cls || 0).toFixed(4),
     ready_ms: probe.readyMs,
     ready_state: /atletas dispon[ií]veis/i.test(loadText) ? 'aberta' :
@@ -173,39 +183,68 @@ def percentile95(numbers):
     return round(ordered[int(0.95 * (len(ordered) - 1))], 1)
 
 
-def measure(browser, profile, url, timeout_ms, interactive):
-    context = browser.new_context(
+def service_group(url):
+    """Classifica serviços sem armazenar endereço completo ou parâmetros."""
+    host = (urlparse(url).hostname or "").lower()
+    if host in {"script.google.com", "script.googleusercontent.com"}:
+        return "apps_script"
+    if host.endswith(".googleusercontent.com") or host == "drive.google.com":
+        return "google_media"
+    if host == "wevertongomescosta.github.io":
+        return "github_pages"
+    if host == "cdn.tailwindcss.com":
+        return "tailwind"
+    if host.endswith(".jsdelivr.net"):
+        return "jsdelivr"
+    if host == "api.dicebear.com":
+        return "avatar"
+    return "outro"
+
+
+async def measure(browser, profile, url, timeout_ms, interactive):
+    context = await browser.new_context(
         **PROFILES[profile], locale="pt-BR", timezone_id="America/Sao_Paulo"
     )
-    page = context.new_page()
-    page.add_init_script(script=PROBE)
+    page = await context.new_page()
+    await page.add_init_script(script=PROBE)
     if interactive:
         # O Playwright dispensa diálogos por padrão. Pedir aprovação explícita
         # antes de permitir trocar um histórico e substituir notas exibidas.
-        def confirm_dialog(dialog):
+        async def confirm_dialog(dialog):
             try:
-                answer = input(
-                    "Confirmar a substituição das notas exibidas? [s/N]: "
-                ).strip().lower()
-                if answer in {"s", "sim"}:
-                    dialog.accept()
+                answer = await asyncio.to_thread(
+                    input, "Confirmar a substituição das notas exibidas? [s/N]: "
+                )
+                if answer.strip().lower() in {"s", "sim"}:
+                    await dialog.accept()
                 else:
-                    dialog.dismiss()
+                    await dialog.dismiss()
             except (EOFError, KeyboardInterrupt):
-                dialog.dismiss()
+                try:
+                    await dialog.dismiss()
+                except PlaywrightError:
+                    pass
+            except PlaywrightError:
+                # O usuário pode fechar a página antes de responder.
+                pass
 
         page.on("dialog", confirm_dialog)
     errors = {"js": 0, "network": 0, "http": 0}
     page.on("pageerror", lambda _: errors.__setitem__("js", errors["js"] + 1))
     page.on("requestfailed", lambda _: errors.__setitem__("network", errors["network"] + 1))
-    page.on("response", lambda response: errors.__setitem__(
-        "http", errors["http"] + (response.status >= 400)
-    ))
+    http_sources = {}
+    def track_response(response):
+        if response.status >= 400:
+            errors["http"] += 1
+            label = f"{service_group(response.url)}:{response.status}"
+            http_sources[label] = http_sources.get(label, 0) + 1
+
+    page.on("response", track_response)
     row = {"profile": profile, "timeout": False}
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+        await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
         try:
-            page.wait_for_function(
+            await page.wait_for_function(
                 "window.__perfL4 && window.__perfL4.readyMs !== null",
                 timeout=timeout_ms
             )
@@ -214,10 +253,10 @@ def measure(browser, profile, url, timeout_ms, interactive):
         # Aguarda os recursos da página quando possível, sem transformar
         # um recurso lento em falha de autenticação.
         try:
-            page.wait_for_load_state("load", timeout=15000)
+            await page.wait_for_load_state("load", timeout=15000)
         except BrowserTimeout:
             pass
-        page.wait_for_timeout(850)
+        await page.wait_for_timeout(850)
         if interactive:
             print(f"\n[{profile}] Navegador aberto. Faça login e, se desejar, carregue um histórico.")
             print("Salve rascunhos somente em avaliações nas quais esteja autorizado a gravar.")
@@ -225,7 +264,7 @@ def measure(browser, profile, url, timeout_ms, interactive):
             # Aguardar por input() bloquearia o loop de eventos do Playwright,
             # impedindo que o diálogo nativo de confirmação fosse respondido.
             # Um botão local encerra a medição sem navegar ou enviar dados.
-            page.evaluate("""
+            await page.evaluate("""
                 () => {
                   const stop = document.createElement('button');
                   stop.type = 'button';
@@ -243,18 +282,22 @@ def measure(browser, profile, url, timeout_ms, interactive):
                 }
             """)
             print("Ao terminar, clique 'Encerrar auditoria' no topo da página.")
-            page.wait_for_function(
+            await page.wait_for_function(
                 "window.__perfL4 && window.__perfL4.done === true",
                 timeout=0
             )
-        row.update(page.evaluate(SNAPSHOT))
+        row.update(await page.evaluate(SNAPSHOT))
     except Exception as exc:
         row["timeout"] = True
         # Não registrar URL, parâmetros, tokens ou conteúdos privados de erros.
         row["navigation_error"] = type(exc).__name__
     finally:
         row["errors"] = errors
-        context.close()
+        row["http_errors_by_source"] = dict(sorted(http_sources.items()))
+        try:
+            await context.close()
+        except PlaywrightError:
+            pass
     return row
 
 
@@ -268,7 +311,7 @@ def git_commit():
         return None
 
 
-def main():
+async def main():
     parser = argparse.ArgumentParser(description="Auditoria Lote 4 sem registrar credenciais")
     parser.add_argument("--url", default=SITE, help="URL a medir")
     parser.add_argument("--runs", type=int, default=3, help="Repetições por perfil (1 a 20)")
@@ -293,20 +336,20 @@ def main():
         "interactive": args.interactive,
         "samples": []
     }
-    with sync_playwright() as playwright:
+    async with async_playwright() as playwright:
         fallback = shutil.which("chromium") or shutil.which("google-chrome")
         try:
-            browser = playwright.chromium.launch(headless=not args.interactive)
+            browser = await playwright.chromium.launch(headless=not args.interactive)
         except Exception:
             if not fallback:
                 raise
-            browser = playwright.chromium.launch(
+            browser = await playwright.chromium.launch(
                 headless=not args.interactive, executable_path=fallback
             )
         report["chromium"] = browser.version
         for profile in selected:
             for j in range(runs):
-                row = measure(browser, profile, args.url, args.timeout, args.interactive)
+                row = await measure(browser, profile, args.url, args.timeout, args.interactive)
                 report["samples"].append(row)
                 if args.interactive:
                     for event in row.get("events", []):
@@ -317,7 +360,7 @@ def main():
                     f"estado={row.get('ready_state')} erros={row['errors']} "
                     f"timeout={row['timeout']}"
                 )
-        browser.close()
+        await browser.close()
 
     destination = Path(args.out) if args.out else Path("tmp") / (
         f"perf-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
@@ -357,4 +400,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
