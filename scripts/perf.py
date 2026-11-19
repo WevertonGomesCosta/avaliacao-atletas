@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Auditoria Lote 4 da avaliação 2027.1.
+
+Instalação:
+  python -m pip install playwright
+  python -m playwright install chromium
+
+Abertura sem login (somente leitura):
+  python scripts/perf.py --runs 5
+
+Login e histórico, com atuação manual no navegador:
+  python scripts/perf.py --profile desktop --interactive
+  python scripts/perf.py --profile mobile --interactive
+
+Este script nunca preenche credenciais, envia votos ou grava rascunhos por conta própria.
+No modo interativo, ações feitas manualmente no aplicativo podem gravar dados.
+"""
+
+import argparse
+import datetime as dt
+import json
+import shutil
+import statistics
+import subprocess
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
+
+SITE = "https://wevertongomescosta.github.io/avaliacao-atletas/"
+PROFILES = {
+    "desktop": {
+        "viewport": {"width": 1366, "height": 768},
+        "device_scale_factor": 1,
+        "is_mobile": False,
+        "has_touch": False
+    },
+    "mobile": {
+        "viewport": {"width": 390, "height": 844},
+        "device_scale_factor": 3,
+        "is_mobile": True,
+        "has_touch": True
+    }
+}
+
+# Instrumentação local. Registra somente tempos e situações, jamais nomes,
+# códigos, tokens, notas, conteúdos das respostas ou URLs com parâmetros.
+PROBE = r"""
+(() => {
+  const data = window.__perfL4 = { readyMs:null, lcpMs:null, cls:0, events:[] };
+  const t = () => performance.now();
+  const marks = {};
+  const start = name => { marks[name] = t(); };
+  const finish = (name, status='ok') => {
+    if (marks[name] == null) return;
+    data.events.push({ phase:name, status, ms:+(t()-marks[name]).toFixed(1) });
+    delete marks[name];
+  };
+  try {
+    new PerformanceObserver(list => {
+      const entries = list.getEntries();
+      if (entries.length) data.lcpMs = +entries[entries.length-1].startTime.toFixed(1);
+    }).observe({ type:'largest-contentful-paint', buffered:true });
+  } catch (_) {}
+  try {
+    new PerformanceObserver(list => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) data.cls += e.value;
+    }).observe({ type:'layout-shift', buffered:true });
+  } catch (_) {}
+  document.addEventListener('DOMContentLoaded', () => {
+    const load = document.getElementById('loadStatus');
+    const markReady = () => {
+      if (data.readyMs != null || !load) return;
+      const value = load.textContent || '';
+      if (/atletas dispon[ií]veis|atletas cadastrados|sistema indispon[ií]vel|falha|backend de avalia[cç][aã]o incompat[ií]vel/i.test(value)) {
+        data.readyMs = +t().toFixed(1);
+      }
+    };
+    if (load) {
+      new MutationObserver(markReady).observe(load, {
+        childList:true, subtree:true, characterData:true
+      });
+      markReady();
+    }
+    const observe = (id, callback, options={attributes:true, attributeFilter:['class']}) => {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(() => callback(el)).observe(el, options);
+    };
+    observe('step2', el => {
+      if (!el.classList.contains('hidden')) finish('login');
+    });
+    observe('draftChoiceModal', el => {
+      if (!el.classList.contains('hidden')) finish('login');
+    });
+    observe('historySelectionStatus', () => finish('historico'), {
+      childList:true, subtree:true, characterData:true, attributes:false
+    });
+    observe('draftStatus', el => {
+      if (/rascunho salvo|rascunho com confirma[cç][aã]o pendente/i.test(el.textContent)) {
+        finish('salvar_manual');
+      }
+    }, {childList:true, subtree:true, characterData:true, attributes:false});
+    observe('toastContainer', el => {
+      const last = el.lastElementChild;
+      if (!last) return;
+      if (marks.login != null && last.classList.contains('toast-error')) {
+        finish('login', 'erro');
+      }
+      if (marks.salvar_manual != null) {
+        if (last.classList.contains('toast-success')) finish('salvar_manual');
+        else if (last.classList.contains('toast-error')) finish('salvar_manual', 'erro');
+      }
+      if (marks.historico != null && last.classList.contains('toast-error')) {
+        finish('historico', 'erro');
+      }
+    }, {childList:true, subtree:false, attributes:false});
+    let waitingForHistoryConfirmation = false;
+    document.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.id === 'btnConfirmIdentity') start('login');
+      if (button.id === 'saveDraftBtn') start('salvar_manual');
+      if (button.classList.contains('history-edition-btn')) {
+        waitingForHistoryConfirmation = true;
+      }
+    }, true);
+    const realConfirm = window.confirm;
+    window.confirm = function(...args) {
+      const accepted = realConfirm.apply(this, args);
+      if (waitingForHistoryConfirmation) {
+        waitingForHistoryConfirmation = false;
+        if (accepted) start('historico');
+      }
+      return accepted;
+    };
+  });
+})();
+"""
+
+SNAPSHOT = r"""
+(() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  const firstPaint = performance.getEntriesByType('paint')
+    .find(x => x.name === 'first-contentful-paint');
+  const resources = performance.getEntriesByType('resource');
+  const probe = window.__perfL4 || {};
+  const loadText = document.getElementById('loadStatus')?.textContent || '';
+  return {
+    dom_ms: nav ? +(nav.domContentLoadedEventEnd-nav.startTime).toFixed(1) : null,
+    load_ms: nav ? +(nav.loadEventEnd-nav.startTime).toFixed(1) : null,
+    fcp_ms: firstPaint ? +firstPaint.startTime.toFixed(1) : null,
+    lcp_ms: probe.lcpMs,
+    cls: +(probe.cls || 0).toFixed(4),
+    ready_ms: probe.readyMs,
+    ready_state: /atletas dispon[ií]veis/i.test(loadText) ? 'aberta' :
+      /atletas cadastrados/i.test(loadText) ? 'fechada' : 'erro_ou_pendente',
+    requests_count: resources.length,
+    jsonp_count: resources.filter(r =>
+      r.name.includes('script.google.com') && r.name.includes('/exec')).length,
+    image_requests: resources.filter(r => r.initiatorType === 'img').length,
+    events: probe.events || []
+  };
+})()
+"""
+
+
+def percentile95(numbers):
+    if not numbers:
+        return None
+    ordered = sorted(numbers)
+    return round(ordered[int(0.95 * (len(ordered) - 1))], 1)
+
+
+def measure(browser, profile, url, timeout_ms, interactive):
+    context = browser.new_context(
+        **PROFILES[profile], locale="pt-BR", timezone_id="America/Sao_Paulo"
+    )
+    page = context.new_page()
+    page.add_init_script(script=PROBE)
+    errors = {"js": 0, "network": 0, "http": 0}
+    page.on("pageerror", lambda _: errors.__setitem__("js", errors["js"] + 1))
+    page.on("requestfailed", lambda _: errors.__setitem__("network", errors["network"] + 1))
+    page.on("response", lambda response: errors.__setitem__(
+        "http", errors["http"] + (response.status >= 400)
+    ))
+    row = {"profile": profile, "timeout": False}
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+        try:
+            page.wait_for_function(
+                "window.__perfL4 && window.__perfL4.readyMs !== null",
+                timeout=timeout_ms
+            )
+        except BrowserTimeout:
+            row["timeout"] = True
+        page.wait_for_timeout(350)
+        if interactive:
+            print(f"\n[{profile}] Navegador aberto. Faça login e, se desejar, carregue um histórico.")
+            print("Salve rascunhos somente em avaliações nas quais esteja autorizado a gravar.")
+            print("NÃO envie votos finais apenas para executar o teste.")
+            input("Pressione Enter para encerrar a coleta deste perfil... ")
+        row.update(page.evaluate(SNAPSHOT))
+    except Exception as exc:
+        row["timeout"] = True
+        # Não registrar URL, parâmetros, tokens ou conteúdos privados de erros.
+        row["navigation_error"] = type(exc).__name__
+    finally:
+        row["errors"] = errors
+        context.close()
+    return row
+
+
+def git_commit():
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except Exception:
+        return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Auditoria Lote 4 sem registrar credenciais")
+    parser.add_argument("--url", default=SITE, help="URL a medir")
+    parser.add_argument("--runs", type=int, default=3, help="Repetições por perfil (1 a 20)")
+    parser.add_argument("--profile", choices=["ambos", "desktop", "mobile"], default="ambos")
+    parser.add_argument("--interactive", action="store_true", help="Login manual no navegador")
+    parser.add_argument("--timeout", type=int, default=45000, help="Timeout em milissegundos")
+    parser.add_argument("--out", default="", help="Arquivo de relatório JSON")
+    args = parser.parse_args()
+    if args.runs < 1 or args.runs > 20:
+        parser.error("Informe entre 1 e 20 repetições por perfil.")
+    if urlparse(args.url).scheme not in {"https", "http"}:
+        parser.error("Informe uma URL HTTP(S).")
+
+    selected = ["desktop", "mobile"] if args.profile == "ambos" else [args.profile]
+    runs = 1 if args.interactive else args.runs
+    report = {
+        "version": "lote4-v1",
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
+        "commit": git_commit(),
+        "runs_requested": runs,
+        "interactive": args.interactive,
+        "samples": []
+    }
+    with sync_playwright() as playwright:
+        fallback = shutil.which("chromium") or shutil.which("google-chrome")
+        try:
+            browser = playwright.chromium.launch(headless=not args.interactive)
+        except Exception:
+            if not fallback:
+                raise
+            browser = playwright.chromium.launch(
+                headless=not args.interactive, executable_path=fallback
+            )
+        report["chromium"] = browser.version
+        for profile in selected:
+            for j in range(runs):
+                row = measure(browser, profile, args.url, args.timeout, args.interactive)
+                report["samples"].append(row)
+                print(
+                    f"{profile} {j+1}/{runs}: pronto={row.get('ready_ms')}ms "
+                    f"FCP={row.get('fcp_ms')}ms LCP={row.get('lcp_ms')}ms "
+                    f"estado={row.get('ready_state')} erros={row['errors']} "
+                    f"timeout={row['timeout']}"
+                )
+        browser.close()
+
+    destination = Path(args.out) if args.out else Path("reports") / (
+        f"perf-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\nRelatório salvo: {destination}")
+    print("Perfil       | Pronto mediana/p95 | FCP mediana/p95 | LCP mediana/p95 | Falhas")
+    for profile in selected:
+        records = [r for r in report["samples"] if r["profile"] == profile]
+
+        def fmt(field):
+            values = [
+                r[field] for r in records
+                if isinstance(r.get(field), (int, float))
+            ]
+            return (
+                f"{statistics.median(values):.1f}/{percentile95(values):.1f} ms"
+                if values else "indisponível"
+            )
+
+        failures = sum(
+            bool(r["timeout"] or any(r["errors"].values())) for r in records
+        )
+        print(
+            f"{profile:<12} | {fmt('ready_ms'):<18} | "
+            f"{fmt('fcp_ms'):<18} | {fmt('lcp_ms'):<18} | {failures}/{len(records)}"
+        )
+    print("Perfil móvel emulado: não substitui teste em celular físico.")
+
+
+if __name__ == "__main__":
+    main()
