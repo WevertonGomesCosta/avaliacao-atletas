@@ -267,7 +267,7 @@ function doPost(e) {
         result.finalized = controle ? findControleRow_(controle, avaliadorKey) > 0 : false;
 
         if (!result.finalized) {
-          var draft = getDraft_(avaliadorRaw);
+          var draft = getDraft_(avaliadorRaw, ss);
           result.draft = draft.draft || null;
           result.savedAt = draft.savedAt || null;
           if (!result.draft) {
@@ -814,10 +814,10 @@ function getDefaultsFromFirstRound_(avaliadorRaw, historicoSelecionado) {
 // Rascunho e envio
 // ─────────────────────────────────────────────────────────────
 
-function getDraft_(avaliadorRaw) {
+function getDraft_(avaliadorRaw, operationalSs) {
   var evaluatorKey = nameKey_(avaliadorRaw);
   if (!evaluatorKey) return { draft: null };
-  var ss = getOperationalSpreadsheet_();
+  var ss = operationalSs || getOperationalSpreadsheet_();
   var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_RASCUNHO);
   if (!sheet) return { draft: null };
   var row = findDraftRow_(sheet, evaluatorKey);
