@@ -2139,8 +2139,19 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando...'; }
 
     try {
+      // Se o usuário clicar durante um salvamento automático, aguardar
+      // a operação e confirmar também o estado mais recente da tela.
+      const joinedAutomatic = !!draftSaveInFlight;
+      if (joinedAutomatic) await draftSaveInFlight;
       const ok = await saveDraft();
-      if (ok) showToast('Rascunho salvo e confirmado com sucesso.', 'success');
+      const readback = ok && joinedAutomatic
+        ? await verifyDraftSaved(draftStateHash(collectState()))
+        : { confirmed:ok };
+      if (ok && readback.confirmed) {
+        showToast('Rascunho salvo e confirmado com sucesso.', 'success');
+      } else if (ok) {
+        showToast('Confirmação pendente. Tente salvar manualmente novamente.', 'warning', 6000);
+      }
     } catch (e) {
       showToast(e.message || 'Erro ao salvar rascunho.', 'error');
     } finally {
