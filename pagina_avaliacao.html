@@ -2073,20 +2073,21 @@
     let sessionInvalid = false;
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
-        // O salvamento automático aceita recibo SHA-256 apenas quando coincidir
-        // com o estado enviado e a gravação já tiver sido aplicada no servidor.
-        // O salvamento manual continua verificando os dados na planilha.
-        const digestPromise = options.requireReadback
-          ? Promise.resolve('')
-          : draftReceiptDigest(state);
+        // O recibo do novo backend contém SHA-256 calculado sobre o JSON
+        // relido da planilha depois do flush, ainda dentro do bloqueio.
+        // O frontend verifica o mesmo digest; servidor antigo, ausência de
+        // WebCrypto ou divergência continuam exigindo leitura via getDraft.
+        const digestPromise = draftReceiptDigest(state);
         const saved = await apiPost({ action:'saveDraft', avaliador:currentEvaluator, sessionToken, state });
         const localDigest = await digestPromise;
-        const receiptConfirmed = !options.requireReadback && saved &&
+        const receiptConfirmed = saved &&
           saved.status === 'sucesso' &&
           typeof saved.stateDigest === 'string' &&
           localDigest.length === 64 &&
-          saved.stateDigest === localDigest;
-        // Se servidor antigo, digest ausente ou divergente, mantém o readback.
+          saved.stateDigest === localDigest &&
+          // Para salvamento manual, só o novo recibo com leitura confirmada
+          // substitui a consulta GET/POST adicional de verificação.
+          (!options.requireReadback || saved.readbackVerified === true);
         const verification = receiptConfirmed
           ? { confirmed:true, savedAt:saved.savedAt || null }
           : await verifyDraftSaved(expectedHash);
