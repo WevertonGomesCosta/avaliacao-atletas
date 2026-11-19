@@ -26,7 +26,7 @@ import shutil
 import statistics
 import subprocess
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from playwright.async_api import async_playwright, TimeoutError as BrowserTimeout, Error as PlaywrightError
 
@@ -203,6 +203,42 @@ def service_group(url):
     return "outro"
 
 
+def request_category(response):
+    """Identifica o tipo de requisição sem registrar URLs, payloads ou tokens."""
+    request = response.request
+    origin = request
+    redirected_from_post = False
+    # Segue no máximo cinco redirecionamentos para distinguir o iframe POST
+    # de uma falha GET usada para carregar conteúdo do aplicativo.
+    for _ in range(5):
+        if origin.method.upper() == "POST":
+            redirected_from_post = True
+        previous = origin.redirected_from
+        if previous is None:
+            break
+        origin = previous
+
+    if redirected_from_post:
+        return "post_ou_redirecionamento"
+
+    keys = set(parse_qs(urlparse(response.url).query, keep_blank_values=True))
+    actions = (
+        ("requestStatus", "confirmacao_operacao"),
+        ("ping", "inicializacao"),
+        ("athletes", "lista_atletas"),
+        ("collectionStatus", "estado_coleta"),
+        ("credentialStatus", "verificacao_credencial"),
+        ("background", "consulta_background"),
+        ("count", "contador_votos"),
+    )
+    for key, category in actions:
+        if key in keys:
+            return category
+    if request.resource_type == "document":
+        return "navegacao_documento"
+    return "outro_recurso"
+
+
 async def measure(browser, profile, url, timeout_ms, interactive, allow_history):
     context = await browser.new_context(
         **PROFILES[profile], locale="pt-BR", timezone_id="America/Sao_Paulo"
@@ -237,7 +273,14 @@ async def measure(browser, profile, url, timeout_ms, interactive, allow_history)
     def track_response(response):
         if response.status >= 400:
             errors["http"] += 1
-            label = f"{service_group(response.url)}:{response.status}"
+            request = response.request
+            label = ":".join((
+                service_group(response.url),
+                str(response.status),
+                request.method.upper(),
+                request.resource_type,
+                request_category(response)
+            ))
             http_sources[label] = http_sources.get(label, 0) + 1
 
     page.on("response", track_response)
@@ -341,7 +384,7 @@ async def main():
             print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
             print("Para testar a troca, execute novamente com --allow-history.")
     report = {
-        "version": "lote4-v2",
+        "version": "lote4-v3",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
