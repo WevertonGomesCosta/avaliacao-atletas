@@ -377,6 +377,8 @@
     }
 
     .history-edition-btn[aria-pressed="true"] { background:#005eb8; color:white; border-color:#005eb8; }
+    .history-edition-btn:disabled { cursor:wait; opacity:.75; }
+    .history-edition-btn .loader { vertical-align:middle; margin-right:5px; width:15px; height:15px; border-width:2px; border-top-color:currentColor; }
     .pos-btn:active { transform:scale(.95); }
     .pos-btn.selected-D { border-color:#3b82f6; background:#eff6ff; color:#1d4ed8; }
     .pos-btn.selected-M { border-color:#8b5cf6; background:#f5f3ff; color:#6d28d9; }
@@ -881,6 +883,10 @@
           <div class="flex flex-wrap gap-2" role="group" aria-label="Edição de referência">
             <button type="button" data-history-edition="2026_2" aria-pressed="false" onclick="selectHistoricalEdition('2026_2')" class="history-edition-btn flex-1 min-w-[110px] border-2 border-blue-300 bg-blue-50 text-blue-900 px-4 py-3 rounded-xl font-black text-sm hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">2026_2</button>
             <button type="button" data-history-edition="2026_1" aria-pressed="false" onclick="selectHistoricalEdition('2026_1')" class="history-edition-btn flex-1 min-w-[110px] border-2 border-blue-300 bg-blue-50 text-blue-900 px-4 py-3 rounded-xl font-black text-sm hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">2026_1</button>
+          </div>
+          <div id="historyLoadingIndicator" class="hidden mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900" role="status" aria-live="polite">
+            <span class="loader align-middle mr-2" style="width:16px;height:16px;border-width:2px;border-top-color:currentColor" aria-hidden="true"></span>
+            <span id="historyLoadingText">Carregando notas anteriores...</span>
           </div>
           <p id="historySelectionStatus" class="text-[11px] font-semibold text-gray-600 mt-3" role="status" aria-live="polite">Notas iniciais da última edição disponível.</p>
         </div>
@@ -1660,8 +1666,22 @@
     if (!accepted) return;
 
     const buttons = document.querySelectorAll('.history-edition-btn');
+    const chooser = document.getElementById('historyChooser');
+    const loadingIndicator = document.getElementById('historyLoadingIndicator');
+    const loadingText = document.getElementById('historyLoadingText');
+    const selectionStatus = document.getElementById('historySelectionStatus');
     historicalSelectionInFlight = true;
-    buttons.forEach(button => { button.disabled = true; });
+    chooser.setAttribute('aria-busy', 'true');
+    loadingText.textContent = `Carregando notas antigas de ${edition}. Aguarde a conclusão da consulta.`;
+    loadingIndicator.classList.remove('hidden');
+    selectionStatus.textContent = `Buscando notas de ${edition}…`;
+    buttons.forEach(button => {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      if (button.dataset.historyEdition === edition) {
+        button.innerHTML = `<span class="loader" aria-hidden="true"></span>Carregando ${edition}…`;
+      }
+    });
     try {
       const response = await apiPost({
         action: 'getDefaults', avaliador: currentEvaluator, sessionToken, historico: edition
@@ -1674,6 +1694,7 @@
       const defaults = response.defaults;
       const count = Object.keys(defaults).length;
       if (!count) {
+        selectionStatus.textContent = `Nenhuma nota encontrada em ${edition}. As notas atuais foram mantidas.`;
         showToast(`Nenhuma nota sua encontrada em ${edition}. As notas atuais foram mantidas.`, 'warning', 5500);
         return;
       }
@@ -1682,7 +1703,10 @@
       clearTimeout(draftSaveTimer);
       draftSaveTimer = null;
       clearDraftRetryTimer();
-      if (draftSaveInFlight) await draftSaveInFlight;
+      if (draftSaveInFlight) {
+        loadingText.textContent = 'Aguardando a confirmação do rascunho anterior antes de carregar as notas…';
+        await draftSaveInFlight;
+      }
 
       currentFilter = 'TODOS';
       document.getElementById('searchAthlete').value = '';
@@ -1696,7 +1720,7 @@
       buttons.forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.historyEdition === edition));
       });
-      document.getElementById('historySelectionStatus').textContent =
+      selectionStatus.textContent =
         `${count} atleta(s) com notas de ${edition} carregadas. As alterações serão salvas no rascunho de 2027_1.`;
 
       // Substituição explicitamente autorizada: autosave do estado da rodada atual.
@@ -1707,10 +1731,17 @@
       scheduleDraftSave();
       showToast(`Notas de ${edition} carregadas para ${count} atleta(s).`, 'success', 4200);
     } catch (e) {
+      selectionStatus.textContent = `Não foi possível carregar as notas de ${edition}. As notas atuais foram mantidas.`;
       showToast(e.message || 'Falha ao carregar notas históricas. Suas notas foram mantidas.', 'error', 6500);
     } finally {
       historicalSelectionInFlight = false;
-      buttons.forEach(button => { button.disabled = false; });
+      chooser.removeAttribute('aria-busy');
+      loadingIndicator.classList.add('hidden');
+      buttons.forEach(button => {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = button.dataset.historyEdition;
+      });
     }
   };
 
