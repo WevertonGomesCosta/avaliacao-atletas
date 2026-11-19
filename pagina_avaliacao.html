@@ -1056,6 +1056,13 @@
   ]);
 
   let atletas = [];
+  // Índices recriados a cada carregamento ou renderização, nunca persistidos.
+  let athletePhotoIndex = new Map();
+  let athleteCards = [];
+  let playerCards = [];
+  let goalkeeperCards = [];
+  let athleteCardEntries = [];
+  let athleteCardEntryByElement = new WeakMap();
   let currentEvaluator = '';
   let currentFilter = 'TODOS';
   let draftSaveTimer = null;
@@ -1085,8 +1092,7 @@
   function isMobileViewport() { return window.matchMedia('(max-width: 767px)').matches; }
   function fallbackPhoto(nome) { return DEFAULT_FOTO + encodeURIComponent(nome || 'atleta'); }
   function athletePhoto(nome) {
-    const a = atletas.find(x => x.nome === nome);
-    return (a && a.fotoUrl) ? a.fotoUrl : fallbackPhoto(nome);
+    return athletePhotoIndex.get(nome) || fallbackPhoto(nome);
   }
   function isGoalkeeper(a) { return String(a.posicao || '').toUpperCase() === 'G'; }
   function score(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n) : 0; }
@@ -1329,6 +1335,9 @@
       }
       atletas = Array.isArray(result.athletes) ? result.athletes : [];
       if (!atletas.length) throw new Error('Nenhum atleta retornado pela planilha.');
+      athletePhotoIndex = new Map(
+        atletas.map(a => [a.nome, a.fotoUrl || fallbackPhoto(a.nome)])
+      );
 
       sel.innerHTML = '<option value="">-- QUEM ESTÁ AVALIANDO? --</option>';
       [...atletas].sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(a => {
@@ -1736,6 +1745,23 @@
     playersContainer.innerHTML = players.map(renderAthleteCard).join('');
     goalkeepersContainer.innerHTML = goalkeepers.map(renderAthleteCard).join('');
 
+    // Consultar o DOM uma única vez por renderização; invalida os índices
+    // quando os cartões são recriados (inclusive na troca de histórico).
+    playerCards = Array.from(playersContainer.querySelectorAll('.athlete-card'));
+    goalkeeperCards = Array.from(goalkeepersContainer.querySelectorAll('.athlete-card'));
+    athleteCards = playerCards.concat(goalkeeperCards);
+    athleteCardEntryByElement = new WeakMap();
+    athleteCardEntries = athleteCards.map(card => {
+      const entry = {
+        card,
+        nota: card.querySelector('.nota'),
+        vel: card.querySelector('.velocidade'),
+        mov: card.querySelector('.movimentacao')
+      };
+      athleteCardEntryByElement.set(card, entry);
+      return entry;
+    });
+
     document.getElementById('playersCount').innerText = `${players.length} jogadores para avaliar`;
     document.getElementById('goalkeepersCount').innerText = `${goalkeepers.length} goleiros para avaliar`;
     updateSectionVisibility();
@@ -1758,7 +1784,7 @@
       <article class="p-5 border-2 border-transparent rounded-3xl bg-white shadow-md athlete-card transition-all duration-300" data-name="${nome}" data-pos="${initialPos}" data-base-pos="${basePos}" data-goalie="${goalie ? 'true' : 'false'}">
         <div class="flex items-center gap-4 mb-5">
           <button type="button" class="flex-shrink-0 text-center" data-name="${nome}" data-src="${foto}" onclick="openPhotoFromButton(this)" title="Ampliar foto de ${nome}" aria-label="Ampliar foto de ${nome}">
-            <img src="${foto}" alt="Foto de ${nome}" class="athlete-photo" onerror="this.onerror=null; this.src='${fallback}'">
+            <img src="${foto}" alt="Foto de ${nome}" class="athlete-photo" width="56" height="56" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='${fallback}'">
             <span class="mt-1 block text-[8px] font-black uppercase text-gray-400">Ampliar</span>
           </button>
           <div class="flex-1 min-w-0">
@@ -1812,10 +1838,11 @@
     scheduleDraftSave();
   }
 
-  function checkCompletude(card) {
-    const nEl = card.querySelector('.nota');
-    const vEl = card.querySelector('.velocidade');
-    const mEl = card.querySelector('.movimentacao');
+  function checkCompletude(card, deferProgress = false) {
+    const entry = athleteCardEntryByElement.get(card);
+    const nEl = entry ? entry.nota : card.querySelector('.nota');
+    const vEl = entry ? entry.vel : card.querySelector('.velocidade');
+    const mEl = entry ? entry.mov : card.querySelector('.movimentacao');
     const ok = card.dataset.pos !== '' &&
       nEl.dataset.touched === 'true' && Number(nEl.value) > 0 &&
       vEl.dataset.touched === 'true' && Number(vEl.value) > 0 &&
@@ -1823,13 +1850,12 @@
 
     card.classList.toggle('card-evaluated', ok);
     card.querySelector('.status-icon').classList.toggle('hidden', !ok);
-    updateProgress();
+    if (!deferProgress) updateProgress();
   }
 
   function updateProgress() {
-    const cards = document.querySelectorAll('.athlete-card');
-    const total = cards.length;
-    const evaluated = Array.from(cards).filter(c => c.classList.contains('card-evaluated')).length;
+    const total = athleteCards.length;
+    const evaluated = athleteCards.filter(c => c.classList.contains('card-evaluated')).length;
     const pct = total ? (evaluated / total) * 100 : 0;
 
     document.getElementById('progressBar').style.width = pct + '%';
@@ -1862,7 +1888,7 @@
 
   function filterAthletes() {
     const q = document.getElementById('searchAthlete').value.trim().toLowerCase();
-    document.querySelectorAll('.athlete-card').forEach(card => {
+    athleteCards.forEach(card => {
       const matchName = card.dataset.name.toLowerCase().includes(q);
       const pos = card.dataset.pos || card.dataset.basePos || '';
       const matchFilter = currentFilter === 'TODOS' || pos === currentFilter;
@@ -1873,12 +1899,10 @@
 
   function updateSectionVisibility() {
     [
-      ['playersSection', 'playersList'],
-      ['goalkeepersSection', 'goalkeepersList']
-    ].forEach(([sectionId, listId]) => {
+      ['playersSection', playerCards],
+      ['goalkeepersSection', goalkeeperCards]
+    ].forEach(([sectionId, cards]) => {
       const section = document.getElementById(sectionId);
-      const list = document.getElementById(listId);
-      const cards = Array.from(list.querySelectorAll('.athlete-card'));
       const visible = cards.some(c => !c.classList.contains('hidden'));
       section.classList.toggle('hidden', cards.length > 0 && !visible);
     });
@@ -1886,10 +1910,7 @@
 
   function collectState() {
     const state = {};
-    document.querySelectorAll('.athlete-card').forEach(card => {
-      const nEl = card.querySelector('.nota');
-      const vEl = card.querySelector('.velocidade');
-      const mEl = card.querySelector('.movimentacao');
+    athleteCardEntries.forEach(({ card, nota: nEl, vel: vEl, mov: mEl }) => {
       state[card.dataset.name] = {
         pos: card.dataset.pos,
         nota: nEl.value,
@@ -1904,7 +1925,7 @@
   }
 
   function applyState(state, source = 'draft', savedAt = null) {
-    document.querySelectorAll('.athlete-card').forEach(card => {
+    athleteCardEntries.forEach(({ card, nota: nEl, vel: vEl, mov: mEl }) => {
       const d = state[card.dataset.name];
       if (!d) return;
 
@@ -1918,10 +1939,6 @@
         });
       }
 
-      const nEl = card.querySelector('.nota');
-      const vEl = card.querySelector('.velocidade');
-      const mEl = card.querySelector('.movimentacao');
-
       nEl.value = clamp(d.nota, 0, 10);
       vEl.value = clamp(d.vel, 0, 5);
       mEl.value = clamp(d.mov, 0, 5);
@@ -1934,7 +1951,7 @@
       card.querySelector('.val-vel').innerText = score(vEl.value);
       card.querySelector('.val-mov').innerText = score(mEl.value);
 
-      checkCompletude(card);
+      checkCompletude(card, true);
     });
 
     lastDraftHash = source === 'draft' ? draftStateHash(collectState()) : '';
@@ -2171,11 +2188,11 @@
   }
 
   function getIncompleteCards() {
-    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => !c.classList.contains('card-evaluated'));
+    return athleteCards.filter(c => !c.classList.contains('card-evaluated'));
   }
 
   function getCompletedCards() {
-    return Array.from(document.querySelectorAll('.athlete-card')).filter(c => c.classList.contains('card-evaluated'));
+    return athleteCards.filter(c => c.classList.contains('card-evaluated'));
   }
 
   function highlightIncompleteCards() {
@@ -2197,7 +2214,7 @@
     setVotingChromeSuspended(true);
     const modal = document.getElementById('zeroWarningModal');
     const text = document.getElementById('zeroWarningText');
-    const total = document.querySelectorAll('.athlete-card').length;
+    const total = athleteCards.length;
 
     text.innerHTML = `Você avaliou <strong>${completedCount}</strong> de <strong>${total}</strong> atletas. Ainda faltam <strong>${incompleteCount}</strong> avaliação(ões).<br><br>Você pode voltar para completar ou enviar apenas as avaliações preenchidas.`;
     modal.classList.remove('hidden');
@@ -2240,7 +2257,7 @@
   function showSummaryModal(incompleteSubmission = false) {
     setVotingChromeSuspended(true);
     const cards = getCompletedCards();
-    const total = document.querySelectorAll('.athlete-card').length;
+    const total = athleteCards.length;
     const incompleteCount = total - cards.length;
 
     document.getElementById('summarySubtitle').innerText = incompleteSubmission
