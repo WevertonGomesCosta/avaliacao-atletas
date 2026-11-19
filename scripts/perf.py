@@ -51,7 +51,7 @@ PROFILES = {
 PROBE = r"""
 (() => {
   const data = window.__perfL4 = {
-    readyMs:null, lcpMs:null, cls:0, events:[], postFormsObserved:0
+    readyMs:null, lcpMs:null, cls:0, events:[], postFormsObserved:0, postActions:[]
   };
   const t = () => performance.now();
   const marks = {};
@@ -69,7 +69,12 @@ PROBE = r"""
       status = 'sem_novo_post';
     }
     const event = { phase:name, status, ms:+(t()-marks[name]).toFixed(1) };
-    if (newPosts !== null) event.formsPostObserved = newPosts;
+    if (newPosts !== null) {
+      event.formsPostObserved = newPosts;
+      // Registrar somente nomes fixos de operações, nunca parâmetros,
+      // valores de notas, senhas, tokens ou conteúdo dos formulários.
+      event.actionsObserved = data.postActions.slice(postsBeforeManual);
+    }
     data.events.push(event);
     delete marks[name];
   };
@@ -92,8 +97,13 @@ PROBE = r"""
     }).observe({ type:'layout-shift', buffered:true });
   } catch (_) {}
   document.addEventListener('DOMContentLoaded', () => {
-    // O aplicativo monta um form POST em um iframe oculto. Contar somente
-    // a criação do formulário, sem inspecionar os seus dados.
+    // O aplicativo monta um form POST em um iframe oculto. Para distinguir
+    // saveDraft de getDraft, ler apenas o nome da ação no início do payload.
+    // A lista de saída é fechada; nenhum outro campo é copiado ou registrado.
+    const knownPostActions = new Set([
+      'auth', 'loginBootstrap', 'getDefaults', 'getDraft',
+      'saveDraft', 'clearDraft', 'checkFinalized', 'submitVotes'
+    ]);
     if (document.body) {
       new MutationObserver(mutations => {
         for (const mutation of mutations) {
@@ -102,6 +112,13 @@ PROBE = r"""
             if (node.method.toUpperCase() !== 'POST') continue;
             if (!node.action.startsWith('https://script.google.com/')) continue;
             data.postFormsObserved++;
+            const payloadInput = node.querySelector('input[name="payload"]');
+            const match = /^\s*\{\s*"action"\s*:\s*"([A-Za-z]+)"/.exec(
+              payloadInput?.value || ''
+            );
+            const action = match && knownPostActions.has(match[1])
+              ? match[1] : 'outro';
+            data.postActions.push(action);
           }
         }
       }).observe(document.body, { childList:true });
@@ -435,7 +452,7 @@ async def main():
             print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
             print("Para testar a troca, execute novamente com --allow-history.")
     report = {
-        "version": "lote4-v5",
+        "version": "lote4-v6",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
@@ -462,6 +479,7 @@ async def main():
                     for event in row.get("events", []):
                         post_info = (
                             f", forms_POST_observados={event['formsPostObserved']}"
+                            f", ações={event.get('actionsObserved', [])}"
                             if event.get("formsPostObserved") is not None else ""
                         )
                         print(
