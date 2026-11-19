@@ -1072,6 +1072,7 @@
   let hasUnsavedChanges = false;
   let sessionToken = '';
   let credentialExists = false;
+  let supportsLoginBootstrap = false;
   let pendingDraftState = null;
   let pendingDraftSavedAt = null;
   let pendingDraftEvaluator = '';
@@ -1311,10 +1312,17 @@
 
     try {
       // Impede votação contra um backend de outra rodada ou versão desatualizada.
-      await checkBackendVersion();
+      const bootstrap = await checkBackendVersion();
+      supportsLoginBootstrap = !!(bootstrap.features && bootstrap.features.loginBootstrap === true);
+      // A implantação nova reúne versão, estado e atletas em uma chamada.
+      // A anterior segue funcionando pelo caminho de compatibilidade.
       const [result, collection] = await Promise.all([
-        apiGet('athletes=1'),
-        apiGet('collectionStatus=1')
+        Array.isArray(bootstrap.athletes)
+          ? Promise.resolve({ athletes: bootstrap.athletes })
+          : apiGet('athletes=1'),
+        bootstrap.coleta && bootstrap.coleta.rodada === '2027_1'
+          ? Promise.resolve(bootstrap.coleta)
+          : apiGet('collectionStatus=1')
       ]);
       if (!collection || collection.rodada !== '2027_1') {
         throw new Error('O estado da coleta não corresponde à rodada 2027.1.');
@@ -1528,17 +1536,36 @@
     txt.innerHTML = '<span class="loader"></span> Autenticando...';
 
     try {
-      const auth = await authenticateEvaluator(name, code, !credentialExists);
+      // Entrada consolidada; preserva autenticação anterior quando o /exec
+      // ainda não tiver sido atualizado com o endpoint de otimização.
+      const auth = supportsLoginBootstrap
+        ? await apiPost({
+            action:'loginBootstrap',
+            avaliador:name,
+            codigo:code,
+            createIfMissing:!credentialExists
+          }, { timeoutMs:90000 })
+        : await authenticateEvaluator(name, code, !credentialExists);
+
+      if (auth.status !== 'ok') throw new Error(auth.message || 'Falha na autenticação.');
       sessionToken = auth.sessionToken || '';
       if (!sessionToken) throw new Error('Token de sessão não recebido.');
 
-      const dup = await apiPost({ action:'checkFinalized', avaliador:name, sessionToken });
-      if (dup.exists) {
+      if (supportsLoginBootstrap && typeof auth.finalized !== 'boolean') {
+        throw new Error('Resposta de entrada incompleta. Verifique a implantação do Apps Script.');
+      }
+
+      const finalized = supportsLoginBootstrap
+        ? auth.finalized
+        : (await apiPost({ action:'checkFinalized', avaliador:name, sessionToken })).exists;
+      if (finalized) {
         showToast('Você já enviou suas avaliações nesta rodada.', 'warning', 4500);
         return;
       }
 
-      const draft = await apiPost({ action:'getDraft', avaliador:name, sessionToken });
+      const draft = supportsLoginBootstrap
+        ? { draft:auth.draft || null, savedAt:auth.savedAt || null }
+        : await apiPost({ action:'getDraft', avaliador:name, sessionToken });
 
       if (draft.draft) {
         closeIdentityModal();
@@ -1548,7 +1575,9 @@
 
       let state = null;
       let source = 'blank';
-      const defaults = await apiPost({ action:'getDefaults', avaliador:name, sessionToken });
+      const defaults = supportsLoginBootstrap
+        ? { defaults:auth.defaults || {} }
+        : await apiPost({ action:'getDefaults', avaliador:name, sessionToken });
       if (defaults.defaults && Object.keys(defaults.defaults).length) {
         state = defaults.defaults;
         source = 'default';
@@ -2315,7 +2344,7 @@
 
   async function checkBackendVersion() {
     if (!isConfigured()) throw new Error('A URL do Apps Script de 2027.1 não foi configurada.');
-    const result = await apiGet('ping=1');
+    const result = await apiGet('ping=1&includeAthletes=1');
     if (!result || result.ok !== true || result.rodada !== '2027_1' ||
         result.versao !== EXPECTED_BACKEND_VERSION) {
       throw new Error(
