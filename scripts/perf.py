@@ -9,11 +9,13 @@ Abertura sem login (somente leitura):
   python scripts/perf.py --runs 5
 
 Login e histórico, com atuação manual no navegador:
-  python scripts/perf.py --profile desktop --interactive
-  python scripts/perf.py --profile mobile --interactive
+  python scripts/perf.py --profile desktop --interactive --allow-history
+  python scripts/perf.py --profile mobile --interactive --allow-history
 
 Este script nunca preenche credenciais, envia votos ou grava rascunhos por conta própria.
 No modo interativo, ações feitas manualmente no aplicativo podem gravar dados.
+A troca de históricos só é confirmada se autorizado com --allow-history.
+Sem autorização, os diálogos de substituição serão cancelados.
 """
 
 import argparse
@@ -201,31 +203,30 @@ def service_group(url):
     return "outro"
 
 
-async def measure(browser, profile, url, timeout_ms, interactive):
+async def measure(browser, profile, url, timeout_ms, interactive, allow_history):
     context = await browser.new_context(
         **PROFILES[profile], locale="pt-BR", timezone_id="America/Sao_Paulo"
     )
     page = await context.new_page()
     await page.add_init_script(script=PROBE)
     if interactive:
-        # O Playwright dispensa diálogos por padrão. Pedir aprovação explícita
-        # antes de permitir trocar um histórico e substituir notas exibidas.
+        # A autorização ocorre pela opção CLI antes de abrir o navegador.
+        # Listener sem chamadas bloqueantes: não deixa prompts pendentes.
         async def confirm_dialog(dialog):
             try:
-                answer = await asyncio.to_thread(
-                    input, "Confirmar a substituição das notas exibidas? [s/N]: "
+                historical_confirmation = (
+                    dialog.type == "confirm" and
+                    dialog.message.startswith((
+                        "Carregar suas notas de 2026_1?",
+                        "Carregar suas notas de 2026_2?"
+                    ))
                 )
-                if answer.strip().lower() in {"s", "sim"}:
+                if historical_confirmation and allow_history:
                     await dialog.accept()
                 else:
                     await dialog.dismiss()
-            except (EOFError, KeyboardInterrupt):
-                try:
-                    await dialog.dismiss()
-                except PlaywrightError:
-                    pass
             except PlaywrightError:
-                # O usuário pode fechar a página antes de responder.
+                # A página pode ser fechada pelo usuário durante o teste.
                 pass
 
         page.on("dialog", confirm_dialog)
@@ -317,18 +318,30 @@ async def main():
     parser.add_argument("--runs", type=int, default=3, help="Repetições por perfil (1 a 20)")
     parser.add_argument("--profile", choices=["ambos", "desktop", "mobile"], default="ambos")
     parser.add_argument("--interactive", action="store_true", help="Login manual no navegador")
+    parser.add_argument(
+        "--allow-history", action="store_true",
+        help="Autoriza confirmação automática apenas da troca de histórico clicada no navegador"
+    )
     parser.add_argument("--timeout", type=int, default=45000, help="Timeout em milissegundos")
     parser.add_argument("--out", default="", help="Arquivo de relatório JSON")
     args = parser.parse_args()
     if args.runs < 1 or args.runs > 20:
         parser.error("Informe entre 1 e 20 repetições por perfil.")
+    if args.allow_history and not args.interactive:
+        parser.error("--allow-history requer --interactive.")
     if urlparse(args.url).scheme not in {"https", "http"}:
         parser.error("Informe uma URL HTTP(S).")
 
     selected = ["desktop", "mobile"] if args.profile == "ambos" else [args.profile]
     runs = 1 if args.interactive else args.runs
+    if args.interactive:
+        if args.allow_history:
+            print("Histórico autorizado para este teste: confirme escolhendo a edição no navegador.")
+        else:
+            print("Histórico não autorizado: os diálogos de substituição serão cancelados.")
+            print("Para testar a troca, execute novamente com --allow-history.")
     report = {
-        "version": "lote4-v1",
+        "version": "lote4-v2",
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
         "url_origin": f"{urlparse(args.url).scheme}://{urlparse(args.url).netloc}",
         "commit": git_commit(),
@@ -349,11 +362,18 @@ async def main():
         report["chromium"] = browser.version
         for profile in selected:
             for j in range(runs):
-                row = await measure(browser, profile, args.url, args.timeout, args.interactive)
+                row = await measure(browser, profile, args.url, args.timeout, args.interactive, args.allow_history)
                 report["samples"].append(row)
                 if args.interactive:
                     for event in row.get("events", []):
                         print(f"  {event['phase']}: {event['ms']} ms ({event['status']})")
+                if row.get("http_errors_by_source"):
+                    print(f"  HTTP por serviço/código: {row['http_errors_by_source']}")
+                if row.get("lcp_region") is not None:
+                    print(
+                        f"  Elemento LCP: região={row['lcp_region']}, "
+                        f"tipo={row.get('lcp_tag')}"
+                    )
                 print(
                     f"{profile} {j+1}/{runs}: pronto={row.get('ready_ms')}ms "
                     f"FCP={row.get('fcp_ms')}ms LCP={row.get('lcp_ms')}ms "
