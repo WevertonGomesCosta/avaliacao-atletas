@@ -2,7 +2,7 @@
  * Apps Script — AvaliacaoAtletas 2027.1
  *
  * Contrato operacional:
- * - Fonte única de nomes e notas-base: aba "Notas pelada" da própria planilha AvaliacaoAtletas_2027_1.
+ * - Fonte única de nomes e notas-base: aba "Notas pelada" da planilha Controle Pelada - 1º Semestre - 2027.
  * - Defaults individuais: abas "Respostas" de 2026_2 (prioritária) e 2026_1 (fallback), somente leitura.
  * - Escrita operacional: planilha AvaliacaoAtletas_2027_1.
  * - Fotos: pasta do Google Drive informada no contrato operacional, lida dinamicamente a cada carregamento de atletas.
@@ -19,8 +19,7 @@
 var CONFIG_2027_1 = {
   RODADA: '2027_1',
   VERSAO_OPERACIONAL: '2027_1-2026-11-18-historico',
-  // Compatibilidade com os diagnósticos: a origem de atletas é a própria planilha 2027_1.
-  URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/16_y--j2Hz9qsUbNb1S3jRYgem84l3SKSifpF5DKSzn8/edit',
+  URL_NOTAS_ATUAIS: 'https://docs.google.com/spreadsheets/d/1Z2ka_kuc1huKSiN7fTFDAJyIqPbMiqOZ9Ky6yGe4iEc/edit',
   URL_AVALIACAO_2026_1: 'https://docs.google.com/spreadsheets/d/1C_E1trL849jJfosEDLSSmxjEQmMjZJZfOE4XyC2VSfw/edit?usp=sharing',
   URL_AVALIACAO_2026_2: 'https://docs.google.com/spreadsheets/d/1l1kXDCVGEc5eQxW-FzTZ3jzvLVBH5oNqIo89D6uY9DM/edit',
   URL_AVALIACAO_2027_1: 'https://docs.google.com/spreadsheets/d/16_y--j2Hz9qsUbNb1S3jRYgem84l3SKSifpF5DKSzn8/edit',
@@ -441,9 +440,9 @@ function publicAthletes_() {
 }
 
 function readCurrentAthletes_() {
-  var ss = getOperationalSpreadsheet_();
+  var ss = SpreadsheetApp.openByUrl(CONFIG_2027_1.URL_NOTAS_ATUAIS);
   var sheet = ss.getSheetByName(CONFIG_2027_1.ABA_NOTAS);
-  if (!sheet) throw new Error('Aba "' + CONFIG_2027_1.ABA_NOTAS + '" não encontrada na planilha 2027_1.');
+  if (!sheet) throw new Error('Aba "' + CONFIG_2027_1.ABA_NOTAS + '" não encontrada na planilha de notas atuais.');
 
   var values = sheet.getDataRange().getValues();
   if (values.length < 2) return [];
