@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/26bd.svg" />
-  <title>Avaliação Coletiva de Atletas — 2027.1</title>
+  <title>Avaliação Coletiva de Atletas — Período encerrado</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -781,18 +781,12 @@
   <div id="toastContainer"></div>
 
   <main id="app" class="max-w-4xl mx-auto">
-    <section id="step1" class="hero rounded-2xl shadow-xl p-8 text-center border border-gray-100 overflow-hidden">
-      <div class="wc26-hero-title">
-        <div class="wc26-title-line">
-          <span class="wc26-ball-mark text-3xl leading-none" aria-hidden="true">⚽</span>
-          <div>
-            <span class="wc26-title-kicker">Pelada — 1º Semestre de 2027</span>
-            <h1 class="text-2xl md:text-3xl font-black text-white">Painel de Avaliação — 2027.1</h1>
-          </div>
-          <div class="wc26-crest" aria-hidden="true"><strong>27</strong><span>🏆</span></div>
-        </div>
+    <section id="step1" class="closed-banner relative rounded-2xl shadow-xl p-8 md:p-10 text-center border border-gray-100 overflow-hidden" role="main">
+      <div class="mb-4 text-5xl" aria-hidden="true">⚽</div>
+      <h1 class="text-2xl md:text-3xl font-black text-white mb-3">Período de avaliação encerrado</h1>
+      <div class="mb-4">
         <div class="hero-badge-row">
-          <span class="world-cup-badge">⚽ Temporada 2027</span>
+          <span class="world-cup-badge">Temporada 2027</span>
           <span class="brasil-badge">1º Semestre</span>
           <span class="hexa-badge">Avaliação 2027.1</span>
         </div>
@@ -801,27 +795,29 @@
         </div>
       </div>
 
-      <p class="text-gray-200 mb-6 text-sm md:text-base">Informação sobre a avaliação de atletas deste semestre</p>
-      <div id="semesterCancellationNotice" class="max-w-xl mx-auto mb-6 rounded-2xl border border-blue-200 bg-white/95 p-5 text-left shadow-sm" role="status" aria-live="polite">
-        <h2 class="text-lg font-black text-blue-950 mb-2">Avaliação 2027.1 não será realizada</h2>
-        <p class="text-sm text-gray-700 leading-relaxed">Não haverá avaliação dos atletas no primeiro semestre de 2027. A coleta de notas e votos desta edição está encerrada.</p>
+      <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
+        O período para envio de notas está encerrado e o formulário de avaliação não está mais disponível. Agradecemos a atenção de todos.
+      </p>
+
+      <div class="mt-8 grid gap-4 max-w-2xl mx-auto text-left">
+        <div class="rounded-2xl bg-emerald-500/20 border border-emerald-300/50 p-4">
+          <h2 class="font-extrabold text-emerald-100 mb-1">Formulário encerrado</h2>
+          <p class="text-sm text-gray-100">O recebimento de novas avaliações está desativado.</p>
+        </div>
+
+        <div class="rounded-2xl bg-blue-500/20 border border-blue-300/50 p-4">
+          <h2 class="font-extrabold text-blue-100 mb-1">Informações</h2>
+          <p class="text-sm text-gray-100">Informações adicionais, quando disponíveis, serão comunicadas pelos canais habituais.</p>
+        </div>
       </div>
 
-      <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
-        Sistema indisponível no momento. Entre em contato com o responsável pela avaliação.
+      <!-- Elementos originais preservados para futura reativação; ocultos durante o encerramento. -->
+      <div hidden aria-hidden="true">
+        <div id="configAlert"></div>
+        <select id="evaluatorName"><option value="">Carregando atletas...</option></select>
+        <button id="enterBtn" type="button" onclick="confirmIdentity()" disabled><span id="enterBtnText">ENTRAR EM CAMPO</span></button>
+        <p id="loadStatus">Período de avaliação encerrado.</p>
       </div>
-
-      <div class="max-w-sm mx-auto mb-4" style="display:none">
-        <select id="evaluatorName" class="w-full rounded-2xl border-2 border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow">
-          <option value="">Carregando atletas...</option>
-        </select>
-      </div>
-
-      <button id="enterBtn" onclick="confirmIdentity()" disabled style="display:none" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
-        <span>⚽</span><span id="enterBtnText">ENTRAR EM CAMPO</span>
-      </button>
-
-      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100">Não haverá coleta de avaliações neste semestre.</p>
     </section>
 
     <section id="step2" class="hidden">
@@ -2695,9 +2691,12 @@
     setTimeout(refreshFixedVotingOffsets, 800);
   }
 
-  // A avaliação não ocorrerá neste semestre: manter somente o aviso público.
-  // Não consultar atletas, imagens ou serviços de autenticação desnecessariamente.
-  if (!AVALIACAO_2027_1_SEM_COLETA) {
+  // Com o período encerrado, carregar apenas os fundos da página.
+  // As operações de login, consulta de atletas e votação permanecem inativas.
+  if (AVALIACAO_2027_1_SEM_COLETA) {
+    loadPageBackground();
+    loadHeroBackground();
+  } else {
     loadPageBackground();
     loadHeroBackground();
     loadAthletes();
