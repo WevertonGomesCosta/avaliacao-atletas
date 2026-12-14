@@ -801,23 +801,27 @@
         </div>
       </div>
 
-      <p class="text-gray-200 mb-6 text-sm md:text-base">Atualização coletiva das notas dos atletas</p>
+      <p class="text-gray-200 mb-6 text-sm md:text-base">Informação sobre a avaliação de atletas deste semestre</p>
+      <div id="semesterCancellationNotice" class="max-w-xl mx-auto mb-6 rounded-2xl border border-blue-200 bg-white/95 p-5 text-left shadow-sm" role="status" aria-live="polite">
+        <h2 class="text-lg font-black text-blue-950 mb-2">Avaliação 2027.1 não será realizada</h2>
+        <p class="text-sm text-gray-700 leading-relaxed">Não haverá avaliação dos atletas no primeiro semestre de 2027. A coleta de notas e votos desta edição está encerrada.</p>
+      </div>
 
       <div id="configAlert" class="hidden max-w-xl mx-auto mb-5 rounded-2xl border border-red-300 bg-red-50 p-4 text-left text-sm text-red-700">
         Sistema indisponível no momento. Entre em contato com o responsável pela avaliação.
       </div>
 
-      <div class="max-w-sm mx-auto mb-4">
+      <div class="max-w-sm mx-auto mb-4" style="display:none">
         <select id="evaluatorName" class="w-full rounded-2xl border-2 border-gray-200 bg-white p-4 text-center font-bold text-gray-700 shadow">
           <option value="">Carregando atletas...</option>
         </select>
       </div>
 
-      <button id="enterBtn" onclick="confirmIdentity()" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
+      <button id="enterBtn" onclick="confirmIdentity()" disabled style="display:none" class="w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-8 rounded-2xl transition duration-200 shadow-lg active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-60">
         <span>⚽</span><span id="enterBtnText">ENTRAR EM CAMPO</span>
       </button>
 
-      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100"></p>
+      <p id="loadStatus" class="mt-4 text-xs font-bold text-blue-100">Não haverá coleta de avaliações neste semestre.</p>
     </section>
 
     <section id="step2" class="hidden">
@@ -1048,6 +1052,8 @@
 <script>
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwW0i7_nIJCV5LmFy4gA0Y1QgwQripe4IV5TfLzJ0B818yNSU_EebULeqXwYHelNXjn/exec';
   const EXPECTED_BACKEND_VERSION = '2027_1-2026-11-18-historico';
+  // Encerramento administrativo da edição 2027.1: não iniciar coleta nem chamadas de votação.
+  const AVALIACAO_2027_1_SEM_COLETA = true;
   const PAGE_BACKGROUND_FILE = 'background-avaliacao-atletas-2026-2.png';
   const PAGE_BACKGROUND_MOBILE_FILE = 'background-avaliacao-atletas-2026-2-mobile-portrait.png';
   const PANEL_BACKGROUND_FILE = 'churrasco-2025-07.jpg';
@@ -1253,6 +1259,9 @@
   }
 
   async function apiPost(payload, options = {}) {
+    if (AVALIACAO_2027_1_SEM_COLETA) {
+      throw new Error('Não haverá avaliação dos atletas no primeiro semestre de 2027.');
+    }
     if (!isConfigured()) throw new Error('Sistema indisponível no momento.');
 
     const requestId = options.requestId || generateRequestId();
@@ -1315,6 +1324,7 @@
   async function loadAthletes() {
     const enterBtn = document.getElementById('enterBtn');
     enterBtn.disabled = true;
+    if (AVALIACAO_2027_1_SEM_COLETA) return;
     if (!isConfigured()) {
       document.getElementById('configAlert').classList.remove('hidden');
       sel.innerHTML = '<option value="">Sistema indisponível no momento</option>';
@@ -2685,10 +2695,14 @@
     setTimeout(refreshFixedVotingOffsets, 800);
   }
 
-  loadPageBackground();
-  loadHeroBackground();
-  loadAthletes();
-  setupFixedVotingOffsets();
+  // A avaliação não ocorrerá neste semestre: manter somente o aviso público.
+  // Não consultar atletas, imagens ou serviços de autenticação desnecessariamente.
+  if (!AVALIACAO_2027_1_SEM_COLETA) {
+    loadPageBackground();
+    loadHeroBackground();
+    loadAthletes();
+    setupFixedVotingOffsets();
+  }
 </script>
 </body>
 </html>
