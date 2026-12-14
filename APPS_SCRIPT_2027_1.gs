@@ -1142,6 +1142,54 @@ function reabrirColeta2027_1() {
   }
 }
 
+/**
+ * Encerramento administrativo sem realizar avaliação na rodada 2027.1.
+ * Não executa ranking, não limpa rascunhos, não altera votos nem planilhas.
+ * Executar manualmente uma vez no editor do Apps Script, após publicar
+ * esta versão do código na implantação existente.
+ */
+function cancelarAvaliacaoSemColeta2027_1() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var atual = getCollectionState2027_1_();
+    if (atual.estado === COLLECTION_STATES_2027_1.ENCERRADA) {
+      if (atual.ultimoRelatorio &&
+          atual.ultimoRelatorio.motivo === 'sem_avaliacao_neste_semestre') {
+        return atual.ultimoRelatorio;
+      }
+      throw new Error('A rodada já foi encerrada por outra rotina. Nenhuma alteração foi feita.');
+    }
+    if (atual.estado !== COLLECTION_STATES_2027_1.ABERTA &&
+        atual.estado !== COLLECTION_STATES_2027_1.PREPARACAO) {
+      throw new Error('Estado da coleta incompatível com cancelamento administrativo: ' + atual.estado);
+    }
+
+    var encerradoEm = new Date().toISOString();
+    var relatorio = {
+      status: 'sucesso',
+      rodada: CONFIG_2027_1.RODADA,
+      estado: COLLECTION_STATES_2027_1.ENCERRADA,
+      motivo: 'sem_avaliacao_neste_semestre',
+      mensagem: 'Não haverá avaliação dos atletas no primeiro semestre de 2027.',
+      encerradoEm: encerradoEm,
+      rankingGerado: false,
+      dadosExistentesPreservados: true
+    };
+
+    setCollectionState2027_1_(COLLECTION_STATES_2027_1.ENCERRADA, {
+      iniciadoEm: atual.iniciadoEm || '',
+      encerradoEm: encerradoEm,
+      erro: '',
+      relatorio: relatorio
+    });
+    Logger.log(JSON.stringify(relatorio, null, 2));
+    return relatorio;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function encerrarVotacao2027_1() {
   var lock = LockService.getScriptLock();
   var lockAcquired = false;
